@@ -65,7 +65,7 @@ vec2 sceneStreet(vec3 p){
     vec3 qm = p-vec3(1.3,0,1.2); qm.xz = rot(-2.2)*qm.xz;
     r = U(r, fig(qm, vec4(0.,.8+.2*sin(uT*8.),0.,0.), uT, M_SHIRT, M_PANTS, 3.+20.));
     // vecinos mirando
-    for(int i=0;i<4;i++){ float fi=float(i);
+    for(int i=ZERO;i<4;i++){ float fi=float(i);
       vec3 qv = p-vec3(-3.4+mod(fi,2.)*6.8, 0., -3.+fi*2.6); qv.xz = rot(qv.x>0.?-1.57:1.57)*qv.xz;
       r = U(r, fig(qv, vec4(0), 0., fi<2.?M_GREEN:M_DRESS, fi<2.?M_PANTS:M_APRON, fi<2.?fi:5.)); }
   }
@@ -88,7 +88,7 @@ vec2 scenePlaza(vec3 p){
   }
   // médicos con túnica negra
   if (uP1.x>.5){
-    for(int i=0;i<2;i++){ vec3 qd = p-vec3(-1.+2.*float(i),0.,5.5);
+    for(int i=ZERO;i<2;i++){ vec3 qd = p-vec3(-1.+2.*float(i),0.,5.5);
       r = U(r, fig(qd, vec4(0,float(i)*.7,0,0), 0., M_ROBE, M_ROBE, 3.)); }
   }
   // bailarines en rejilla (densidad uP0.x)

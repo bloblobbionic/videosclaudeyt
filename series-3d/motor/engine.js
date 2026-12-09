@@ -7,8 +7,10 @@
   const ctx = out.getContext('2d');
   const gl3 = document.createElement('canvas');
   const gl = gl3.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
-  let RES = parseFloat(new URLSearchParams(location.search).get('res') || '0.5');
+  let RES = parseFloat(new URLSearchParams(location.search).get('res') || '0.33');
   const audio = document.getElementById('aud');
+  const st = document.getElementById('st');
+  const say = m => { st.textContent = m; st.style.display = m ? 'block' : 'none'; };
 
   // ---------- WebGL ----------
   const VS = `#version 300 es
@@ -196,7 +198,8 @@
   // ---------- reproducción y grabación ----------
   let playing = false, t0 = 0, manualT = 0;
   const now = () => playing ? audio.currentTime : manualT;
-  function loop() { const t = now(); frame(Math.min(t, TOTAL - .001)); document.getElementById('tc').textContent = t.toFixed(1) + ' / ' + TOTAL.toFixed(1) + ' s';
+  let lastT = -1, shown = false;
+  function loop() { const t = now(); if (!playing && t === lastT) { requestAnimationFrame(loop); return; } lastT = t; frame(Math.min(t, TOTAL - .001)); if (!shown) { shown = true; say(''); } document.getElementById('tc').textContent = t.toFixed(1) + ' / ' + TOTAL.toFixed(1) + ' s';
     if (playing && (audio.ended || t >= TOTAL)) stop(); requestAnimationFrame(loop); }
   let rec = null, chunks = [];
   function stop() { playing = false; audio.pause(); if (rec) { rec.stop(); } document.body.classList.remove('rec'); }
@@ -213,11 +216,55 @@
       a.download = EP.file + (mt.includes('mp4') ? '.mp4' : '.webm'); a.click(); rec = null; };
     document.body.classList.add('rec'); rec.start(); play(true);
   }
-  window.SERIE = { frame, setRes, TOTAL, seek: t => { manualT = t; audio.currentTime = t; } };
+  // ---------- render offline a mp4 con la gráfica del equipo (WebCodecs) ----------
+  async function renderMp4() {
+    if (!('VideoEncoder' in window)) { say('Este navegador no puede crear mp4. Usa Chrome o Edge actualizados.'); return; }
+    stop(); const LIM = Math.min(TOTAL, +(new URLSearchParams(location.search).get('maxs') || TOTAL)); const F = 30, N = Math.floor(LIM * F), oldRes = RES; setRes(Math.max(RES, 0.75));
+    document.body.classList.add('rec'); say('Preparando audio…');
+    try {
+      const ab = await (await fetch(audio.src)).arrayBuffer();
+      const abuf = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(ab);
+      const vcs = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'];
+      let vcodec = null, mvc = 'avc';
+      for (const c of vcs) { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 12e6, framerate: F }); if (r.supported) { vcodec = c; break; } }
+      if (!vcodec) { vcodec = 'vp09.00.40.08'; mvc = 'vp9'; }
+      let acodec = 'mp4a.40.2', mac = 'aac';
+      const ar = await AudioEncoder.isConfigSupported({ codec: acodec, sampleRate: 48000, numberOfChannels: 1, bitrate: 160000 });
+      if (!ar.supported) { acodec = 'opus'; mac = 'opus'; }
+      const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: mvc, width: W, height: H },
+        audio: { codec: mac, numberOfChannels: 1, sampleRate: 48000 }, fastStart: 'in-memory' });
+      let err = null;
+      const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => err = e });
+      venc.configure({ codec: vcodec, width: W, height: H, bitrate: 12e6, framerate: F });
+      const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => err = e });
+      aenc.configure({ codec: acodec, sampleRate: 48000, numberOfChannels: 1, bitrate: 160000 });
+      const pcm = abuf.getChannelData(0), AN = Math.min(pcm.length, Math.floor(LIM * 48000));
+      for (let i = 0; i < AN; i += 4800) { const n = Math.min(4800, AN - i);
+        aenc.encode(new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 1, timestamp: Math.round(i / 48 * 1000), data: pcm.slice(i, i + n) })); }
+      const t0 = performance.now();
+      for (let i = 0; i < N; i++) {
+        if (err) throw err;
+        frame(i / F);
+        const vf = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / F), duration: Math.round(1e6 / F) });
+        venc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
+        while (venc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 2));
+        if (i % 5 === 0) { const el = (performance.now() - t0) / 1000, left = el / (i + 1) * (N - i - 1);
+          say(`Renderizando con tu gráfica… ${Math.round(i / N * 100)} %  ·  quedan ${Math.ceil(left / 60)} min`); await new Promise(r => setTimeout(r, 0)); }
+      }
+      await venc.flush(); await aenc.flush(); muxer.finalize();
+      const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+      window.__mp4 = blob; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = EP.file + '.mp4'; document.body.appendChild(a); a.click();
+      say(`Listo: ${EP.file}.mp4 (${(blob.size / 1e6).toFixed(1)} MB). Si no se ha descargado, pulsa otra vez.`);
+    } catch (e) { console.error(e); say('Error al renderizar: ' + (e.message || e)); }
+    setRes(oldRes); document.body.classList.remove('rec');
+  }
+  window.SERIE = { frame, setRes, TOTAL, renderMp4, seek: t => { manualT = t; audio.currentTime = t; } };
   document.getElementById('bplay').onclick = () => playing ? stop() : play(audio.currentTime >= TOTAL - .1);
   document.getElementById('brec').onclick = record;
-  document.getElementById('bres').onchange = e => setRes(parseFloat(e.target.value));
+  document.getElementById('bmp4').onclick = renderMp4;
+  document.getElementById('bres').onchange = e => { setRes(parseFloat(e.target.value)); lastT = -1; };
   document.getElementById('bres').value = String(RES);
+  if (new URLSearchParams(location.search).has('noloop')) say('');
   document.getElementById('bar').oninput = e => { const t = e.target.value / 1000 * TOTAL; manualT = t; audio.currentTime = t; };
   setInterval(() => { if (playing) document.getElementById('bar').value = audio.currentTime / TOTAL * 1000; }, 250);
   document.fonts.ready.then(() => { if (!new URLSearchParams(location.search).has('noloop')) requestAnimationFrame(loop); });

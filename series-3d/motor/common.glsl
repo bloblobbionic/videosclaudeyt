@@ -1,5 +1,6 @@
 // ---------- biblioteca común (primitivas, personaje, raymarch) ----------
 #define PI 3.14159265
+#define ZERO (min(int(uT),0))
 float gHD; vec3 gHead; float gHair; float gRefl = 0.; float gFace;
 vec2 map(vec3 p); vec3 albedo(float m, vec3 p, vec3 n); vec3 light(vec3 p, vec3 n, vec3 rd, vec3 alb, float m);
 vec3 sky(vec3 rd); vec4 fogp(); float reflectivity(float m);
@@ -83,15 +84,15 @@ vec3 headCol(vec3 skin){
   return col;
 }
 float softShadow(vec3 ro, vec3 rd, float mint, float maxt);
-vec3 calcNormal(vec3 p){ vec2 e=vec2(.0015,0.); return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x, map(p+e.yxy).x-map(p-e.yxy).x, map(p+e.yyx).x-map(p-e.yyx).x)); }
+vec3 calcNormal(vec3 p){ vec3 n=vec3(0.); for(int i=ZERO;i<4;i++){ vec3 e=.5773*(2.*vec3(float(((i+3)>>1)&1),float((i>>1)&1),float(i&1))-1.); n+=e*map(p+e*.0015).x; } return normalize(n); }
 float softShadow(vec3 ro, vec3 rd, float mint, float maxt){
   float res=1., t=mint;
-  for(int i=0;i<40;i++){ vec2 hh=map(ro+rd*t); float h = hh.y>=100. ? max(hh.x,.05) : hh.x; res=min(res, 8.*h/t); t+=clamp(h,.02,.3); if(res<.02||t>maxt) break; }
+  for(int i=ZERO;i<24;i++){ vec2 hh=map(ro+rd*t); float h = hh.y>=100. ? max(hh.x,.05) : hh.x; res=min(res, 8.*h/t); t+=clamp(h,.03,.4); if(res<.02||t>maxt) break; }
   return clamp(res,0.,1.);
 }
 vec2 march(vec3 ro, vec3 rd, float tmax){
   float t=.02; float m=-1.;
-  for(int i=0;i<140;i++){ vec2 h=map(ro+rd*t); if(h.x<.0012*t){ m=h.y; break; } t+=h.x*.9; if(t>tmax) break; }
+  for(int i=ZERO;i<110;i++){ vec2 h=map(ro+rd*t); if(h.x<.0015*t){ m=h.y; break; } t+=h.x*.92; if(t>tmax) break; }
   return vec2(t,m);
 }
 vec3 shadeHit(vec3 ro, vec3 rd, vec2 h){

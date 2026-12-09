@@ -57,8 +57,8 @@ vec2 map(vec3 p){
   // altavoz de megafonía en el pilar (2.6, 0)
   vec3 s = p-vec3(2.6,2.35,.35); r = U(r, vec2(max(sdCylY(s.xzy, .16-.06*(s.y*0.), .12), -sdCylY((s-vec3(0,0,.06)).xzy,.12,.1)), M_SPK));
   // gente (12): de pie o tumbada
-  if (uP2.w>.5){
-    for (int i=0;i<10;i++){
+  if (uP2.w>.5 && abs(p.x)<6. && p.z>-8.5 && p.z<2.5 || uP2.w>.5 && abs(p.x+4.1)<1. && abs(p.z+3.9)<1.){
+    for (int i=ZERO;i<10;i++){
       float fi = float(i); vec2 pos = vec2(-3.5+mod(fi,5.)*1.8+hash1(fi)*.6, -6.+floor(fi/5.)*4.5+hash1(fi*3.)*1.5);
       if (length(pos-uP2.xy)<.8) continue;
       vec3 qf = p-vec3(pos.x,0,pos.y); qf.xz = rot(hash1(fi*5.)*6.28)*qf.xz;
@@ -132,7 +132,7 @@ vec3 light(vec3 p, vec3 n, vec3 rd, vec3 alb, float m){
   vec3 col = alb*vec3(.035,.05,.09) + alb*vec3(.22,.03,.03)*uP0.y*(1.+.3*sin(uT*3.));
   // tiras más cercanas (rejilla 3 columnas x 2 filas)
   float zb = floor(p.z/2.5)*2.5+1.25;
-  for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++){
+  for (int j=ZERO-1;j<=1;j++) for (int i=ZERO-1;i<=1;i++){
     float zl = zb + float(j)*2.5; if (zl>12.) continue;
     float on = lampOn(zl); if (on<.5) continue;
     vec3 lp = vec3(float(i)*5.6, 2.6, zl);

@@ -153,6 +153,7 @@ cards = open(os.path.join(ep_dir, "cards.js")).read() if os.path.exists(os.path.
 b64 = lambda p: base64.b64encode(open(p, "rb").read()).decode()
 fonts = "".join(f"@font-face{{font-family:Inter;font-weight:{w};src:url(data:font/otf;base64,{b64('/usr/share/fonts/opentype/inter/Inter-' + n + '.otf')})}}" for w, n in ((600, "SemiBold"), (700, "Bold"), (800, "ExtraBold"), (900, "Black")))
 html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>{EP['series']} · Parte {EP['part']}</title>
+<meta name="claude:search" content="Episodio vertical de una serie de terror interactiva para TikTok, animado en 3D low poly calculado en un shader. Se reproduce con voz, subtítulos y efectos, y termina con un voto A o B. Tiene botón para grabar el vídeo y selector de calidad.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>{fonts}
 html,body{{margin:0;background:#000;color:#fff;font-family:Inter,sans-serif;height:100%;overflow:hidden}}
@@ -160,16 +161,19 @@ html,body{{margin:0;background:#000;color:#fff;font-family:Inter,sans-serif;heig
 #out{{height:calc(100vh - 64px);aspect-ratio:9/16;background:#000;display:block}}
 #ui{{height:56px;display:flex;gap:10px;align-items:center;font-size:14px}}
 #ui button,#ui select{{background:#222;color:#fff;border:1px solid #444;border-radius:8px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer}}
-#bar{{width:260px}} body.rec #ui{{opacity:.15}} body.rec #brec{{background:#b00}}
+#bar{{width:200px}} #st{{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.8);border:1px solid #444;border-radius:10px;padding:10px 16px;font:600 14px Inter,sans-serif;z-index:5;max-width:90vw;text-align:center}} body.rec #ui{{opacity:.15}} body.rec #brec{{background:#b00}}
 </style></head><body><div id="wrap"><canvas id="out" width="1080" height="1920"></canvas>
-<div id="ui"><button id="bplay">▶ Reproducir</button><button id="brec">● Grabar vídeo</button>
+<div id="st">Cargando el 3D… puede tardar unos segundos la primera vez.</div>
+<div id="ui"><button id="bplay">▶ Reproducir</button><button id="bmp4">⬇ Renderizar MP4</button><button id="brec">● Grabar en directo</button>
 <select id="bres" title="Calidad del render 3D"><option value="0.33">Rápida</option><option value="0.5">Normal</option><option value="0.75">Alta</option><option value="1">Máxima</option></select>
 <input id="bar" type="range" min="0" max="1000" value="0"><span id="tc"></span></div></div>
 <audio id="aud" src="data:audio/mpeg;base64,{b64(mp3)}" preload="auto"></audio>
 <script>const EP={json.dumps(data, ensure_ascii=False)};
 const GLSL_COMMON={json.dumps(glsl_c)};const GLSL_EP={json.dumps(glsl_e)};
 {cards}
-</script><script>{open(os.path.join(MOTOR, 'engine.js')).read()}</script></body></html>"""
+</script><script>{open(os.path.join(MOTOR, 'mp4-muxer.js')).read()}</script><script>setTimeout(() => {{
+{open(os.path.join(MOTOR, 'engine.js')).read()}
+}}, 80);</script></body></html>"""
 outp = os.path.join(ep_dir, EP["file"] + ".html"); open(outp, "w").write(html)
 print("ok", outp, f"{TOTAL:.1f}s", f"{os.path.getsize(outp)/1e6:.1f}MB")
 json.dump({"total": TOTAL, "shots": [(s["t"], s.get("scene")) for s in shots], "lines": [(x["id"], round(x["s"], 2), round(x["e"], 2)) for x in L]}, open(os.path.join(ep_dir, "timeline.json"), "w"))
