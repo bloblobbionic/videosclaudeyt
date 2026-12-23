@@ -19,7 +19,7 @@ Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 3. Empieza el directo. El programa se conecta solo y reintenta si se corta. Quédate delante: TikTok puede retirar los regalos a directos automáticos sin participación del creador.
 4. Ten abierto el panel (`/panel.html`): pausar, expulsar, probar regalos y avisos, y *Cortar ya* solo para emergencias.
 
-Los seguidores, los compartidos y los regalos de menos de 50 monedas salen en pequeño abajo a la izquierda, sin sonido y al momento. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
+Los seguidores, los compartidos y los regalos de menos de 25 monedas salen en pequeño abajo a la izquierda, sin sonido y al momento. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
@@ -27,11 +27,9 @@ Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 | Monedas | Efecto |
 |---|---|
 | 1 | Avanza un puesto por moneda |
-| 50 | Pasa el primero (detrás de quien ya pagó) |
-| 99 | Caja de suministros: comida y defensa para todos |
-| 1000 | Jefe todo el directo: decide escribiendo SÍ, NO o CURRA |
-
-Puede haber varios jefes: decide el primero que conteste. Si un jefe deja pasar dos turnos sin contestar, decide el portero hasta que ese jefe vuelva a escribir. El mando dura hasta que acaba el directo, aunque se reinicie el programa.
+| 25 | Pasa el primero (detrás de quien ya pagó) |
+| 100 | Caja de suministros: comida y defensa para todos |
+| 500 | Jefe 3 turnos: decide escribiendo SÍ, NO o CURRA |
 
 Los regalos compran sitio y mando, **nunca que el portero te diga que sí por azar**: así no se parece a una apuesta.
 Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
