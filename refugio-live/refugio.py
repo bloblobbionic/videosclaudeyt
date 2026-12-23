@@ -43,7 +43,7 @@ class Directo:
     def __init__(self):
         self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.ws = set()
         self.pausa = False; self.salta = asyncio.Event(); self.con = "demo" if DEMO else "desconectado"; self.log = []
-        self.regalos, self.otros, self.nuevos, self.vistos = [], [], [], set(); self.ex = ""; self.hambre = self.alerta = False
+        self.regalos, self.otros, self.vistos = [], [], set(); self.ex = ""; self.hambre = self.alerta = False
 
     async def manda(self, m):
         s = json.dumps(m, ensure_ascii=False)
@@ -78,10 +78,13 @@ class Directo:
         if a: self.otros.append(a)
 
     async def sigue(self, uid, user, foto):
-        if uid not in self.vistos: self.vistos.add(uid); self.nuevos.append((self.j.nombre(user), foto))
+        if uid not in self.vistos: self.vistos.add(uid); await self.mini("sigue", "Nuevo seguidor", user, foto)
 
     async def comparte(self, uid, user, foto):
-        if ("c", uid) not in self.vistos: self.vistos.add(("c", uid)); self.apunta("comparte", "¡DA LA ALARMA!", "Ha compartido el directo", self.j.nombre(user), foto)
+        if ("c", uid) not in self.vistos: self.vistos.add(("c", uid)); await self.mini("comparte", "Ha compartido", user, foto)
+
+    async def mini(self, tipo, sub, user, foto):      # aviso pequeño y mudo abajo a la izquierda: no espera ni frena la cola
+        await self.manda({"t": "mini", "tipo": tipo, "sub": sub, "user": self.j.nombre(user), "foto": foto if CFG["mostrar_fotos"] else ""})
 
     async def anuncia(self, a, frase):
         v = await self.di(frase); await self.manda({"t": "aviso", **a, "foto": a.get("foto", "") if CFG["mostrar_fotos"] else "", "voz": v}); await self.estado()
@@ -101,10 +104,6 @@ class Directo:
         elif j.r["comida"] < 12 and not self.hambre: self.hambre = True; self.apunta("comida", "¡SIN COMIDA!", "Hacen falta cocineros o suministros")
         if j.turnos == CFG["turnos_por_noche"] - 1 and not self.alerta: self.alerta = True; self.apunta("horda", "¡HORDA EN 1 TURNO!", f"Defensa al {j.r['defensa']} %")
         if j.turnos == 0: self.alerta = False
-        if self.nuevos:
-            L, self.nuevos = self.nuevos, []; u = L[0][0]
-            if len(L) == 1: self.apunta("sigue", "¡SE UNE!", "Nuevo miembro de la resistencia", *L[0])
-            else: self.apunta("sigue_varios", f"¡{len(L)} SE UNEN!", ", ".join("@" + x[0] for x in L[:4]) + (f" y {len(L) - 4} más" if len(L) > 4 else ""))
         self.otros.sort(key=lambda a: a["tipo"] != "horda")
         for _ in range(2):                                             # el resto, dos por descanso para no frenar la cola
             if self.otros: a = self.otros.pop(0); await self.anuncia(a, j.frase_aviso(a["tipo"], a.get("user", "")))
@@ -256,7 +255,7 @@ def app(d):
                 elif k == "likes": await d.like(CFG["likes_por_caja"])
                 elif k == "noche": d.j.turnos = 999
                 if k != "ver": await d.estado()
-                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.nuevos)})
+                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros)})
         finally: d.ws.discard(w)
         return w
 

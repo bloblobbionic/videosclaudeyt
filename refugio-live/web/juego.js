@@ -86,7 +86,7 @@ const MSG = {
     const de = { ...a.pos }; anima(a, .5, k => { a.anda = 1; a.trasPuerta = false; a.pos = { x: de.x - 330 * k, y: de.y + 150 * k, e: de.e * (1 + .1 * k) }; a.alfa = 1 - k; }, () => borra(a));
   },
   llamada(m) { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); dentroDe(m.voz.dur + .4, () => b.className = ''); },
-  aviso: muestraAviso,
+  aviso: muestraAviso, mini(m) { minis.push(m); if (minis.length > 25) minis.shift(); if (!hayMini) saleMini(); },
   noche(m) {
     esc.classList.add('n'); FX.sirena(); const n = $('noche'); n.className = 'v'; n.children[0].textContent = '¡HORDA!'; n.children[1].textContent = 'Defensa contra zombis'; dentroDe(.6, () => { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); });
     horda = Array.from({ length: 11 }, (_, i) => ({ i: i % 3, t0: T + .5 + i * .22 + R(0, .2), y: R(1400, 1640), v: R(.85, 1.2), z: R(0, 9) })).sort((a, b) => a.y - b.y); horda.bien = m.bien; horda.fin = T + 3.9; for (let i = 0; i < 5; i++) dentroDe(.7 + i * .6, FX.grunyido);
@@ -105,13 +105,21 @@ function echa(a, mordido) {
   dentroDe(.18, () => { FX.muelle(); anima(a, 1.05, k => { a.pos = mez(de, z, k); a.pos.y -= Math.sin(k * Math.PI) * 300; a.giro = -k * 15; a.vuela = 1; }, () => {
     FX.plof(); chispas(z.x + 40, z.y - 40, 12, ['#a98b7a', '#7a6a80'], 260); zombis.push({ i: a.sprite % 3, x: z.x, y: z.y, e: z.e, f: R(0, 9), n: a.user && !/^Superviv/.test(a.user) ? '@' + a.user : '', t: T }); if (zombis.length > 5) zombis.shift(); borra(a); }); });
 }
-const ICO = { likes: '❤️', sigue_varios: '🙌', horda: '🧟', comida: '🥫', record: '🏆', varios: '🎁' };
+const ICO = { likes: '❤️', horda: '🧟', comida: '🥫', record: '🏆', varios: '🎁' };
 function muestraAviso(m) {      // el servidor lo manda cuando nadie está hablando
   const e = $('aviso'), f = $('afoto'), n = ++nAviso; e.className = 'v ' + m.tipo; $('atit').textContent = m.titulo; $('ausr').textContent = m.user ? '@' + m.user : ''; $('asub').textContent = m.sub || '';
   f.className = ''; if (ICO[m.tipo]) { f.style.background = '#fff6e0'; f.textContent = ICO[m.tipo]; } else { const a = [...gente.values()].find(a => a.user === m.user); foto(f, m.foto, a ? a.sprite : [...m.user || 'a'].reduce((x, c) => x + c.charCodeAt(0), 0) % 12); }
-  ['horda', 'comida'].includes(m.tipo) ? (FX.grunyido(), FX.mal()) : ['sigue', 'sigue_varios', 'comparte', 'record', 'fin_jefe'].includes(m.tipo) ? FX.bien() : FX.moneda();
+  ['horda', 'comida'].includes(m.tipo) ? (FX.grunyido(), FX.mal()) : ['record', 'fin_jefe'].includes(m.tipo) ? FX.bien() : FX.moneda();
   if (!['horda', 'comida', 'fin_jefe'].includes(m.tipo)) chispas(540, 640, 34, ['#ffd23f', '#ffb02e', '#fff', '#8df0c4'], 700);
   dentroDe(.35, () => di(m.voz, 'portero')); dentroDe(Math.max(2, m.voz.dur + .25), () => { if (n === nAviso) e.classList.remove('v'); });
+}
+
+// avisos pequeños y sin sonido (seguidores y compartidos): de uno en uno, abajo a la izquierda
+const minis = []; let hayMini = false;
+function saleMini() {
+  const m = minis.shift(); hayMini = !!m; if (!m) return;
+  const e = $('mini'), prisa = minis.length > 3; e.className = 'v ' + m.tipo; $('musr').textContent = '@' + m.user; $('msub').textContent = m.sub; foto($('mfoto'), m.foto, [...m.user].reduce((x, c) => x + c.charCodeAt(0), 0) % 12);
+  setTimeout(() => e.classList.remove('v'), prisa ? 900 : 2600); setTimeout(saleMini, prisa ? 1200 : 3000);
 }
 
 // ---------- dibujo ----------

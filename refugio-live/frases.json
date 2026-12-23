@@ -47,9 +47,6 @@
   "fin_jefe": ["Se acabó el mandato de {u}. ¡Vuelvo a mandar yo!"],
   "varios": ["¡Llueven regalos! ¡Gracias a todos!"],
   "likes": ["¡Los likes han traído una caja! ¡Seguid así!","¡Caja de los likes! ¡Qué dedos tenéis!"],
-  "sigue": ["¡{u} se une a la resistencia!","¡Bienvenida al refugio, tropa! ¡Hola, {u}!"],
-  "sigue_varios": ["¡Llegan refuerzos! ¡Bienvenidos a la resistencia!"],
-  "comparte": ["¡{u} ha dado la voz de alarma! ¡Gracias por compartir!"],
   "horda": ["¡Oigo gruñidos! La horda llega en un turno.","¡Preparaos! Queda un turno para la horda."],
   "comida": ["¡No queda comida! ¡Necesito cocineros!","¡La despensa está vacía! ¡Mandad suministros!"],
   "record": ["¡Nuevo récord! ¡Nunca habíamos aguantado tanto!"]
