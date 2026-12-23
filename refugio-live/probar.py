@@ -16,11 +16,15 @@ for i in range(6): g.comentario(f"a{i}", f"a{i}", "", "quiero entrar porque sí"
 U = lambda: [x.uid for x in g.cola]
 ok(g.comentario("a1", "a1", "", "quiero entrar porque sí") == "ya en cola", "doble")
 g.regalo("a4", "a4", "", "Rosa", 2); ok(U() == ["a0", "a1", "a4", "a2", "a3", "a5"], U())
-g.regalo("a5", "a5", "", "x", 10); g.regalo("a3", "a3", "", "x", 10); ok(U()[:2] == ["a5", "a3"], U())
-ok(g.regalo("z", "z", "", "x", 10)["tipo"] == "pase", "pase"); g.comentario("z", "z", "", "quiero entrar porque sí"); ok(U()[:3] == ["a5", "a3", "z"], U())
-ok(g.regalo("a0", "a0", "", "x", 199)["tipo"] == "jefe" and g.comentario("a0", "a0", "", "no") == "orden" and g.orden == "F", "jefe")
-for _ in range(3): x = g.siguiente(); ok(g.decidir(x, "F")["v"] == "F", "orden")
-ok(g.jefe is None, "el jefe caduca")
+g.regalo("a5", "a5", "", "x", 50); g.regalo("a3", "a3", "", "x", 50); ok(U()[:2] == ["a5", "a3"], U())
+ok(g.regalo("z", "z", "", "x", 50)["tipo"] == "pase", "pase"); g.comentario("z", "z", "", "quiero entrar porque sí"); ok(U()[:3] == ["a5", "a3", "z"], U())
+ok(g.regalo("a0", "a0", "", "x", 999)["tipo"] == "caja" and not g.r["jefes"], "999 no llega a jefe")
+ok(g.regalo("a0", "a0", "", "x", 1000)["tipo"] == "jefe" and g.comentario("a0", "a0", "", "no") == "orden" and g.orden == "F", "jefe")
+P = lambda u: type("P", (), {"uid": u}); g.nueva_sala("1"); g.regalo("a0", "a0", "", "x", 1000); g.regalo("b0", "b0", "", "x", 1000); ok(g.regalo("b0", "b0", "", "x", 1000)["tipo"] == "caja", "ya es jefe")
+for _ in range(200): x = g.siguiente(); ok(g.decidir(x, "F")["v"] == "F", "orden")
+ok(len(g.mandan(P("q"))) == 2 and [q["uid"] for q in g.mandan(P("a0"))] == ["b0"], "mandan todo el directo y no sobre sí mismos")
+g.r["jefes"][0]["callado"] = 2; ok(len(g.mandan(P("q"))) == 1, "al callado no se le espera"); g.comentario("a0", "a0", "", "hola"); ok(len(g.mandan(P("q"))) == 2, "vuelve")
+g.nueva_sala("1"); ok(len(g.r["jefes"]) == 2, "un corte no quita al jefe"); g.nueva_sala("2"); ok(not g.r["jefes"], "directo nuevo")
 # los regalos no compran el veredicto: misma proporción con y sin VIP
 def tasa(m):
     k = j(espera_repetir_seg=0); s = 0
@@ -29,7 +33,7 @@ def tasa(m):
         if m: k.regalo(f"u{i}", "u", "", "x", m)
         s += k.decidir(k.siguiente())["v"] in "ET"
     return s / 3000
-a, b = tasa(0), tasa(10); ok(abs(a - b) < .04, (a, b))
+a, b = tasa(0), tasa(50); ok(abs(a - b) < .04, (a, b))
 for k, L in g.F["avisos"].items():
     for _ in L: f = g.frase_aviso(k, "lucia_89", 2); ok("{" not in f and "89" not in f, f)
 ok(g.hablado("xq_77") == "alguien" and g.hablado("Marta.lopez12") == "Marta lopez", "nombre hablado")

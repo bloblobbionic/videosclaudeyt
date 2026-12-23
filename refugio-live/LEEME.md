@@ -27,9 +27,11 @@ Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 | Monedas | Efecto |
 |---|---|
 | 1 | Avanza un puesto por moneda |
-| 10 | Pasa el primero (detrás de quien ya pagó) |
+| 50 | Pasa el primero (detrás de quien ya pagó) |
 | 99 | Caja de suministros: comida y defensa para todos |
-| 199 | Jefe 3 turnos: decide escribiendo SÍ, NO o CURRA |
+| 1000 | Jefe todo el directo: decide escribiendo SÍ, NO o CURRA |
+
+Puede haber varios jefes: decide el primero que conteste. Si un jefe deja pasar dos turnos sin contestar, decide el portero hasta que ese jefe vuelva a escribir. El mando dura hasta que acaba el directo, aunque se reinicie el programa.
 
 Los regalos compran sitio y mando, **nunca que el portero te diga que sí por azar**: así no se parece a una apuesta.
 Quien regala sin estar en la cola guarda el adelanto para cuando escriba.

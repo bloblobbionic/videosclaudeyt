@@ -62,7 +62,7 @@ const COLS = { E: '#1c9a5b', T: '#d98a00', F: '#c9252d', M: '#5c9a12' };
 const MSG = {
   estado(m) {
     $('dia').textContent = m.dia; $('gente').textContent = m.gente; for (const k of ['comida', 'defensa']) { $(k).style.transform = `scaleX(${m[k] / 100})`; $(k).classList.toggle('bajo', m[k] < 25); }
-    ponCola(m.cola); $('tot').textContent = 'COLA: ' + m.total; $('tot').style.display = m.total ? '' : 'none'; $('jefe').style.display = m.jefe ? 'block' : 'none'; if (m.jefe) $('jefe').textContent = `JEFE: @${m.jefe.user} · ${m.jefe.turnos}`;
+    ponCola(m.cola); $('tot').textContent = 'COLA: ' + m.total; $('tot').style.display = m.total ? '' : 'none'; $('jefe').style.display = m.jefes.length ? 'block' : 'none'; $('jefe').textContent = (m.jefes[1] ? 'JEFES: ' : 'JEFE: ') + m.jefes.slice(-2).map(u => '@' + u).join(', ') + (m.jefes[2] ? ` +${m.jefes.length - 2}` : '');
     $('likes').firstElementChild.style.transform = `scaleX(${m.likes / m.meta})`; $('likes').lastElementChild.textContent = `${m.likes} / ${m.meta} likes → caja de suministros`;
   },
   turno(m) {
@@ -70,7 +70,7 @@ const MSG = {
     anima(a, .7, k => { a.pos = mez(de, M.marca, k); a.anda = k < 1; });
     dentroDe(.45, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; foto($('foto'), m.p.foto, m.p.sprite); v('carta', true); }); dentroDe(.75, () => di(m.voz, 'gente'));
   },
-  espera_jefe(m) { const b = $('bocadillo'); b.className = 'g v'; b.textContent = `@${m.user}, decide: SÍ, NO o CURRA`; dentroDe(m.seg, () => { if (b.classList.contains('g')) b.className = ''; }); },
+  espera_jefe(m) { const b = $('bocadillo'); b.className = 'g v'; b.textContent = `${m.quien}: SÍ, NO o CURRA`; dentroDe(m.seg, () => { if (b.classList.contains('g')) b.className = ''; }); },
   veredicto(m) {
     const b = $('bocadillo'), a = gente.get(m.id) || frentePers; b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero');
     if (m.v === 'M') { dentroDe(.1, () => { escan = T + 1.1; FX.escaner(); }); }
@@ -109,8 +109,8 @@ const ICO = { likes: '❤️', horda: '🧟', comida: '🥫', record: '🏆', va
 function muestraAviso(m) {      // el servidor lo manda cuando nadie está hablando
   const e = $('aviso'), f = $('afoto'), n = ++nAviso; e.className = 'v ' + m.tipo; $('atit').textContent = m.titulo; $('ausr').textContent = m.user ? '@' + m.user : ''; $('asub').textContent = m.sub || '';
   f.className = ''; if (ICO[m.tipo]) { f.style.background = '#fff6e0'; f.textContent = ICO[m.tipo]; } else { const a = [...gente.values()].find(a => a.user === m.user); foto(f, m.foto, a ? a.sprite : [...m.user || 'a'].reduce((x, c) => x + c.charCodeAt(0), 0) % 12); }
-  ['horda', 'comida'].includes(m.tipo) ? (FX.grunyido(), FX.mal()) : ['record', 'fin_jefe'].includes(m.tipo) ? FX.bien() : FX.moneda();
-  if (!['horda', 'comida', 'fin_jefe'].includes(m.tipo)) chispas(540, 640, 34, ['#ffd23f', '#ffb02e', '#fff', '#8df0c4'], 700);
+  ['horda', 'comida'].includes(m.tipo) ? (FX.grunyido(), FX.mal()) : m.tipo === 'record' ? FX.bien() : FX.moneda();
+  if (!['horda', 'comida'].includes(m.tipo)) chispas(540, 640, 34, ['#ffd23f', '#ffb02e', '#fff', '#8df0c4'], 700);
   dentroDe(.35, () => di(m.voz, 'portero')); dentroDe(Math.max(2, m.voz.dur + .25), () => { if (n === nAviso) e.classList.remove('v'); });
 }
 
@@ -163,7 +163,7 @@ function cuadro(now) {
   part = part.filter(p => T - p.t < p.d); for (const p of part) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = 1 - (T - p.t) / p.d; g.fillStyle = p.c; g.fillRect(p.x - p.r, p.y - TOP - p.r, p.r * 2, p.r * 2); } g.globalAlpha = 1;
   nf++; coste += performance.now() - t0;
 }
-const RG = await fetch('/config-publica').then(r => r.json()); for (const [n, t] of [[1, 'Avanza un puesto'], [RG.primero, 'Pasa el primero'], [RG.suministros, 'Caja de suministros'], [RG.jefe, `Eres el jefe ${RG.turnos_de_jefe} turnos`]]) { const d = document.createElement('div'), b = document.createElement('b'); d.className = 'rg'; b.textContent = n; d.append(b, t); $('regalos').append(d); }
+const RG = await fetch('/config-publica').then(r => r.json()); for (const [n, t] of [[1, 'Avanza un puesto'], [RG.primero, 'Pasa el primero'], [RG.suministros, 'Caja de suministros'], [RG.jefe, 'Jefe todo el directo']]) { const d = document.createElement('div'), b = document.createElement('b'); d.className = 'rg'; b.textContent = n; d.append(b, t); $('regalos').append(d); }
 requestAnimationFrame(cuadro);
 let caido = false;
 (function une() { const w = new WebSocket(`ws://${location.host}/ws${location.search === '?ventana' ? '?ventana' : ''}`); w.onopen = () => { if (caido) location.reload(); };      // el programa se ha reiniciado: página limpia en la misma ventana
