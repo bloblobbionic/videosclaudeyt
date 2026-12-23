@@ -16,7 +16,9 @@ Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 3. Mete la escena en el programa de emisión, lienzo vertical 1080 × 1920:
    - **OBS (lo más eficiente):** fuente *Navegador*, URL `http://127.0.0.1:8024/`, 1080 × 1920, 30 fps, «Controlar audio mediante OBS». Necesitas clave de emisión.
    - **TikTok LIVE Studio:** si no tiene fuente de navegador, usa `iniciar-con-ventana.bat` y captura esa ventana. No la minimices.
-4. Ten abierto el panel (`/panel.html`): pausar, saltar turno, expulsar y probar regalos.
+4. Ten abierto el panel (`/panel.html`): pausar, expulsar, probar regalos y avisos, y *Cortar ya* solo para emergencias.
+
+Los avisos (regalos, seguidores, compartidos, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 

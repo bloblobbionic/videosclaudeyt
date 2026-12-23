@@ -36,5 +36,23 @@
  "noche_mal": ["¡Han entrado! ¡Necesitamos más defensas!","Hemos perdido gente. ¡Que venga alguien con martillo!"],
  "caido": ["El refugio ha caído. Volvemos a empezar. ¡Día uno!"],
  "llamada": ["¿Nadie más? ¡Escribe «quiero entrar porque» y tu motivo!","¡Eh, tú, el del móvil! ¡Escribe por qué te dejo entrar!","La cola se mueve. ¡Escribe tu motivo y te atiendo!"],
+ "avisos": {
+  "avanza": ["¡{u} paga y avanza {n}!","¡Abrid paso! {u} adelanta {n}.","{u} me ha convencido. ¡Avanza {n}!"],
+  "vip": ["¡{u} pasa el primero! ¡Apartad!","¡Alfombra roja para {u}! ¡El primero!","{u} se cuela con estilo. ¡A primera fila!"],
+  "siguiente": ["¡Gracias, {u}! Tranquilidad, que ya te toca."],
+  "pase": ["¡{u} tiene pase! Escribe tu motivo y te cuelas.","¡Gracias, {u}! Dime por qué quieres entrar y pasas delante."],
+  "usa_pase": ["¡{u} enseña su pase y se cuela!","¡{u} llega con pase! ¡Haced sitio!"],
+  "caja": ["¡{u} manda una caja de suministros! ¡Atún para todos!","¡Suministros! ¡Gracias, {u}! ¡Hoy se cena!"],
+  "jefe": ["¡Atención! Ahora manda {u}. ¡Firmes!","¡{u} es el nuevo jefe! Yo solo obedezco."],
+  "fin_jefe": ["Se acabó el mandato de {u}. ¡Vuelvo a mandar yo!"],
+  "varios": ["¡Llueven regalos! ¡Gracias a todos!"],
+  "likes": ["¡Los likes han traído una caja! ¡Seguid así!","¡Caja de los likes! ¡Qué dedos tenéis!"],
+  "sigue": ["¡{u} se une a la resistencia!","¡Bienvenida al refugio, tropa! ¡Hola, {u}!"],
+  "sigue_varios": ["¡Llegan refuerzos! ¡Bienvenidos a la resistencia!"],
+  "comparte": ["¡{u} ha dado la voz de alarma! ¡Gracias por compartir!"],
+  "horda": ["¡Oigo gruñidos! La horda llega en un turno.","¡Preparaos! Queda un turno para la horda."],
+  "comida": ["¡No queda comida! ¡Necesito cocineros!","¡La despensa está vacía! ¡Mandad suministros!"],
+  "record": ["¡Nuevo récord! ¡Nunca habíamos aguantado tanto!"]
+ },
  "vecinos": ["Quiero entrar porque sé hacer croquetas","Quiero entrar porque mi suegra ya es zombi","Quiero entrar porque me he dejado el horno encendido","Quiero entrar porque arreglo tuberías","Quiero entrar porque corro muy despacio","Quiero entrar porque mi gato quiere asilo","Quiero entrar porque huele a barbacoa","Quiero entrar porque sé tocar la guitarra","Quiero entrar porque se me acabó la batería","Quiero entrar porque fui vigilante de un museo","Quiero entrar porque cultivo tomates enormes","Quiero entrar porque me persigue mi jefe, y es zombi","Quiero entrar porque llevo tres días en la cola","Quiero entrar porque tengo una lata de melocotón","Quiero entrar porque soy enfermero de peces","Quiero entrar porque necesito ir al baño"]
 }

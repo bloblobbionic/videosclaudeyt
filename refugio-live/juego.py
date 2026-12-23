@@ -87,6 +87,15 @@ class Juego:
     def nombre(self, user):
         return "superviviente" if not user or self.sucio(user) or self.sucio(re.sub(r"[\W_\d]+", " ", user)) else user[:22]
 
+    def hablado(self, user):
+        """el @ como lo diría una persona: lucia_89 -> lucia"""
+        p = [w for w in re.split(r"[\W_\d]+", EMOJI.sub("", user)) if len(w) > 2 and re.search(r"[aeiouyáéíóú]", w.lower())]
+        return " ".join(p[:2])[:18] or "alguien"
+
+    def frase_aviso(self, tipo, user="", n=0):
+        u = self.hablado(user) if user else "alguien"; f = self.elige("a", self.F["avisos"][tipo]).replace("{u}", u).replace("{n}", "un puesto" if n == 1 else f"{n} puestos")
+        return re.sub(r"^(\W*)(\w)", lambda m: m[1] + m[2].upper(), f)
+
     def nuevo_id(self): self.n += 1; return f"p{self.n}"
 
     def comentario(self, uid, user, foto, texto):
@@ -105,7 +114,7 @@ class Juego:
         t = limpiar(texto, self.cfg["max_letras"]); m2 = ENTRAR.match(plano(t)); motivo = t[m2.end():] if m2 else ""
         x = Persona(self.nuevo_id(), uid, self.nombre(user), foto if self.cfg["mostrar_fotos"] else "", t, motivo.strip(), bool(m2 and re.search(r"\bpara\W*$", m2[0])), zlib.crc32(uid.encode()) % SPRITES)
         self.cola.append(x); s = self.saldo.pop(uid, 0)
-        if s: self.adelantar(x, s)
+        if s: self.adelantar(x, s); return "pase"
         return "cola"
 
     def adelantar(self, x, monedas):
@@ -134,13 +143,13 @@ class Juego:
             return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "Comida y defensa para todos"}
         if x:
             p = self.adelantar(x, monedas)
-            return {**a, "tipo": "vip" if x.vip else "avanza", "titulo": "¡PASA EL PRIMERO!" if x.vip else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p else "¡GRACIAS!", "sub": "" if p or x.vip else "Ya eres el siguiente"}
+            return {**a, "tipo": ("vip" if x.vip else "avanza") if p else "siguiente", "n": p, "titulo": "¡PASA EL PRIMERO!" if x.vip and p else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p else "¡GRACIAS!", "sub": f"Regala {monedas} moneda{'s' * (monedas != 1)}" if p else "Ya te toca: no puedes avanzar más"}
         self.saldo[uid] = self.saldo.get(uid, 0) + monedas
         return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y te cuelas"}
 
     def like(self, n):
         self.likes += n; m = self.cfg["likes_por_caja"]
-        if self.likes >= m: self.likes %= m; self.sumar(15, 15); return {"tipo": "caja", "titulo": "¡CAJA DE LOS LIKES!", "sub": "Comida y defensa gracias al chat", "user": "", "foto": ""}
+        if self.likes >= m: self.likes %= m; self.sumar(15, 15); return {"tipo": "likes", "titulo": "¡CAJA DE LOS LIKES!", "sub": "Comida y defensa gracias al chat", "user": "", "foto": ""}
 
     def sumar(self, comida=0, defensa=0):
         for k, v in (("comida", comida), ("defensa", defensa)): self.r[k] = max(0, min(100, self.r[k] + v))
@@ -202,8 +211,8 @@ class Juego:
         def0 = r["defensa"]; perd = 0 if bien else min(r["gente"], 3 + (fuerza - r["defensa"]) // 4 + r["gente"] // 5); r["gente"] -= perd
         if r["comida"] < 1: h = max(1, r["gente"] // 4); r["gente"] = max(0, r["gente"] - h); perd += h      # sin comida, la gente se va
         self.sumar(-min(22, 8 + r["gente"] // 5), -18 if bien else -6); r["dia"] += 1; caido = r["gente"] <= 0 or fuerza - def0 > 42
-        if not caido: r["record"] = max(r["record"], r["dia"])
-        out = {"fuerza": fuerza, "bien": bien, "perdidos": perd, "caido": caido, "aviso": self.elige("n", F["noche"]), "final": self.elige("n", F["caido"] if caido else F["noche_bien" if bien else "noche_mal"])}
+        nuevo = not caido and r["dia"] > max(3, r["record"]); r["record"] = max(r["record"], 0 if caido else r["dia"])
+        out = {"fuerza": fuerza, "bien": bien, "perdidos": perd, "caido": caido, "record": nuevo, "aviso": self.elige("n", F["noche"]), "final": self.elige("n", F["caido"] if caido else F["noche_bien" if bien else "noche_mal"])}
         if caido: r.update(dia=1, gente=6, comida=55, defensa=45)
         out["dia"] = r["dia"]; self.guardar(); return out
 

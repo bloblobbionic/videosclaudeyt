@@ -30,6 +30,9 @@ def tasa(m):
         s += k.decidir(k.siguiente())["v"] in "ET"
     return s / 3000
 a, b = tasa(0), tasa(10); ok(abs(a - b) < .04, (a, b))
+for k, L in g.F["avisos"].items():
+    for _ in L: f = g.frase_aviso(k, "lucia_89", 2); ok("{" not in f and "89" not in f, f)
+ok(g.hablado("xq_77") == "alguien" and g.hablado("Marta.lopez12") == "Marta lopez", "nombre hablado")
 D = []; fr = set()
 for s in range(30):
     k = Juego(C, semilla=s); ult = 0; t = 0

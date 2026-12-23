@@ -33,7 +33,7 @@ async function di(v, quien) {      // una sola voz a la vez: la nueva corta la a
 
 // ---------- actores ----------
 const gente = new Map(), zombis = [], tablas = []; let part = [], frentePers = null, tiempos = [];
-const dentroDe = (s, f, fijo) => tiempos.push([T + s, f, fijo]);      // fijo: sigue aunque se salte el turno
+const dentroDe = (s, f) => tiempos.push([T + s, f]);
 const et = $('cola');
 function nuevo(d, i) {
   const p = M.cola[Math.min(i, 8)], a = { ...d, pos: { ...p, x: p.x - (i > 7 ? 120 : 40) }, ob: p, fase: R(0, 9), parp: R(0, 4), giro: 0, alfa: 0, modo: 'cola' };
@@ -42,14 +42,14 @@ function nuevo(d, i) {
 function borra(a) { a.et.remove(); gente.delete(a.id); }
 function ponCola(L) {
   const ids = new Set(L.map(d => d.id));
-  L.forEach((d, i) => { let a = gente.get(d.id); if (!a) gente.set(d.id, a = nuevo(d, i)); if (a.modo !== 'cola') return; a.ob = M.cola[i]; a.puesto = i; a.et.textContent = d.user ? '@' + d.user : ''; a.et.classList.toggle('vip', !!d.vip); a.et.style.display = d.user && i < 5 ? '' : 'none'; });
+  L.forEach((d, i) => { let a = gente.get(d.id); if (!a) gente.set(d.id, a = nuevo(d, i)); if (a.modo !== 'cola') return; a.ob = M.cola[i]; a.puesto = i; a.et.textContent = d.user ? '@' + d.user : ''; a.et.classList.toggle('vip', !!d.vip); a.et.style.display = d.user && i < 4 ? '' : 'none'; });
   for (const a of gente.values()) if (a.modo === 'cola' && !ids.has(a.id)) borra(a);
 }
 function anima(a, dur, f, fin) { a.an = { t0: T, dur, f, fin }; }
 const chispas = (x, y, n, cols, v = 520) => { for (let i = 0; i < n; i++) { const a = R(0, 6.3), s = R(.2, 1) * v; part.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 240, g: 900, r: R(6, 15), c: cols[i % cols.length], t: T, d: R(.6, 1.3) }); } };
 
 // ---------- mensajes ----------
-const v = (e, on) => $(e).classList.toggle('v', on); let puertaK = 0, puertaO = 0, brazo = '', brazoFin = 0, escan = 0, horda = null, avisos = [], avisoFin = 0, tiembla = 0;
+const v = (e, on) => $(e).classList.toggle('v', on); let puertaK = 0, puertaO = 0, brazo = '', brazoFin = 0, escan = 0, horda = null, nAviso = 0, tiembla = 0;
 function foto(e, url, sprite) {
   e.textContent = ''; const f = F['g' + sprite + 'n']; e.style.background = url ? '' : `#7d6fc0 url(arte/atlas.webp) -${f ? f[0] * .62 + 34 : 0}px -${f ? f[1] * .62 + 22 : 0}px/${1980 * .62}px auto`;
   if (url) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.style.cssText = 'width:100%;height:100%;object-fit:cover'; i.onerror = () => foto(e, '', sprite); i.src = url; e.append(i); }
@@ -76,13 +76,13 @@ const MSG = {
       if (!a) return; m.v === 'F' || m.v === 'M' ? echa(a, m.v === 'M') : entra(a, m.v === 'T');
     });
   },
-  corta() {                              // «Saltar turno»: silencio, carteles fuera y la persona se marcha
-    calla(); nuevoFx(); tiempos = tiempos.filter(x => x[2]); v('sello', false); v('carta', false); $('bocadillo').className = ''; $('noche').className = ''; esc.classList.remove('n'); horda = null; escan = brazoFin = tiembla = puertaO = 0;
+  corta() {                              // «Cortar ya»: silencio, carteles fuera y la persona se marcha
+    calla(); nuevoFx(); tiempos = []; v('sello', false); v('carta', false); v('aviso', false); $('bocadillo').className = ''; $('noche').className = ''; esc.classList.remove('n'); horda = null; escan = brazoFin = tiembla = puertaO = 0;
     const a = frentePers; frentePers = null; if (!a || !gente.has(a.id) || (a.modo === 'vuela' || a.trasPuerta) && a.an) return;
     const de = { ...a.pos }; anima(a, .5, k => { a.anda = 1; a.trasPuerta = false; a.pos = { x: de.x - 330 * k, y: de.y + 150 * k, e: de.e * (1 + .1 * k) }; a.alfa = 1 - k; }, () => borra(a));
   },
   llamada(m) { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); dentroDe(m.voz.dur + .4, () => b.className = ''); },
-  aviso(m) { avisos.push(m); }, sigue(m) { $('sigue').textContent = `@${m.user} se une a la resistencia`; v('sigue', true); clearTimeout(MSG.s); MSG.s = setTimeout(() => v('sigue', false), 2600); },
+  aviso: muestraAviso,
   noche(m) {
     esc.classList.add('n'); FX.sirena(); const n = $('noche'); n.className = 'v'; n.children[0].textContent = '¡HORDA!'; n.children[1].textContent = 'Defensa contra zombis'; dentroDe(.6, () => { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); });
     horda = Array.from({ length: 11 }, (_, i) => ({ i: i % 3, t0: T + .5 + i * .22 + R(0, .2), y: R(1400, 1640), v: R(.85, 1.2), z: R(0, 9) })).sort((a, b) => a.y - b.y); horda.bien = m.bien; horda.fin = T + 3.9; for (let i = 0; i < 5; i++) dentroDe(.7 + i * .6, FX.grunyido);
@@ -101,10 +101,13 @@ function echa(a, mordido) {
   dentroDe(.18, () => { FX.muelle(); anima(a, 1.05, k => { a.pos = mez(de, z, k); a.pos.y -= Math.sin(k * Math.PI) * 300; a.giro = -k * 15; a.vuela = 1; }, () => {
     FX.plof(); chispas(z.x + 40, z.y - 40, 12, ['#a98b7a', '#7a6a80'], 260); zombis.push({ i: a.sprite % 3, x: z.x, y: z.y, e: z.e, f: R(0, 9), n: a.user && !/^Superviv/.test(a.user) ? '@' + a.user : '', t: T }); if (zombis.length > 5) zombis.shift(); borra(a); }); });
 }
-function sacaAviso() {
-  if (T < avisoFin || !avisos.length) return; const m = avisos.shift(); avisoFin = T + (avisos.length > 3 ? 1.5 : 2.6); const e = $('aviso'); e.className = 'v ' + m.tipo;
-  $('atit').textContent = m.titulo; $('ausr').textContent = m.user ? '@' + m.user : ''; $('asub').textContent = m.sub || ''; $('afoto').style.display = m.foto ? '' : 'none'; if (m.foto) foto($('afoto'), m.foto, 0);
-  FX.moneda(); chispas(540, 900, 30, ['#ffd23f', '#ffb02e', '#fff']); dentroDe(avisoFin - T - .3, () => e.classList.remove('v'), 1);
+const ICO = { likes: '❤️', sigue_varios: '🙌', horda: '🧟', comida: '🥫', record: '🏆', varios: '🎁' };
+function muestraAviso(m) {      // el servidor lo manda cuando nadie está hablando
+  const e = $('aviso'), f = $('afoto'), n = ++nAviso; e.className = 'v ' + m.tipo; $('atit').textContent = m.titulo; $('ausr').textContent = m.user ? '@' + m.user : ''; $('asub').textContent = m.sub || '';
+  f.className = ''; if (ICO[m.tipo]) { f.style.background = '#fff6e0'; f.textContent = ICO[m.tipo]; } else { const a = [...gente.values()].find(a => a.user === m.user); foto(f, m.foto, a ? a.sprite : [...m.user || 'a'].reduce((x, c) => x + c.charCodeAt(0), 0) % 12); }
+  ['horda', 'comida'].includes(m.tipo) ? (FX.grunyido(), FX.mal()) : ['sigue', 'sigue_varios', 'comparte', 'record', 'fin_jefe'].includes(m.tipo) ? FX.bien() : FX.moneda();
+  if (!['horda', 'comida', 'fin_jefe'].includes(m.tipo)) chispas(540, 640, 34, ['#ffd23f', '#ffb02e', '#fff', '#8df0c4'], 700);
+  dentroDe(.35, () => di(m.voz, 'portero')); dentroDe(Math.max(2, m.voz.dur + .25), () => { if (n === nAviso) e.classList.remove('v'); });
 }
 
 // ---------- dibujo ----------
@@ -124,7 +127,7 @@ function actor(a) {
 let ant = performance.now(), prox = 0, nf = 0, coste = 0; window.medir = () => { const r = { nf, ms: coste / Math.max(1, nf) }; nf = coste = 0; return r; };
 function cuadro(now) {
   requestAnimationFrame(cuadro); if (now < prox - 2) return; prox = Math.max(prox + 1000 / FPS, now); const t0 = performance.now(), dt = Math.min(.1, (now - ant) / 1000); T += Math.min(2, (now - ant) / 1000); ant = now;
-  if (tiempos.length) { const L = tiempos.filter(x => x[0] <= T); if (L.length) { tiempos = tiempos.filter(x => x[0] > T); L.forEach(x => x[1]()); } } sacaAviso();
+  if (tiempos.length) { const L = tiempos.filter(x => x[0] <= T); if (L.length) { tiempos = tiempos.filter(x => x[0] > T); L.forEach(x => x[1]()); } }
   puertaK += (puertaO - puertaK) * Math.min(1, dt * 9); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1080, 1320); if (T < tiembla) g.translate(R(-9, 9), R(-9, 9));
   // zombis al fondo
   for (const z of zombis) { z.x += Math.sin(T * .3 + z.f) * dt * 9; rec(`z${z.i}${Math.sin(T * 2 + z.f) > 0 ? 'a' : 'b'}`, z.x + 40, z.y, z.e * K, { giro: Math.sin(T * 1.7 + z.f) * .07 }); if (z.n && T - z.t < 9) { g.font = '800 24px N'; g.textAlign = 'center'; g.fillStyle = '#c6ff6b'; g.strokeStyle = '#1b2a10'; g.lineWidth = 6; const x = Math.max(110, z.x + 40), y = z.y - TOP - z.e * K - 4; g.strokeText(z.n, x, y); g.fillText(z.n, x, y); } }

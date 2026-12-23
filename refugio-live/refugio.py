@@ -11,7 +11,7 @@ MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js
 
 
 class Saltado(Exception):
-    """se ha pulsado «Saltar turno»"""
+    """se ha pulsado «Cortar ya» (emergencia)"""
 
 
 class Voz:
@@ -41,6 +41,7 @@ class Directo:
     def __init__(self):
         self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.ws = set()
         self.pausa = False; self.salta = asyncio.Event(); self.con = "demo" if DEMO else "desconectado"; self.log = []
+        self.regalos, self.otros, self.nuevos, self.vistos = [], [], [], set(); self.ex = ""; self.hambre = self.alerta = False
 
     async def manda(self, m):
         s = json.dumps(m, ensure_ascii=False)
@@ -56,18 +57,56 @@ class Directo:
     # ---------- entradas (TikTok, demo o panel) ----------
     async def comentario(self, uid, user, foto, texto):
         r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {r}"]
-        if r == "cola": await self.estado()
+        if r == "pase": self.apunta("usa_pase", "¡USA SU PASE!", "Se coloca delante", self.j.nombre(user), foto)
+        if r in ("cola", "pase"): await self.estado()
         return r
 
+    # Nada interrumpe una conversación: todo se apunta aquí y se anuncia al acabar el turno (da_avisos).
     async def regalo(self, uid, user, foto, nombre, monedas):
-        a = self.j.regalo(uid, user, foto, nombre, monedas); self.log = self.log[-40:] + [f"🎁 @{user}: {nombre} ({monedas})"]
-        if a: await self.manda({"t": "aviso", **a}); await self.estado()
+        self.log = self.log[-40:] + [f"🎁 @{user}: {nombre} ({monedas})"]
+        if monedas < 1: return
+        g = next((g for g in self.regalos if g["uid"] == uid and max(g["monedas"], monedas) < CFG["regalos"]["suministros"]), None)      # rosas sueltas: se suman
+        if g: g["monedas"] += monedas
+        else: self.regalos.append({"uid": uid, "user": user, "foto": foto, "regalo": nombre, "monedas": monedas})
+
+    def apunta(self, tipo, titulo, sub="", user="", foto=""): self.otros.append({"tipo": tipo, "titulo": titulo, "sub": sub, "user": user, "foto": foto})
 
     async def like(self, n):
         a = self.j.like(n)
-        if a: await self.manda({"t": "aviso", **a}); await self.estado()
+        if a: self.otros.append(a)
 
-    async def sigue(self, user): await self.manda({"t": "sigue", "user": self.j.nombre(user)})
+    async def sigue(self, uid, user, foto):
+        if uid not in self.vistos: self.vistos.add(uid); self.nuevos.append((self.j.nombre(user), foto))
+
+    async def comparte(self, uid, user, foto):
+        if ("c", uid) not in self.vistos: self.vistos.add(("c", uid)); self.apunta("comparte", "¡DA LA ALARMA!", "Ha compartido el directo", self.j.nombre(user), foto)
+
+    async def anuncia(self, a, frase):
+        v = await self.di(frase); await self.manda({"t": "aviso", **a, "foto": a.get("foto", "") if CFG["mostrar_fotos"] else "", "voz": v}); await self.estado()
+        await self.espera(max(2.3, v["dur"] + .5))
+
+    async def da_avisos(self):
+        j = self.j; n = 0
+        while self.regalos and n < 4:                                  # los regalos, uno a uno y de mayor a menor
+            g = max(self.regalos, key=lambda g: g["monedas"]); self.regalos.remove(g); a = j.regalo(**g); n += 1
+            if a: await self.anuncia(a, j.frase_aviso(a["tipo"], a["user"], a.get("n", 0)))
+        if self.regalos:                                               # lluvia de regalos: el resto cuenta igual, en un solo aviso
+            L = [a for g in sorted(self.regalos, key=lambda g: -g["monedas"]) if (a := j.regalo(**g))]; self.regalos = []; U = list(dict.fromkeys(a["user"] for a in L))
+            if L: await self.anuncia({"tipo": "varios", "titulo": f"¡{len(L)} REGALO{'S' * (len(L) != 1)} MÁS!", "sub": ", ".join("@" + u for u in U[:4]) + (f" y {len(U) - 4} más" if len(U) > 4 else ""), "user": ""}, j.frase_aviso("varios"))
+        if j.jefe: self.ex = j.jefe["user"]
+        elif self.ex: self.apunta("fin_jefe", "FIN DEL MANDATO", "Vuelve a mandar el portero", self.ex); self.ex = ""
+        if j.r["comida"] >= 25: self.hambre = False
+        elif j.r["comida"] < 12 and not self.hambre: self.hambre = True; self.apunta("comida", "¡SIN COMIDA!", "Hacen falta cocineros o suministros")
+        if j.turnos == CFG["turnos_por_noche"] - 1 and not self.alerta: self.alerta = True; self.apunta("horda", "¡HORDA EN 1 TURNO!", f"Defensa al {j.r['defensa']} %")
+        if j.turnos == 0: self.alerta = False
+        if self.nuevos:
+            L, self.nuevos = self.nuevos, []; u = L[0][0]
+            if len(L) == 1: self.apunta("sigue", "¡SE UNE!", "Nuevo miembro de la resistencia", *L[0])
+            else: self.apunta("sigue_varios", f"¡{len(L)} SE UNEN!", ", ".join("@" + x[0] for x in L[:4]) + (f" y {len(L) - 4} más" if len(L) > 4 else ""))
+        self.otros.sort(key=lambda a: a["tipo"] != "horda")
+        for _ in range(2):                                             # el resto, dos por descanso para no frenar la cola
+            if self.otros: a = self.otros.pop(0); await self.anuncia(a, j.frase_aviso(a["tipo"], a.get("user", "")))
+        del self.otros[8:]
 
     def corte(self):
         if self.salta.is_set(): raise Saltado
@@ -111,13 +150,14 @@ class Directo:
     async def noche(self):
         n = self.j.noche(); a = await self.di(n["aviso"]); b = await self.di(n["final"])
         await self.manda({"t": "noche", **n, "voz": a, "voz2": b}); await self.espera(max(5.2, a["dur"] + 2.2)); await self.estado(); await self.espera(b["dur"] + 1.2)
+        if n["record"]: self.apunta("record", "¡NUEVO RÉCORD!", f"Llegamos al día {n['dia']}")
 
     async def bucle(self):
         solos = 0
         while True:
             try:
                 if self.pausa or not self.ws: await asyncio.sleep(.3); continue
-                self.salta.clear()
+                self.salta.clear(); await self.da_avisos()
                 if self.j.toca_noche(): await self.noche(); continue
                 if self.j.cola: solos = 0
                 else:
@@ -157,7 +197,7 @@ def quien(u):
 
 
 def escuchar(c, d):
-    from TikTokLive.events import CommentEvent, ConnectEvent, FollowEvent, GiftEvent, LikeEvent
+    from TikTokLive.events import CommentEvent, ConnectEvent, FollowEvent, GiftEvent, LikeEvent, ShareEvent
     async def con(e): d.con = "conectado"; print("[tiktok] conectado"); await d.estado()
     async def com(e):
         if e.user: await d.comentario(*quien(e.user), e.comment)
@@ -165,8 +205,10 @@ def escuchar(c, d):
         if e.user and e.gift and not e.streaking: await d.regalo(*quien(e.user), e.gift.name or "regalo", int(e.gift.diamond_count or 0) * max(1, int(e.repeat_count or 1)))
     async def lik(e): await d.like(int(e.count or 0))
     async def seg(e):
-        if e.user: await d.sigue(quien(e.user)[1])
-    for ev, f in ((ConnectEvent, con), (CommentEvent, com), (GiftEvent, reg), (LikeEvent, lik), (FollowEvent, seg)): c.add_listener(ev, f)
+        if e.user: await d.sigue(*quien(e.user))
+    async def sha(e):
+        if e.user: await d.comparte(*quien(e.user))
+    for ev, f in ((ConnectEvent, con), (CommentEvent, com), (GiftEvent, reg), (LikeEvent, lik), (FollowEvent, seg), (ShareEvent, sha)): c.add_listener(ev, f)
 
 
 async def demo(d):
@@ -180,7 +222,8 @@ async def demo(d):
         await asyncio.sleep(random.uniform(2.5, 6)); n += 1; u = random.choice(N)
         await d.comentario(u, u, "", random.choice(M)); await d.like(random.randint(5, 60))
         if n % 5 == 0: u = random.choice(d.j.cola).uid if d.j.cola and random.random() < .7 else random.choice(N); g = random.choices(G, [5, 4, 4, 2, 2, 1])[0]; await d.regalo(u, u, "", *g)
-        if n % 7 == 0: await d.sigue(random.choice(N))
+        if n % 7 == 0: u = f"demo_{random.choice(N)[5:]}{n}"; await d.sigue(u, u, "")
+        if n % 11 == 0: u = f"demo_{random.choice(N)[5:]}{n}"; await d.comparte(u, u, "")
 
 
 def app(d):
@@ -200,10 +243,16 @@ def app(d):
                     u = str(c.get("user", "")).lstrip("@").lower(); z = next((x for x in d.j.cola if x.user.lower() == u), None)
                     if z: d.j.r["vetados"].append(z.uid); d.j.cola.remove(z); d.j.guardar()
                 elif k == "comentario": await d.comentario("panel_" + c["user"], c["user"], "", c["texto"])
-                elif k == "regalo": await d.regalo("panel_" + c["user"], c["user"], "", "prueba", int(c["monedas"]))
+                elif k == "regalo":
+                    u = "panel_" + c["user"]
+                    d.j.ultimo.pop(u, None); await d.comentario(u, c["user"], "", c["texto"])      # primero se pone a la cola, como haría un espectador
+                    await d.regalo(u, c["user"], "", "prueba", int(c["monedas"]))
+                elif k == "sigue": d.vistos.discard("panel"); await d.sigue("panel", c["user"], "")
+                elif k == "comparte": d.vistos.discard(("c", "panel")); await d.comparte("panel", c["user"], "")
+                elif k == "likes": await d.like(CFG["likes_por_caja"])
                 elif k == "noche": d.j.turnos = 999
                 if k != "ver": await d.estado()
-                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "pantallas": len(d.ws)})
+                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.nuevos)})
         finally: d.ws.discard(w)
         return w
 
