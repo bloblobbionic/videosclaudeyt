@@ -11,11 +11,12 @@ Todo corre en tu PC: sin IA de pago, sin ElevenLabs y sin claves.
 Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 
 ## Directo real
-1. En `config.json` cambia `@TU_CUENTA` por tu usuario.
-2. Abre `iniciar.bat` y empieza el directo en TikTok. El programa se conecta solo y reintenta si se corta.
-3. Mete la escena en el programa de emisión, lienzo vertical 1080 × 1920:
-   - **OBS (lo más eficiente):** fuente *Navegador*, URL `http://127.0.0.1:8024/`, 1080 × 1920, 30 fps, «Controlar audio mediante OBS». Necesitas clave de emisión.
-   - **TikTok LIVE Studio:** si no tiene fuente de navegador, usa `iniciar-con-ventana.bat` y captura esa ventana. No la minimices.
+1. **TikTok LIVE Studio:** abre `iniciar-con-ventana.bat`. La primera vez te pregunta tu usuario de TikTok y lo guarda en `config.json`.
+   - Imagen: escena vertical, *Añadir fuente → Captura de ventana → Refugio 24*, sin cursor. Recorta la barra de título (Alt + arrastrar el borde) y ajusta a pantalla. No minimices la ventana.
+   - Sonido: la captura de ventana no lo lleva. En el mezclador añade el audio de la aplicación Microsoft Edge, o el audio del escritorio, pero no los dos.
+   - La fuente *Link* con `http://127.0.0.1:8024/` puede no admitirse: hay versiones que rechazan direcciones locales.
+2. **OBS:** abre `iniciar.bat` y añade una fuente *Navegador* con `http://127.0.0.1:8024/`, 1080 × 1920, 30 fps y «Controlar audio mediante OBS».
+3. Empieza el directo. El programa se conecta solo y reintenta si se corta. Quédate delante: TikTok puede retirar los regalos a directos automáticos sin participación del creador.
 4. Ten abierto el panel (`/panel.html`): pausar, expulsar, probar regalos y avisos, y *Cortar ya* solo para emergencias.
 
 Los avisos (regalos, seguidores, compartidos, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.

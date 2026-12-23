@@ -2,6 +2,9 @@
 (async () => {
 const $ = i => document.getElementById(i), esc = $('esc'), Q = new URLSearchParams(location.search);
 const ajusta = () => { const k = Math.min(innerWidth / 1080, innerHeight / 1920); esc.style.transform = `translate(${(innerWidth - 1080 * k) / 2}px,0) scale(${k})`; }; ajusta(); addEventListener('resize', ajusta);
+if (location.search === '?ventana') {      // ventana para capturar: 9:16 exacto y lo más grande que quepa en la pantalla
+  const mide = () => { const h = Math.floor(screen.availHeight - (outerHeight - innerHeight)), a = Math.round(h * 9 / 16) + outerWidth - innerWidth; if (Math.abs(outerWidth - a) > 2 || Math.abs(outerHeight - screen.availHeight) > 2) resizeTo(a, screen.availHeight); }; setTimeout(mide, 500); setTimeout(mide, 1500);
+}
 const img = async s => createImageBitmap(await (await fetch('arte/' + s)).blob());
 const [A, atlas, frente, puerta] = await Promise.all([fetch('arte/arte.json').then(r => r.json()), img('atlas.webp'), img('frente.webp'), img('puerta.webp')]);
 const M = A.m, F = A.f, cv = $('c'), g = cv.getContext('2d'), TOP = 300; await document.fonts.ready;
@@ -12,7 +15,8 @@ let T = 0;
 // ---------- sonido (Web Audio; los efectos se sintetizan) ----------
 const AC = new AudioContext(), sal = AC.createDynamicsCompressor(), vMus = AC.createGain(), vVoz = AC.createGain();
 sal.connect(AC.destination); vMus.connect(sal); vVoz.connect(sal); vMus.gain.value = +(Q.get('musica') || .22); vVoz.gain.value = 1.25;
-const boton = $('ini'); setTimeout(() => { if (AC.state !== 'running') boton.style.display = 'block'; }, 600); boton.onclick = () => { AC.resume(); boton.remove(); };
+const boton = $('ini'); setTimeout(() => { if (AC.state !== 'running') boton.style.display = 'block'; }, 600); setTimeout(() => boton.remove(), 9000); addEventListener('pointerdown', () => AC.resume()); setInterval(() => AC.state !== 'running' && AC.resume(), 3000);      // el botón nunca se queda en pantalla en pleno directo
+  boton.onclick = () => { AC.resume(); boton.remove(); };
 fetch('arte/musica.ogg').then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(b => { const s = AC.createBufferSource(); s.buffer = b; s.loop = true; s.connect(vMus); s.start(); });
 const ruido = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); { const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
 function tono(f0, f1, d, v = .3, tipo = 'sine', t0 = 0) { const t = AC.currentTime + t0, o = AC.createOscillator(), n = AC.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); n.gain.setValueAtTime(v, t); n.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(n).connect(vFx); o.start(t); o.stop(t + d); }

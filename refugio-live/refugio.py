@@ -6,7 +6,9 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 from juego import Juego, AQUI
 
-CFG = json.loads((AQUI / "config.json").read_text("utf-8")); DEMO = "--demo" in sys.argv
+try: CFG = json.loads((AQUI / "config.json").read_text("utf-8-sig"))
+except ValueError as e: sys.exit(f"config.json tiene un error de escritura (línea {getattr(e, 'lineno', '?')}): revisa comillas y comas.")
+DEMO = "--demo" in sys.argv
 MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".html": "text/html"}
 
 
@@ -276,13 +278,16 @@ def abrir():
     u = f"http://127.0.0.1:{CFG['puerto']}/"
     if "--ventana" in sys.argv:
         edge = next((p for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA") if (p := Path(os.environ.get(v, "")) / "Microsoft/Edge/Application/msedge.exe").is_file()), None)
-        if edge: subprocess.Popen([str(edge), f"--user-data-dir={Path(os.environ['LOCALAPPDATA']) / 'refugio24'}", f"--app={u}", "--window-size=560,1000", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"])
+        if edge: subprocess.Popen([str(edge), f"--user-data-dir={Path(os.environ['LOCALAPPDATA']) / 'refugio24'}", f"--app={u}?ventana", "--window-size=560,1000", "--window-position=20,0", "--disable-features=CalculateNativeWinOcclusion", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"])
         else: webbrowser.open(u)
     webbrowser.open(u + "panel.html")
 
 
 async def main():
-    if not DEMO and CFG["usuario_tiktok"] in ("", "@TU_CUENTA"): sys.exit("Pon tu usuario de TikTok en config.json (usuario_tiktok) o usa demo.bat para probar.")
+    if not DEMO and CFG["usuario_tiktok"] in ("", "@TU_CUENTA"):
+        u = input("Escribe tu usuario de TikTok (por ejemplo @micuenta) y pulsa Intro: ").strip().strip("/").split("/")[-1].split("?")[0].lstrip("@")
+        if not re.fullmatch(r"[\w.]{2,30}", u): sys.exit("Ese usuario no parece válido. Vuelve a abrir el programa y prueba otra vez.")
+        CFG["usuario_tiktok"] = "@" + u; (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Guardado: @" + u)
     d = Directo(); r = web.AppRunner(app(d), access_log=None); await r.setup(); 
     try: await web.TCPSite(r, "127.0.0.1", CFG["puerto"]).start()
     except OSError: sys.exit(f"El puerto {CFG['puerto']} está ocupado: seguramente el programa ya está abierto en otra ventana. Ciérrala y prueba otra vez.")

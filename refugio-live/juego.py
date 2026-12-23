@@ -66,9 +66,9 @@ class Persona:
 class Juego:
     def __init__(self, cfg, archivo=None, semilla=None):
         self.cfg = cfg; self.rg = random.Random(semilla); self.archivo = archivo
-        self.F = json.loads((AQUI / "frases.json").read_text("utf-8"))
+        self.F = json.loads((AQUI / "frases.json").read_text("utf-8-sig"))
         for c in self.F["categorias"]: c["re"] = re.compile(c["si"])
-        self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8").splitlines() if l.strip() and l[0] != "#"]
+        self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.cola, self.vecinos, self.ultimo, self.saldo, self.usadas = [], [], {}, {}, []
         self.n = 0; self.jefe = None; self.orden = None; self.turnos = 0; self.likes = 0
         self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": []}
