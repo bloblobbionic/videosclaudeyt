@@ -145,7 +145,7 @@ class Juego:
             p = self.adelantar(x, monedas)
             return {**a, "tipo": ("vip" if x.vip else "avanza") if p else "siguiente", "n": p, "titulo": "¡PASA EL PRIMERO!" if x.vip and p else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p else "¡GRACIAS!", "sub": f"Regala {monedas} moneda{'s' * (monedas != 1)}" if p else "Ya te toca: no puedes avanzar más"}
         self.saldo[uid] = self.saldo.get(uid, 0) + monedas
-        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y te cuelas"}
+        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else f"avanzas {s * R['puestos_por_moneda']}")}
 
     def like(self, n):
         self.likes += n; m = self.cfg["likes_por_caja"]

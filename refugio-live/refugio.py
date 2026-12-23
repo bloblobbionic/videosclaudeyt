@@ -57,7 +57,7 @@ class Directo:
     # ---------- entradas (TikTok, demo o panel) ----------
     async def comentario(self, uid, user, foto, texto):
         r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {r}"]
-        if r == "pase": self.apunta("usa_pase", "¡USA SU PASE!", "Se coloca delante", self.j.nombre(user), foto)
+        if r == "pase": self.apunta("usa_pase", "¡USA SU PASE!", "Adelanta puestos en la cola", self.j.nombre(user), foto)
         if r in ("cola", "pase"): await self.estado()
         return r
 
