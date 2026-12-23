@@ -1,7 +1,7 @@
 """Directo «Refugio 24»: lee el chat de TikTok, pone las voces en local y manda la escena al navegador / OBS.
    python refugio.py          directo real (usuario en config.json)
    python refugio.py --demo   chat y regalos simulados"""
-import asyncio, io, json, os, random, re, subprocess, sys, time, wave, webbrowser, zlib
+import asyncio, http.client, io, json, os, random, re, socket, subprocess, sys, time, urllib.request, wave, webbrowser, zlib
 from pathlib import Path
 from aiohttp import web, WSMsgType
 from juego import Juego, AQUI
@@ -175,21 +175,23 @@ class Directo:
     # ---------- TikTok ----------
     async def tiktok(self):
         from TikTokLive import TikTokLiveClient
-        from TikTokLive.client.errors import SignatureRateLimitError, UserOfflineError
-        espera = 15
+        from TikTokLive.client.errors import AgeRestrictedError, SignatureRateLimitError, UserNotFoundError, UserOfflineError
+        espera = 15; yo = CFG["usuario_tiktok"]
         while True:
-            c = TikTokLiveClient(unique_id=CFG["usuario_tiktok"]); escuchar(c, self); t0 = time.time()
+            fijo = 0; c = TikTokLiveClient(unique_id=CFG["usuario_tiktok"]); escuchar(c, self); t0 = time.time()
             try:
                 self.con = "buscando el directo"; await self.estado(); await c.connect(process_connect_events=False)
                 motivo = "se cortó la conexión"
-            except UserOfflineError: motivo = "la cuenta no está en directo todavía"
+            except UserOfflineError: motivo = f"{yo} no está en directo todavía. Me conecto solo cuando empieces"; fijo = 20
+            except UserNotFoundError: motivo = f"TikTok no encuentra ningún directo de {yo}. Revisa que el usuario esté bien escrito (se cambia en config.json)"; fijo = 20
+            except AgeRestrictedError: motivo = "el directo está marcado para mayores de 18 y no puedo leer el chat. Quita esa opción en LIVE Studio"
             except SignatureRateLimitError: motivo = "límite gratuito de conexiones, espero"; espera = max(espera, 120)
             except asyncio.CancelledError: raise
-            except Exception as e: motivo = f"{type(e).__name__}: {str(e)[:120]}"
+            except Exception as e: motivo = f"No consigo leer el directo ({type(e).__name__})"; print("[tiktok] detalle:", str(e)[:200])
             finally:
-                try: await c.disconnect(close_client=True)
+                try: await c.disconnect(); await c.web.close()
                 except Exception: pass
-            espera = 15 if time.time() - t0 > 120 else min(300, espera * 1.5)
+            espera = fijo or (15 if time.time() - t0 > 120 else min(300, espera * 1.5))
             self.con = f"{motivo} (reintento en {int(espera)} s)"; print("[tiktok]", self.con); await self.estado(); await asyncio.sleep(espera)
 
 
@@ -229,12 +231,12 @@ async def demo(d):
 
 
 def app(d):
-    a = web.Application(); ok = {f"http://{h}:{CFG['puerto']}" for h in ("127.0.0.1", "localhost")}
+    a = web.Application(); ok = {f"http://{h}:{CFG['puerto']}" for h in ("127.0.0.1", "localhost")}; d.ventana = False
 
     async def ws(q):
         if q.headers.get("Origin") not in ok: raise web.HTTPForbidden()      # solo páginas de este mismo PC
         w = web.WebSocketResponse(heartbeat=20); await w.prepare(q); panel = "panel" in q.query
-        if not panel: d.ws.add(w); await d.estado()
+        if not panel: d.ws.add(w); d.ventana |= "ventana" in q.query; await d.estado()
         try:
             async for m in w:
                 if m.type != WSMsgType.TEXT or not panel: continue
@@ -270,13 +272,53 @@ def app(d):
 
     async def pub(q): return web.json_response(CFG["regalos"])
 
-    a.add_routes([web.get("/config-publica", pub), web.get("/ws", ws), web.get(r"/voz/{n:\d+}.wav", voz), web.get("/{f:.*}", fich)]); return a
+    async def cerrar(q):                                                   # lo pide otra copia que se acaba de abrir
+        if q.headers.get("X-Refugio") != "1": raise web.HTTPForbidden()
+        d.j.guardar(); print("\nHas abierto el programa otra vez: esta copia se cierra."); asyncio.get_running_loop().call_later(.3, os._exit, 0); return web.Response(text="ok")
+
+    a.add_routes([web.post("/cerrar", cerrar), web.get("/config-publica", pub), web.get("/ws", ws), web.get(r"/voz/{n:\d+}.wav", voz), web.get("/{f:.*}", fich)]); return a
 
 
-def abrir():
+def pide(puerto, ruta="/", **k):
+    q = urllib.request.Request(f"http://127.0.0.1:{puerto}{ruta}", **k)
+    try: return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(q, timeout=2).read().decode("utf-8", "replace")
+    except (OSError, ValueError, http.client.HTTPException): return ""
+
+
+def libre(puerto):
+    with socket.socket() as s:
+        if os.name != "nt": s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try: s.bind(("127.0.0.1", puerto)); return True
+        except OSError: return False
+
+
+def puerto():
+    """deja libre el puerto: cierra la copia que ya estuviera abierta; si lo usa otro programa o Windows, coge otro"""
+    p = CFG["puerto"]
+    if libre(p): return p
+    if "<title>Refugio 24</title>" in pide(p):
+        print("El programa ya estaba abierto (quizá la demo): cierro esa copia y sigo con esta.")
+        if not pide(p, "/cerrar", data=b"", headers={"X-Refugio": "1"}) and os.name == "nt":      # copia de una versión anterior
+            t = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, errors="replace").stdout
+            n = re.search(rf"127\.0\.0\.1:{p}\s+0\.0\.0\.0:0\s+\S+\s+(\d+)", t)
+            if n: subprocess.run(["taskkill", "/F", "/PID", n[1]], capture_output=True)
+        for _ in range(40):
+            if libre(p): return p
+            time.sleep(.2)
+        sys.exit("No he podido cerrar la otra copia. Cierra todas las ventanas negras de Refugio 24 y abre el programa otra vez.")
+    n = next((n for n in (*range(p + 1, p + 6), 18024, 28024, 38024) if libre(n)), None)
+    if not n: sys.exit("No encuentro ningún puerto libre. Reinicia el PC y prueba otra vez.")
+    print(f"El puerto {p} lo usa otro programa: uso el {n}."); return n
+
+
+async def abrir(d):
     """abre el panel y, si se pide, la escena en una ventana de Edge que no se duerme al taparla"""
     u = f"http://127.0.0.1:{CFG['puerto']}/"
     if "--ventana" in sys.argv:
+        for _ in range(16):                                                # si la ventana de antes sigue abierta se reutiliza (LIVE Studio no pierde la captura)
+            if d.ventana: break
+            await asyncio.sleep(.2)
+    if "--ventana" in sys.argv and not d.ventana:
         edge = next((p for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA") if (p := Path(os.environ.get(v, "")) / "Microsoft/Edge/Application/msedge.exe").is_file()), None)
         if edge: subprocess.Popen([str(edge), f"--user-data-dir={Path(os.environ['LOCALAPPDATA']) / 'refugio24'}", f"--app={u}?ventana", "--window-size=560,1000", "--window-position=20,0", "--disable-features=CalculateNativeWinOcclusion", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"])
         else: webbrowser.open(u)
@@ -284,15 +326,17 @@ def abrir():
 
 
 async def main():
+    libre_ = puerto()
     if not DEMO and CFG["usuario_tiktok"] in ("", "@TU_CUENTA"):
         u = input("Escribe tu usuario de TikTok (por ejemplo @micuenta) y pulsa Intro: ").strip().strip("/").split("/")[-1].split("?")[0].lstrip("@")
         if not re.fullmatch(r"[\w.]{2,30}", u): sys.exit("Ese usuario no parece válido. Vuelve a abrir el programa y prueba otra vez.")
         CFG["usuario_tiktok"] = "@" + u; (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Guardado: @" + u)
+    CFG["puerto"] = libre_
     d = Directo(); r = web.AppRunner(app(d), access_log=None); await r.setup(); 
     try: await web.TCPSite(r, "127.0.0.1", CFG["puerto"]).start()
-    except OSError: sys.exit(f"El puerto {CFG['puerto']} está ocupado: seguramente el programa ya está abierto en otra ventana. Ciérrala y prueba otra vez.")
-    if "--abrir" in sys.argv: abrir()
-    print(f"\n  Escena:  http://127.0.0.1:{CFG['puerto']}/\n  Panel:   http://127.0.0.1:{CFG['puerto']}/panel.html\n")
+    except OSError: sys.exit(f"El puerto {CFG['puerto']} se ha ocupado justo ahora. Abre el programa otra vez.")
+    print(f"\n  Escena:  http://127.0.0.1:{CFG['puerto']}/\n  Panel:   http://127.0.0.1:{CFG['puerto']}/panel.html\n\n  No cierres esta ventana negra mientras emites. Para apagar el programa, ciérrala.\n")
+    if "--abrir" in sys.argv: await abrir(d)
     await asyncio.gather(d.bucle(), demo(d) if DEMO else d.tiktok())
 
 if __name__ == "__main__":

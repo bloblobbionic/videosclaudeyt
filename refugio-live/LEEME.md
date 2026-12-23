@@ -47,3 +47,5 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 - Quédate delante del directo. TikTok puede limitar los que considere desatendidos o de baja calidad.
 
 Créditos: voces [Piper](https://huggingface.co/rhasspy/piper-voices) *davefx* (CC0) y *sharvard* (CC BY 3.0, Universidad de Edimburgo); letras Lilita One y Nunito (OFL); música y arte propios.
+
+Si abres el programa cuando ya estaba abierto (por ejemplo la demo), la copia nueva cierra la anterior y aprovecha la ventana del juego. Si otro programa usa el puerto 8024, coge el siguiente libre.

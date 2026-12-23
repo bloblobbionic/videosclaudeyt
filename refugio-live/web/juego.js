@@ -157,6 +157,8 @@ function cuadro(now) {
 }
 const RG = await fetch('/config-publica').then(r => r.json()); for (const [n, t] of [[1, 'Avanza un puesto'], [RG.primero, 'Pasa el primero'], [RG.suministros, 'Caja de suministros'], [RG.jefe, `Eres el jefe ${RG.turnos_de_jefe} turnos`]]) { const d = document.createElement('div'), b = document.createElement('b'); d.className = 'rg'; b.textContent = n; d.append(b, t); $('regalos').append(d); }
 requestAnimationFrame(cuadro);
-(function une() { const w = new WebSocket(`ws://${location.host}/ws`); w.onmessage = e => { const m = JSON.parse(e.data); try { MSG[m.t] && MSG[m.t](m); } catch (x) { console.error(m.t, x); } }; w.onclose = () => setTimeout(une, 1500); })();
+let caido = false;
+(function une() { const w = new WebSocket(`ws://${location.host}/ws${location.search === '?ventana' ? '?ventana' : ''}`); w.onopen = () => { if (caido) location.reload(); };      // el programa se ha reiniciado: página limpia en la misma ventana
+  w.onmessage = e => { const m = JSON.parse(e.data); try { MSG[m.t] && MSG[m.t](m); } catch (x) { console.error(m.t, x); } }; w.onclose = () => { caido = true; calla(); setTimeout(une, 1000); }; })();
 window.listo = 1;
 })();
