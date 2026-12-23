@@ -6,15 +6,15 @@
   "espera_repetir_seg": 60,
   "max_cola": 150,
   "turnos_por_noche": 12,
-  "likes_por_caja": 1000,
+  "likes_por_caja": 3000,
   "probabilidad_mordido": 0.06,
   "regalos": {
     "puestos_por_moneda": 1,
-    "primero": 25,
-    "suministros": 100,
-    "jefe": 500,
-    "turnos_de_jefe": 3
+    "top10": 10,
+    "primero": 100,
+    "suministros": 200,
+    "jefe": 500
   },
-  "precios": 3,
+  "precios": 4,
   "voz": { "portero": "es_ES-davefx-medium", "gente": "es_ES-sharvard-medium" }
 }

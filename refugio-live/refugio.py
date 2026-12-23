@@ -8,10 +8,9 @@ from juego import Juego, AQUI
 
 try: CFG = json.loads((AQUI / "config.json").read_text("utf-8-sig"))
 except ValueError as e: sys.exit(f"config.json tiene un error de escritura (línea {getattr(e, 'lineno', '?')}): revisa comillas y comas.")
-if CFG.get("precios") != 3:                    # configuración anterior: pone los precios nuevos sin tocar lo demás
-    if CFG.get("precios") == 2: CFG["likes_por_caja"] = 1000
-    CFG["regalos"].update(primero=25, suministros=100, jefe=500); CFG["regalos"].setdefault("turnos_de_jefe", 3); CFG["precios"] = 3
-    (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: primero 25, suministros 100, jefe 500.")
+if CFG.get("precios") != 4:                    # configuración anterior: pone los precios nuevos sin tocar lo demás
+    CFG["regalos"].pop("turnos_de_jefe", None); CFG["regalos"].update(top10=10, primero=100, suministros=200, jefe=500); CFG.update(likes_por_caja=3000, precios=4)
+    (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: top 10 por 10, primero 100, suministros 200, jefe 500, caja cada 3000 likes.")
 DEMO = "--demo" in sys.argv
 MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".html": "text/html"}
 
@@ -47,7 +46,7 @@ class Directo:
     def __init__(self):
         self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.ws = set()
         self.pausa = False; self.salta = asyncio.Event(); self.con = "demo" if DEMO else "desconectado"; self.log = []
-        self.regalos, self.otros, self.vistos = [], [], set(); self.ex = ""; self.hambre = self.alerta = False
+        self.regalos, self.otros, self.vistos = [], [], set(); self.hambre = self.alerta = False
 
     async def manda(self, m):
         s = json.dumps(m, ensure_ascii=False)
@@ -76,7 +75,7 @@ class Directo:
         if g: g["monedas"] += monedas
         elif monedas < CFG["regalos"]["primero"]:                      # regalo pequeño: se aplica al momento y sale en pequeño, sin voz
             a = self.j.regalo(uid, user, foto, nombre, monedas)
-            if a: n = a.get("n", 0); await self.mini("avanza", f"Avanza {n} puesto{'s' * (n != 1)}" if n else "Tiene pase: escribe tu motivo" if a["tipo"] == "pase" else "¡Gracias! Ya te toca", user, foto, n); await self.estado()
+            if a: n = a.get("n", 0); await self.mini("avanza", "¡Entra en el top 10!" if a.get("top") else f"Avanza {n} puesto{'s' * (n != 1)}" if n else "Tiene pase: escribe tu motivo" if a["tipo"] == "pase" else "¡Gracias! " + a["sub"], user, foto, 0 if a.get("top") else n); await self.estado()
         else: self.regalos.append({"uid": uid, "user": user, "foto": foto, "regalo": nombre, "monedas": monedas})
 
     def apunta(self, tipo, titulo, sub="", user="", foto=""): self.otros.append({"tipo": tipo, "titulo": titulo, "sub": sub, "user": user, "foto": foto})
@@ -106,8 +105,6 @@ class Directo:
         if self.regalos:                                               # lluvia de regalos: el resto cuenta igual, en un solo aviso
             L = [a for g in sorted(self.regalos, key=lambda g: -g["monedas"]) if (a := j.regalo(**g))]; self.regalos = []; U = list(dict.fromkeys(a["user"] for a in L))
             if L: await self.anuncia({"tipo": "varios", "titulo": f"¡{len(L)} REGALO{'S' * (len(L) != 1)} MÁS!", "sub": ", ".join("@" + u for u in U[:4]) + (f" y {len(U) - 4} más" if len(U) > 4 else ""), "user": ""}, j.frase_aviso("varios"))
-        if j.jefe: self.ex = j.jefe["user"]
-        elif self.ex: self.apunta("fin_jefe", "FIN DEL MANDATO", "Vuelve a mandar el portero", self.ex); self.ex = ""
         if j.r["comida"] >= 25: self.hambre = False
         elif j.r["comida"] < 12 and not self.hambre: self.hambre = True; self.apunta("comida", "¡SIN COMIDA!", "Hacen falta cocineros o suministros")
         if j.turnos == CFG["turnos_por_noche"] - 1 and not self.alerta: self.alerta = True; self.apunta("horda", "¡HORDA EN 1 TURNO!", f"Defensa al {j.r['defensa']} %")
@@ -142,16 +139,17 @@ class Directo:
     async def turno_de(self, x, antes, hecho):
         j = self.j; voz = await self.prepara(x); prisa = len(j.cola) > 15
         await self.manda({"t": "turno", "p": {**x.ver(), "foto": x.foto, "vecino": x.vecino}, "voz": voz}); await self.estado()
-        orden = None; jefe = j.jefe and not x.vecino and j.jefe["uid"] != x.uid
+        orden = None; jefe = [] if x.vecino else j.mandan(x)
         if jefe: j.orden = None
         d = None if jefe else j.decidir(x); hecho["suma"] = {k: j.r[k] - antes[k] for k in ("gente", "comida", "defensa")} if d else {}; g = None if jefe else asyncio.create_task(self.di(d["frase"], prisa=prisa))
         await self.espera(.75 + voz["dur"] + .15)
         if jefe:
-            await self.manda({"t": "espera_jefe", "user": j.jefe["user"], "seg": 6}); fin = time.time() + 6
+            await self.manda({"t": "espera_jefe", "quien": f"@{jefe[0]['user']}, decide" if len(jefe) == 1 else "Jefes, decidid", "seg": 6}); fin = time.time() + 6
             while time.time() < fin and not j.orden and not self.salta.is_set(): await asyncio.sleep(.1)
             self.corte()
             orden = j.orden
-            if not orden: j.jefe["turnos"] -= 1; j.jefe = j.jefe if j.jefe["turnos"] > 0 else None
+            if not orden:
+                for q in jefe: q["callado"] += 1
             d = j.decidir(x, orden); g = asyncio.create_task(self.di(d["frase"], prisa=prisa))
         g = await g; self.corte(); hecho["dicho"] = True; await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
         await self.espera(g["dur"] + .1); await self.estado(); await self.espera(1.5 if prisa else 1.9); await pre
@@ -209,7 +207,7 @@ def quien(u):
 
 def escuchar(c, d):
     from TikTokLive.events import CommentEvent, ConnectEvent, FollowEvent, GiftEvent, LikeEvent, ShareEvent
-    async def con(e): d.con = "conectado"; print("[tiktok] conectado"); await d.estado()
+    async def con(e): d.con = "conectado"; d.j.nueva_sala(e.room_id or d.j.r["sala"]); print("[tiktok] conectado"); await d.estado()
     async def com(e):
         if e.user: await d.comentario(*quien(e.user), e.comment)
     async def reg(e):
@@ -228,7 +226,7 @@ async def demo(d):
          "quiero entrar porque arreglo motores", "QUIERO ENTRAR PORQUE ME PERSIGUE MI SUEGRA", "quiero entrar", "quiero entrar porque te quiero", "quiero entrar para usar el wifi", "quiero entrar porque me han mordido un poquito", "Quiero entrar porque necesito ir al baño",
          "quiero entrar porque tengo un unicornio en casa", "quiero entrar porque he perdido el autobús", "Quiero entrar porque mañana tengo examen", "hola que tal", "quiero entrar porque puedo pelear con zombis", "quiero entrar porque llevo un tractor lleno de tomates"]
     N = ["demo_lucia", "demo_marcos7", "demo_vane", "demo_iker", "demo_abuela", "demo_pixel", "demo_noa", "demo_toni", "demo_kiwi", "demo_rayo", "demo_sara", "demo_leo"]
-    G = [("Rosa", 1), ("Rosa", 5), ("Corazón", 10), ("Rosquilla", 30), ("Confeti", 100), ("Corona", 500)]; n = 0
+    G = [("Rosa", 1), ("Rosa", 5), ("Corazón", 10), ("Confeti", 100), ("Gorra", 200), ("Corona", 500)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
     while True:
         await asyncio.sleep(random.uniform(2.5, 6)); n += 1; u = random.choice(N)
         await d.comentario(u, u, "", random.choice(M)); await d.like(random.randint(5, 60))

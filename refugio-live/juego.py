@@ -58,7 +58,7 @@ def eco(motivo, para):
 @dataclass
 class Persona:
     id: str; uid: str; user: str; foto: str; texto: str; motivo: str; para: bool; sprite: int
-    vip: bool = False; vecino: bool = False; audio: object = None
+    vip: bool = False; top: bool = False; vecino: bool = False; audio: object = None
 
     def ver(self): return {"id": self.id, "user": self.user, "sprite": self.sprite, "vip": self.vip}
 
@@ -70,8 +70,8 @@ class Juego:
         for c in self.F["categorias"]: c["re"] = re.compile(c["si"])
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.cola, self.vecinos, self.ultimo, self.saldo, self.usadas = [], [], {}, {}, []
-        self.n = 0; self.jefe = None; self.orden = None; self.turnos = 0; self.likes = 0
-        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": []}
+        self.n = 0; self.orden = None; self.turnos = 0; self.likes = 0
+        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": ""}      # jefes: mandan todo el directo (sala)
         if archivo and archivo.exists():
             try: self.r.update(json.loads(archivo.read_text("utf-8")))
             except ValueError: pass
@@ -102,8 +102,9 @@ class Juego:
         """devuelve 'cola', 'orden' o el motivo por el que se ignora"""
         if uid in self.r["vetados"]: return "vetado"
         p = plano(texto).strip()
-        if self.jefe and uid == self.jefe["uid"]:
-            m = re.match(r"^\W*(si+|entra|pasa|dentro|no+|fuera|curra|trabaja|trabajo)\b", p)
+        jefe = next((q for q in self.r["jefes"] if q["uid"] == uid), None)
+        if jefe:
+            jefe["callado"] = 0; m = re.match(r"^\W*(si+|entra|pasa|dentro|no+|fuera|curra|trabaja|trabajo)\b", p)
             if m: self.orden = {"s": "E", "e": "E", "p": "E", "d": "E", "n": "F", "f": "F", "c": "T", "t": "T"}[m[1][0]]; return "orden"
         m = ENTRAR.match(p)
         if not m: return "otro"
@@ -117,13 +118,25 @@ class Juego:
         if s: self.adelantar(x, s); return "pase"
         return "cola"
 
+    def mandan(self, x):
+        """jefes que pueden decidir sobre x. Si uno deja pasar dos turnos sin contestar no se le espera hasta que vuelva a escribir"""
+        return [q for q in self.r["jefes"] if q["uid"] != x.uid and q["callado"] < 2]
+
+    def nueva_sala(self, sala):
+        """al empezar otro directo se acaban los mandatos; si solo se ha cortado la conexión, siguen"""
+        if str(sala) != self.r["sala"]: self.r.update(sala=str(sala), jefes=[]); self.guardar()
+
     def adelantar(self, x, monedas):
-        i = self.cola.index(x); R = self.cfg["regalos"]
-        j = 0 if monedas >= R["primero"] else max(0, i - monedas * R["puestos_por_moneda"])
-        if j == 0:                                   # los que pagaron antes conservan su sitio
-            while j < i and self.cola[j].vip: j += 1
-        if monedas >= R["primero"]: x.vip = True
-        self.cola.insert(j, self.cola.pop(i)); return i - j
+        C = self.cola; i = C.index(x); R = self.cfg["regalos"]; x.top |= monedas >= R["top10"]
+        delante = sum(q.vip for q in C[:i])                       # quien pagó por ser el primero conserva su sitio
+        j = 0 if monedas >= R["primero"] else i - monedas * R["puestos_por_moneda"]
+        if monedas >= R["top10"]: j = min(j, 9)
+        C.insert(min(i, max(j, delante)), C.pop(i)); x.vip |= monedas >= R["primero"]
+        while True:                                               # quien pagó el top 10 no se cae de él mientras quede sitio
+            p = next((k for k in range(10, len(C)) if C[k].top), 0); L = [k for k in range(min(9, len(C) - 1), 0, -1) if not C[k].top]
+            if not p or not L: break
+            C.insert(p, C.pop(next((k for k in L if C[k] is not x), L[0])))
+        return i - C.index(x)
 
     def regalo(self, uid, user, foto, regalo, monedas):
         """aplica el regalo y devuelve el aviso para pantalla. Nunca cambia la decisión del portero."""
@@ -131,21 +144,19 @@ class Juego:
         if uid in self.r["vetados"] or monedas < 1: return None
         x = next((q for q in self.cola if q.uid == uid), None)
         if monedas >= R["jefe"]:
-            t = R["turnos_de_jefe"] * (monedas // R["jefe"])
-            if self.jefe and self.jefe["uid"] == uid: self.jefe["turnos"] += t
-            elif self.jefe: self.saldo[uid] = max(self.saldo.get(uid, 0), R["primero"]); self.sumar(25, 25); return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "Ya hay jefe: comida y defensa para todos"}
-            else: self.jefe = {"uid": uid, "user": n, "turnos": t}
-            return {**a, "tipo": "jefe", "titulo": "¡NUEVO JEFE!", "sub": "Escribe SÍ, NO o CURRA para decidir"}
+            if any(q["uid"] == uid for q in self.r["jefes"]): self.sumar(25, 25); return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "Ya eres jefe: comida y defensa para todos"}
+            self.r["jefes"].append({"uid": uid, "user": n, "callado": 0}); self.guardar()
+            return {**a, "tipo": "jefe", "titulo": "¡NUEVO JEFE!", "sub": "Manda todo el directo: escribe SÍ, NO o CURRA"}
         if monedas >= R["suministros"]:
             self.sumar(25, 25)
             if x: self.adelantar(x, R["primero"])
             else: self.saldo[uid] = R["primero"]
             return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "Comida y defensa para todos"}
         if x:
-            p = self.adelantar(x, monedas)
-            return {**a, "tipo": ("vip" if x.vip else "avanza") if p else "siguiente", "n": p, "titulo": "¡PASA EL PRIMERO!" if x.vip and p else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p else "¡GRACIAS!", "sub": f"Regala {monedas} moneda{'s' * (monedas != 1)}" if p else "Ya te toca: no puedes avanzar más"}
+            p = self.adelantar(x, monedas); k = self.cola.index(x) + 1
+            return {**a, "tipo": ("vip" if x.vip else "avanza") if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "top": k <= 10 < k + p, "titulo": "¡PASA EL PRIMERO!" if x.vip and p > 0 else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {monedas} moneda{'s' * (monedas != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Eres el número {k} de la cola"}
         self.saldo[uid] = self.saldo.get(uid, 0) + monedas
-        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else f"avanzas {s * R['puestos_por_moneda']}")}
+        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else "entras en el top 10" if s >= R["top10"] else f"avanzas {s * R['puestos_por_moneda']}")}
 
     def like(self, n):
         self.likes += n; m = self.cfg["likes_por_caja"]
@@ -198,9 +209,6 @@ class Juego:
         # efecto en el refugio
         if v in "ET": self.r["gente"] += 1
         if v == "T": self.sumar(**{"comida": {"comida": 9}, "defensa": {"defensa": 8}, "ambos": {"comida": 5, "defensa": 4}}[ef])
-        if self.jefe and orden:
-            self.jefe["turnos"] -= 1
-            if self.jefe["turnos"] <= 0: self.jefe = None
         self.orden = None
         return {"v": v, "frase": f, "oficio": of if v == "T" else ""}
 
@@ -219,7 +227,7 @@ class Juego:
     def estado(self):
         r = self.r
         return {"t": "estado", "dia": r["dia"], "record": r["record"], "gente": r["gente"], "comida": r["comida"], "defensa": r["defensa"], "cola": self.visibles(), "total": len(self.cola),
-                "jefe": self.jefe and {"user": self.jefe["user"], "turnos": self.jefe["turnos"]}, "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
+                "jefes": [q["user"] for q in self.r["jefes"]], "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
 
     def guardar(self):
         if self.archivo: t = self.archivo.with_suffix(".tmp"); t.write_text(json.dumps(self.r, ensure_ascii=False), "utf-8"); t.replace(self.archivo)

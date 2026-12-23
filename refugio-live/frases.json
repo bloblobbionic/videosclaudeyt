@@ -43,7 +43,6 @@
   "usa_pase": ["¡{u} enseña su pase y adelanta!","¡{u} llega con pase! ¡Haced sitio!"],
   "caja": ["¡{u} manda una caja de suministros! ¡Atún para todos!","¡Suministros! ¡Gracias, {u}! ¡Hoy se cena!"],
   "jefe": ["¡Atención! Ahora manda {u}. ¡Firmes!","¡Desde ahora manda {u}! Yo solo obedezco."],
-  "fin_jefe": ["Se acabó el mandato de {u}. ¡Vuelvo a mandar yo!"],
   "varios": ["¡Llueven regalos! ¡Gracias a todos!"],
   "likes": ["¡Los likes han traído una caja! ¡Seguid así!","¡Caja de los likes! ¡Qué dedos tenéis!"],
   "horda": ["¡Oigo gruñidos! La horda llega en un turno.","¡Preparaos! Queda un turno para la horda."],
