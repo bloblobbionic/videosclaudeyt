@@ -61,8 +61,9 @@ class Directo:
 
     # ---------- entradas (TikTok, demo o panel) ----------
     async def comentario(self, uid, user, foto, texto):
-        r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {r}"]
-        if r == "pase": self.apunta("usa_pase", "¡USA SU PASE!", "Adelanta puestos en la cola", self.j.nombre(user), foto)
+        s = self.j.saldo.get(uid, 0); r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {r}"]
+        if r == "pase" and s < CFG["regalos"]["primero"]: await self.mini("avanza", "Usa su pase y adelanta", user, foto)
+        elif r == "pase": self.apunta("usa_pase", "¡USA SU PASE!", "Adelanta puestos en la cola", self.j.nombre(user), foto)
         if r in ("cola", "pase"): await self.estado()
         return r
 
@@ -72,6 +73,9 @@ class Directo:
         if monedas < 1: return
         g = next((g for g in self.regalos if g["uid"] == uid and max(g["monedas"], monedas) < CFG["regalos"]["suministros"]), None)      # rosas sueltas: se suman
         if g: g["monedas"] += monedas
+        elif monedas < CFG["regalos"]["primero"]:                      # regalo pequeño: se aplica al momento y sale en pequeño, sin voz
+            a = self.j.regalo(uid, user, foto, nombre, monedas)
+            if a: n = a.get("n", 0); await self.mini("avanza", f"Avanza {n} puesto{'s' * (n != 1)}" if n else "Tiene pase: escribe tu motivo" if a["tipo"] == "pase" else "¡Gracias! Ya te toca", user, foto, n); await self.estado()
         else: self.regalos.append({"uid": uid, "user": user, "foto": foto, "regalo": nombre, "monedas": monedas})
 
     def apunta(self, tipo, titulo, sub="", user="", foto=""): self.otros.append({"tipo": tipo, "titulo": titulo, "sub": sub, "user": user, "foto": foto})
@@ -86,8 +90,8 @@ class Directo:
     async def comparte(self, uid, user, foto):
         if ("c", uid) not in self.vistos: self.vistos.add(("c", uid)); await self.mini("comparte", "Ha compartido", user, foto)
 
-    async def mini(self, tipo, sub, user, foto):      # aviso pequeño y mudo abajo a la izquierda: no espera ni frena la cola
-        await self.manda({"t": "mini", "tipo": tipo, "sub": sub, "user": self.j.nombre(user), "foto": foto if CFG["mostrar_fotos"] else ""})
+    async def mini(self, tipo, sub, user, foto, n=0):      # aviso pequeño y mudo abajo a la izquierda: no espera ni frena la cola
+        await self.manda({"t": "mini", "tipo": tipo, "sub": sub, "n": n, "user": self.j.nombre(user), "foto": foto if CFG["mostrar_fotos"] else ""})
 
     async def anuncia(self, a, frase):
         v = await self.di(frase); await self.manda({"t": "aviso", **a, "foto": a.get("foto", "") if CFG["mostrar_fotos"] else "", "voz": v}); await self.estado()
@@ -97,7 +101,7 @@ class Directo:
         j = self.j; n = 0
         while self.regalos and n < 4:                                  # los regalos, uno a uno y de mayor a menor
             g = max(self.regalos, key=lambda g: g["monedas"]); self.regalos.remove(g); a = j.regalo(**g); n += 1
-            if a: await self.anuncia(a, j.frase_aviso(a["tipo"], a["user"], a.get("n", 0)))
+            if a: await self.anuncia(a, j.frase_aviso(a["tipo"], a["user"]))
         if self.regalos:                                               # lluvia de regalos: el resto cuenta igual, en un solo aviso
             L = [a for g in sorted(self.regalos, key=lambda g: -g["monedas"]) if (a := j.regalo(**g))]; self.regalos = []; U = list(dict.fromkeys(a["user"] for a in L))
             if L: await self.anuncia({"tipo": "varios", "titulo": f"¡{len(L)} REGALO{'S' * (len(L) != 1)} MÁS!", "sub": ", ".join("@" + u for u in U[:4]) + (f" y {len(U) - 4} más" if len(U) > 4 else ""), "user": ""}, j.frase_aviso("varios"))

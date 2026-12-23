@@ -35,7 +35,7 @@ def tasa(m):
     return s / 3000
 a, b = tasa(0), tasa(50); ok(abs(a - b) < .04, (a, b))
 for k, L in g.F["avisos"].items():
-    for _ in L: f = g.frase_aviso(k, "lucia_89", 2); ok("{" not in f and "89" not in f, f)
+    for _ in L: f = g.frase_aviso(k, "lucia_89"); ok("{" not in f and "89" not in f, f)
 ok(g.hablado("xq_77") == "alguien" and g.hablado("Marta.lopez12") == "Marta lopez", "nombre hablado")
 D = []; fr = set()
 for s in range(30):

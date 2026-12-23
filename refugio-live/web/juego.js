@@ -86,7 +86,10 @@ const MSG = {
     const de = { ...a.pos }; anima(a, .5, k => { a.anda = 1; a.trasPuerta = false; a.pos = { x: de.x - 330 * k, y: de.y + 150 * k, e: de.e * (1 + .1 * k) }; a.alfa = 1 - k; }, () => borra(a));
   },
   llamada(m) { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); dentroDe(m.voz.dur + .4, () => b.className = ''); },
-  aviso: muestraAviso, mini(m) { minis.push(m); if (minis.length > 25) minis.shift(); if (!hayMini) saleMini(); },
+  aviso: muestraAviso, mini(m) {
+    const y = m.n && minis.find(q => q.n && q.user === m.user); if (y) { y.n += m.n; y.sub = `Avanza ${y.n} puestos`; return; }      // rosas sueltas seguidas: un solo aviso
+    if (minis.some(q => q.user === m.user && q.sub === m.sub)) return;
+    minis.push(m); if (minis.length > 25) minis.shift(); if (!hayMini) saleMini(); },
   noche(m) {
     esc.classList.add('n'); FX.sirena(); const n = $('noche'); n.className = 'v'; n.children[0].textContent = '¡HORDA!'; n.children[1].textContent = 'Defensa contra zombis'; dentroDe(.6, () => { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); });
     horda = Array.from({ length: 11 }, (_, i) => ({ i: i % 3, t0: T + .5 + i * .22 + R(0, .2), y: R(1400, 1640), v: R(.85, 1.2), z: R(0, 9) })).sort((a, b) => a.y - b.y); horda.bien = m.bien; horda.fin = T + 3.9; for (let i = 0; i < 5; i++) dentroDe(.7 + i * .6, FX.grunyido);
@@ -114,7 +117,7 @@ function muestraAviso(m) {      // el servidor lo manda cuando nadie está habla
   dentroDe(.35, () => di(m.voz, 'portero')); dentroDe(Math.max(2, m.voz.dur + .25), () => { if (n === nAviso) e.classList.remove('v'); });
 }
 
-// avisos pequeños y sin sonido (seguidores y compartidos): de uno en uno, abajo a la izquierda
+// avisos pequeños y sin sonido (seguidores, compartidos y regalos pequeños): de uno en uno, abajo a la izquierda
 const minis = []; let hayMini = false;
 function saleMini() {
   const m = minis.shift(); hayMini = !!m; if (!m) return;
