@@ -4,9 +4,11 @@ El chat escribe «quiero entrar porque…», una voz lo lee y el portero decide:
 Todo corre en tu PC: sin IA de pago, sin ElevenLabs y sin claves.
 
 ## Probarlo (sin TikTok)
-1. Instala [Python 3.13](https://www.python.org/downloads/).
-2. Abre `instalar.bat` (una vez; descarga unos 140 MB de voces).
+1. Extrae el ZIP entero (clic derecho → *Extraer todo*) en una carpeta de ruta corta, como `C:\refugio`.
+2. Abre `instalar.bat` y espera a **TODO LISTO** (una vez; descarga unos 230 MB). No necesitas instalar Python: trae el suyo en la carpeta.
 3. Abre `demo.bat`: sale la escena con chat inventado y el panel de control.
+
+Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 
 ## Directo real
 1. En `config.json` cambia `@TU_CUENTA` por tu usuario.
@@ -32,7 +34,7 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 ## Cambiar cosas
 - `frases.json`: lo que dice el portero. `{q}` repite el motivo; `frase|oficio|comida` fija el puesto.
 - `filtro.txt`: palabras bloqueadas. Revísalo y amplíalo.
-- `python probar.py`: comprueba que todo cuadra después de tocar algo.
+- `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1`
 - `arte/`: escena 3D original. `node arte/render.js <three> <capas>` y `python arte/empaquetar.py <capas> web/arte`.
 

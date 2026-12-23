@@ -1,5 +1,7 @@
 venv/
-voces/
+python/
+python.zip
 voces
 estado*.json
+instalar-registro.txt
 __pycache__/

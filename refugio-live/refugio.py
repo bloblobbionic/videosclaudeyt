@@ -1,7 +1,7 @@
 """Directo «Refugio 24»: lee el chat de TikTok, pone las voces en local y manda la escena al navegador / OBS.
    python refugio.py          directo real (usuario en config.json)
    python refugio.py --demo   chat y regalos simulados"""
-import asyncio, io, json, random, re, sys, time, wave, zlib
+import asyncio, io, json, os, random, re, subprocess, sys, time, wave, webbrowser, zlib
 from pathlib import Path
 from aiohttp import web, WSMsgType
 from juego import Juego, AQUI
@@ -202,9 +202,22 @@ def app(d):
     a.add_routes([web.get("/config-publica", pub), web.get("/ws", ws), web.get(r"/voz/{n:\d+}.wav", voz), web.get("/{f:.*}", fich)]); return a
 
 
+def abrir():
+    """abre el panel y, si se pide, la escena en una ventana de Edge que no se duerme al taparla"""
+    u = f"http://127.0.0.1:{CFG['puerto']}/"
+    if "--ventana" in sys.argv:
+        edge = next((p for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA") if (p := Path(os.environ.get(v, "")) / "Microsoft/Edge/Application/msedge.exe").is_file()), None)
+        if edge: subprocess.Popen([str(edge), f"--user-data-dir={Path(os.environ['LOCALAPPDATA']) / 'refugio24'}", f"--app={u}", "--window-size=560,1000", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"])
+        else: webbrowser.open(u)
+    webbrowser.open(u + "panel.html")
+
+
 async def main():
     if not DEMO and CFG["usuario_tiktok"] in ("", "@TU_CUENTA"): sys.exit("Pon tu usuario de TikTok en config.json (usuario_tiktok) o usa demo.bat para probar.")
-    d = Directo(); r = web.AppRunner(app(d), access_log=None); await r.setup(); await web.TCPSite(r, "127.0.0.1", CFG["puerto"]).start()
+    d = Directo(); r = web.AppRunner(app(d), access_log=None); await r.setup(); 
+    try: await web.TCPSite(r, "127.0.0.1", CFG["puerto"]).start()
+    except OSError: sys.exit(f"El puerto {CFG['puerto']} está ocupado: seguramente el programa ya está abierto en otra ventana. Ciérrala y prueba otra vez.")
+    if "--abrir" in sys.argv: abrir()
     print(f"\n  Escena:  http://127.0.0.1:{CFG['puerto']}/\n  Panel:   http://127.0.0.1:{CFG['puerto']}/panel.html\n")
     await asyncio.gather(d.bucle(), demo(d) if DEMO else d.tiktok())
 

@@ -1,2 +1,2 @@
 @echo off
-call "%~dp0iniciar.bat" ventana --demo
+call "%~dp0iniciar.bat" ventana demo

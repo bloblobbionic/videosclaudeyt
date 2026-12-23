@@ -1,8 +1,23 @@
 @echo off
-chcp 65001 >nul
+setlocal
 cd /d "%~dp0"
-if not exist venv (echo Primero abre instalar.bat & pause & exit /b 1)
-if "%1"=="ventana" start "" cmd /c "timeout /t 4 >nul & start msedge --user-data-dir=%LOCALAPPDATA%\refugio24 --app=http://127.0.0.1:8024/ --window-size=560,1000 --autoplay-policy=no-user-gesture-required --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling"
-start "" cmd /c "timeout /t 4 >nul & start http://127.0.0.1:8024/panel.html"
-venv\Scripts\python refugio.py %2
-pause
+title Refugio 24
+set "PY=%~dp0python\tools\python.exe"
+set "PYTHONHOME="
+set "PYTHONPATH="
+set "PYTHONNOUSERSITE=1"
+set "PYTHONUTF8=1"
+if not exist "%PY%" goto :falta
+set "VENTANA="
+set "DEMO="
+for %%a in (%*) do if "%%a"=="ventana" set "VENTANA=--ventana"
+for %%a in (%*) do if "%%a"=="demo" set "DEMO=--demo"
+"%PY%" refugio.py --abrir %VENTANA% %DEMO%
+echo.
+echo El programa se ha cerrado.
+if not defined SINPAUSA pause
+exit /b
+:falta
+echo Primero abre instalar.bat y espera a que ponga TODO LISTO.
+if not defined SINPAUSA pause
+exit /b 1
