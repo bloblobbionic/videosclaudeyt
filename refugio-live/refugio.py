@@ -10,6 +10,10 @@ CFG = json.loads((AQUI / "config.json").read_text("utf-8")); DEMO = "--demo" in 
 MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".html": "text/html"}
 
 
+class Saltado(Exception):
+    """se ha pulsado «Saltar turno»"""
+
+
 class Voz:
     """Piper: voces neuronales en la CPU, sin internet ni coste."""
     def __init__(self):
@@ -65,9 +69,13 @@ class Directo:
 
     async def sigue(self, user): await self.manda({"t": "sigue", "user": self.j.nombre(user)})
 
+    def corte(self):
+        if self.salta.is_set(): raise Saltado
+
     async def espera(self, s):
         try: await asyncio.wait_for(self.salta.wait(), s)
         except asyncio.TimeoutError: pass
+        self.corte()
 
     # ---------- bucle del juego ----------
     async def prepara(self, x):
@@ -75,30 +83,41 @@ class Directo:
         return x.audio
 
     async def turno(self):
-        j = self.j; x = j.siguiente(); voz = await self.prepara(x); prisa = len(j.cola) > 15
+        j = self.j; x = j.siguiente(); antes = dict(j.r); hecho = {"dicho": False, "suma": {}}
+        try: await self.turno_de(x, antes, hecho)
+        except Saltado:
+            if not hecho["dicho"]:                 # se saltó antes del veredicto: no cuenta y puede volver a escribir
+                for k, n in hecho["suma"].items(): j.r[k] = max(0, j.r[k] - n)
+                j.ultimo.pop(x.uid, None)
+            raise
+
+    async def turno_de(self, x, antes, hecho):
+        j = self.j; voz = await self.prepara(x); prisa = len(j.cola) > 15
         await self.manda({"t": "turno", "p": {**x.ver(), "foto": x.foto, "vecino": x.vecino}, "voz": voz}); await self.estado()
         orden = None; jefe = j.jefe and not x.vecino and j.jefe["uid"] != x.uid
         if jefe: j.orden = None
-        d = None if jefe else j.decidir(x); g = None if jefe else asyncio.create_task(self.di(d["frase"], prisa=prisa))
+        d = None if jefe else j.decidir(x); hecho["suma"] = {k: j.r[k] - antes[k] for k in ("gente", "comida", "defensa")} if d else {}; g = None if jefe else asyncio.create_task(self.di(d["frase"], prisa=prisa))
         await self.espera(.75 + voz["dur"] + .15)
         if jefe:
             await self.manda({"t": "espera_jefe", "user": j.jefe["user"], "seg": 6}); fin = time.time() + 6
             while time.time() < fin and not j.orden and not self.salta.is_set(): await asyncio.sleep(.1)
+            self.corte()
             orden = j.orden
             if not orden: j.jefe["turnos"] -= 1; j.jefe = j.jefe if j.jefe["turnos"] > 0 else None
             d = j.decidir(x, orden); g = asyncio.create_task(self.di(d["frase"], prisa=prisa))
-        g = await g; await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
-        await self.espera(g["dur"] + .1); await self.estado(); await self.espera(1.5 if prisa else 1.9); await pre; self.salta.clear()
+        g = await g; self.corte(); hecho["dicho"] = True; await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
+        await self.espera(g["dur"] + .1); await self.estado(); await self.espera(1.5 if prisa else 1.9); await pre
 
     async def noche(self):
         n = self.j.noche(); a = await self.di(n["aviso"]); b = await self.di(n["final"])
-        await self.manda({"t": "noche", **n, "voz": a, "voz2": b}); await self.espera(max(5.2, a["dur"] + 2.2)); await self.estado(); await self.espera(b["dur"] + 1.2); self.salta.clear()
+        await self.manda({"t": "noche", **n, "voz": a, "voz2": b}); await self.espera(max(5.2, a["dur"] + 2.2)); await self.estado(); await self.espera(b["dur"] + 1.2)
 
     async def bucle(self):
         solos = 0
         while True:
             try:
                 if self.pausa or not self.ws: await asyncio.sleep(.3); continue
+                self.salta.clear()
                 if self.j.toca_noche(): await self.noche(); continue
                 if self.j.cola: solos = 0
                 else:
@@ -107,6 +126,7 @@ class Directo:
                         v = await self.di(self.j.elige("l", self.j.F["llamada"])); await self.manda({"t": "llamada", "voz": v}); await self.espera(v["dur"] + .8)
                         if self.j.cola: continue
                 await self.turno(); self.j.guardar()
+            except Saltado: await self.manda({"t": "corta"}); await self.estado(); await asyncio.sleep(.45)
             except asyncio.CancelledError: raise
             except Exception as e: print("[juego]", type(e).__name__, e); await asyncio.sleep(1)
 

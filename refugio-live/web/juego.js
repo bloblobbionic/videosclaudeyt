@@ -10,8 +10,8 @@ const lerp = (a, b, k) => a + (b - a) * k, mez = (p, q, k) => ({ x: lerp(p.x, q.
 let T = 0;
 
 // ---------- sonido (Web Audio; los efectos se sintetizan) ----------
-const AC = new AudioContext(), sal = AC.createDynamicsCompressor(), vMus = AC.createGain(), vFx = AC.createGain(), vVoz = AC.createGain();
-sal.connect(AC.destination); vMus.connect(sal); vFx.connect(sal); vVoz.connect(sal); vMus.gain.value = +(Q.get('musica') || .22); vFx.gain.value = .5; vVoz.gain.value = 1.25;
+const AC = new AudioContext(), sal = AC.createDynamicsCompressor(), vMus = AC.createGain(), vVoz = AC.createGain();
+sal.connect(AC.destination); vMus.connect(sal); vVoz.connect(sal); vMus.gain.value = +(Q.get('musica') || .22); vVoz.gain.value = 1.25;
 const boton = $('ini'); setTimeout(() => { if (AC.state !== 'running') boton.style.display = 'block'; }, 600); boton.onclick = () => { AC.resume(); boton.remove(); };
 fetch('arte/musica.ogg').then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(b => { const s = AC.createBufferSource(); s.buffer = b; s.loop = true; s.connect(vMus); s.start(); });
 const ruido = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); { const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
@@ -23,15 +23,17 @@ const FX = {
   mal() { tono(220, 110, .45, .3, 'sawtooth'); tono(208, 100, .45, .25, 'sawtooth'); }, muelle() { tono(160, 900, .32, .5, 'triangle'); tono(900, 220, .9, .16, 'sine', .3); }, plof() { soplo(260, .3, 1); tono(120, 50, .25, .5); },
   escaner() { for (let i = 0; i < 6; i++) tono(1400, 1400, .06, .16, 'square', i * .13); }, moneda() { [988, 1319, 1568].forEach((f, i) => tono(f, f, .25, .2, 'square', i * .08)); },
   sirena() { for (let i = 0; i < 3; i++) { tono(330, 700, .55, .28, 'sawtooth', i * 1.1); tono(700, 330, .55, .28, 'sawtooth', i * 1.1 + .55); } }, grunyido() { const p = R(70, 110); tono(p, p * .7, .8, .22, 'sawtooth'); soplo(400, .7, .25); }, paso() { soplo(180, .05, .25); } };
-let habla = { quien: '', fin: 0 };
-async function di(v, quien) {
-  habla = { quien, fin: T + v.dur }; if (!v.audio || AC.state !== 'running') return;
-  try { const b = await AC.decodeAudioData(await (await fetch(v.audio)).arrayBuffer()), s = AC.createBufferSource(); s.buffer = b; s.playbackRate.value = v.tono; s.connect(vVoz); s.start(); habla = { quien, fin: T + b.duration / v.tono }; } catch (e) { console.warn('voz', e); }
+let vFx; const nuevoFx = () => { if (vFx) vFx.disconnect(); vFx = AC.createGain(); vFx.gain.value = .5; vFx.connect(sal); }; nuevoFx();
+let habla = { quien: '', fin: 0 }, sonando = null, nVoz = 0;
+function calla() { nVoz++; habla = { quien: '', fin: 0 }; if (sonando) { try { sonando.stop(); } catch (e) {} sonando = null; } }
+async function di(v, quien) {      // una sola voz a la vez: la nueva corta la anterior
+  calla(); const yo = nVoz; habla = { quien, fin: T + v.dur }; if (!v.audio || AC.state !== 'running') return;
+  try { const b = await AC.decodeAudioData(await (await fetch(v.audio)).arrayBuffer()), s = AC.createBufferSource(); if (yo !== nVoz) return; sonando = s; s.buffer = b; s.playbackRate.value = v.tono; s.connect(vVoz); s.start(); habla = { quien, fin: T + b.duration / v.tono }; } catch (e) { console.warn('voz', e); }
 }
 
 // ---------- actores ----------
 const gente = new Map(), zombis = [], tablas = []; let part = [], frentePers = null, tiempos = [];
-const dentroDe = (s, f) => tiempos.push([T + s, f]);
+const dentroDe = (s, f, fijo) => tiempos.push([T + s, f, fijo]);      // fijo: sigue aunque se salte el turno
 const et = $('cola');
 function nuevo(d, i) {
   const p = M.cola[Math.min(i, 8)], a = { ...d, pos: { ...p, x: p.x - (i > 7 ? 120 : 40) }, ob: p, fase: R(0, 9), parp: R(0, 4), giro: 0, alfa: 0, modo: 'cola' };
@@ -74,6 +76,11 @@ const MSG = {
       if (!a) return; m.v === 'F' || m.v === 'M' ? echa(a, m.v === 'M') : entra(a, m.v === 'T');
     });
   },
+  corta() {                              // «Saltar turno»: silencio, carteles fuera y la persona se marcha
+    calla(); nuevoFx(); tiempos = tiempos.filter(x => x[2]); v('sello', false); v('carta', false); $('bocadillo').className = ''; $('noche').className = ''; esc.classList.remove('n'); horda = null; escan = brazoFin = tiembla = puertaO = 0;
+    const a = frentePers; frentePers = null; if (!a || !gente.has(a.id) || (a.modo === 'vuela' || a.trasPuerta) && a.an) return;
+    const de = { ...a.pos }; anima(a, .5, k => { a.anda = 1; a.trasPuerta = false; a.pos = { x: de.x - 330 * k, y: de.y + 150 * k, e: de.e * (1 + .1 * k) }; a.alfa = 1 - k; }, () => borra(a));
+  },
   llamada(m) { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); dentroDe(m.voz.dur + .4, () => b.className = ''); },
   aviso(m) { avisos.push(m); }, sigue(m) { $('sigue').textContent = `@${m.user} se une a la resistencia`; v('sigue', true); clearTimeout(MSG.s); MSG.s = setTimeout(() => v('sigue', false), 2600); },
   noche(m) {
@@ -97,7 +104,7 @@ function echa(a, mordido) {
 function sacaAviso() {
   if (T < avisoFin || !avisos.length) return; const m = avisos.shift(); avisoFin = T + (avisos.length > 3 ? 1.5 : 2.6); const e = $('aviso'); e.className = 'v ' + m.tipo;
   $('atit').textContent = m.titulo; $('ausr').textContent = m.user ? '@' + m.user : ''; $('asub').textContent = m.sub || ''; $('afoto').style.display = m.foto ? '' : 'none'; if (m.foto) foto($('afoto'), m.foto, 0);
-  FX.moneda(); chispas(540, 900, 30, ['#ffd23f', '#ffb02e', '#fff']); dentroDe(avisoFin - T - .3, () => e.classList.remove('v'));
+  FX.moneda(); chispas(540, 900, 30, ['#ffd23f', '#ffb02e', '#fff']); dentroDe(avisoFin - T - .3, () => e.classList.remove('v'), 1);
 }
 
 // ---------- dibujo ----------
