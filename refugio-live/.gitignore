@@ -1,0 +1,5 @@
+venv/
+voces/
+voces
+estado*.json
+__pycache__/

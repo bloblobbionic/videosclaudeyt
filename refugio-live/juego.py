@@ -1,0 +1,216 @@
+"""Reglas del refugio: cola, filtro, decisiones del portero, regalos y noches. Sin red ni voz (fácil de probar)."""
+import json, random, re, time, unicodedata, zlib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+AQUI = Path(__file__).parent
+SPRITES = 12
+
+
+def plano(t):
+    """minúsculas sin acentos (conserva la ñ)"""
+    t = t.lower().replace("ñ", "\0")
+    t = "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
+    return t.replace("\0", "ñ")
+
+
+ENTRAR = re.compile(
+    r"^\W*(?:hola\W+)?(?:(?:yo )?(?:quiero|kiero|qiero|kero|quisiera|necesito) (?:entrar|pasar)|(?:dejame|dejadme|me dejas) (?:entrar|pasar))\b\W*"
+    r"(?:(?:por ?que|porq|porke|xq|xk|pq|pk|x q|ya que|para|pa|pues|por)\b\W*)?")
+ABREV = {"xq": "porque", "pq": "porque", "xk": "porque", "pk": "porque", "porq": "porque", "porke": "porque", "q": "que", "k": "que",
+         "tb": "también", "tmb": "también", "d": "de", "kiero": "quiero", "qiero": "quiero", "kero": "quiero", "toy": "estoy", "tngo": "tengo", "x": "por", "xfa": "por favor", "porfa": "por favor", "pa": "para", "muxo": "mucho", "mxo": "mucho"}
+# el portero repite la frase cambiando de persona: "tengo hambre" -> "¿Que tienes hambre?"
+GIRO = {"tengo": "tienes", "soy": "eres", "estoy": "estás", "puedo": "puedes", "quiero": "quieres", "hago": "haces", "voy": "vas", "vengo": "vienes",
+        "traigo": "traes", "llevo": "llevas", "he": "has", "mi": "tu", "mis": "tus", "me": "te", "yo": "tú", "mio": "tuyo", "mia": "tuya", "conmigo": "contigo",
+        "necesito": "necesitas", "busco": "buscas", "vivo": "vives", "cocino": "cocinas", "conozco": "conoces", "odio": "odias", "amo": "amas", "perdi": "perdiste",
+        "fui": "fuiste", "juego": "juegas", "corro": "corres", "canto": "cantas", "arreglo": "arreglas", "cultivo": "cultivas", "huyo": "huyes", "debo": "debes",
+        "te": "me", "tu": "mi", "tus": "mis", "ti": "mí", "eres": "soy", "tienes": "tengo", "contigo": "conmigo", "estas": "estoy", "nos": "os", "nuestro": "vuestro", "nuestra": "vuestra",
+        "somos": "sois", "tenemos": "tenéis", "estamos": "estáis", "podemos": "podéis", "hemos": "habéis", "vamos": "vais", "queremos": "queréis"}
+EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2190-\u2BFF\uFE0F\u200D\u20E3]")
+
+
+def limpiar(t, maximo):
+    """texto para mostrar y para leer"""
+    t = EMOJI.sub("", t).replace("\n", " ")
+    t = re.sub(r"(.)\1{2,}", r"\1\1", t)
+    if sum(c.isupper() for c in t) > 6: t = t.lower()
+    t = " ".join(ABREV.get(p.lower(), p) for p in t.split())
+    t = re.sub(r"\s+", " ", t).strip()
+    if len(t) > maximo: t = t[:maximo].rsplit(" ", 1)[0] + "…"
+    return t[:1].upper() + t[1:]
+
+
+def eco(motivo, para):
+    """el motivo dicho por el portero, o '' si no queda natural"""
+    m = re.sub(r"[.!?¡¿…,;:\s]+$", "", motivo.strip())
+    if not m or len(m) > 46 or len(m.split()) > 9 or re.search(r"[.!?;]", m): return ""
+    p = m.split(); s = []
+    for i, w in enumerate(p):
+        k = plano(w.strip(","))
+        if k in ("se", "sé") and (i == 0 or plano(p[i - 1]) in ("no", "ya", "y", "que")) and (i + 1 < len(p) and (w == "sé" or re.search(r"[aei]r(l[oa]s?)?$", plano(p[i + 1])))): s.append("sabes"); continue
+        if w.lower() == "sé": s.append("sabes"); continue
+        if w == "él": s.append(w); continue
+        s.append(GIRO.get(k, w))
+    f = " ".join(s); f = f[:1].lower() + f[1:]
+    return f"¿{'Para' if para else 'Que'} {f}?"
+
+
+@dataclass
+class Persona:
+    id: str; uid: str; user: str; foto: str; texto: str; motivo: str; para: bool; sprite: int
+    vip: bool = False; vecino: bool = False; audio: object = None
+
+    def ver(self): return {"id": self.id, "user": self.user, "sprite": self.sprite, "vip": self.vip}
+
+
+class Juego:
+    def __init__(self, cfg, archivo=None, semilla=None):
+        self.cfg = cfg; self.rg = random.Random(semilla); self.archivo = archivo
+        self.F = json.loads((AQUI / "frases.json").read_text("utf-8"))
+        for c in self.F["categorias"]: c["re"] = re.compile(c["si"])
+        self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8").splitlines() if l.strip() and l[0] != "#"]
+        self.cola, self.vecinos, self.ultimo, self.saldo, self.usadas = [], [], {}, {}, []
+        self.n = 0; self.jefe = None; self.orden = None; self.turnos = 0; self.likes = 0
+        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": []}
+        if archivo and archivo.exists():
+            try: self.r.update(json.loads(archivo.read_text("utf-8")))
+            except ValueError: pass
+        self.rellenar()
+
+    # ---------- entrada del chat ----------
+    def sucio(self, t):
+        p = plano(t); pega = re.sub(r"[\s._\-*]+", "", p); leet = p.translate(str.maketrans("013457@$", "oieastas"))
+        if len(re.sub(r"\D", "", t)) >= 7: return True
+        sueltas = re.sub(r"\b(\w)[\s._\-*]+(?=\w\b)", r"\1", p)          # "p u t a"
+        return any(f.search(x) for f in self.filtro for x in (p, leet, sueltas)) or len(p.split()) == 1 and any(f.search(pega) for f in self.filtro)
+
+    def nombre(self, user):
+        return "superviviente" if not user or self.sucio(user) or self.sucio(re.sub(r"[\W_\d]+", " ", user)) else user[:22]
+
+    def nuevo_id(self): self.n += 1; return f"p{self.n}"
+
+    def comentario(self, uid, user, foto, texto):
+        """devuelve 'cola', 'orden' o el motivo por el que se ignora"""
+        if uid in self.r["vetados"]: return "vetado"
+        p = plano(texto).strip()
+        if self.jefe and uid == self.jefe["uid"]:
+            m = re.match(r"^\W*(si+|entra|pasa|dentro|no+|fuera|curra|trabaja|trabajo)\b", p)
+            if m: self.orden = {"s": "E", "e": "E", "p": "E", "d": "E", "n": "F", "f": "F", "c": "T", "t": "T"}[m[1][0]]; return "orden"
+        m = ENTRAR.match(p)
+        if not m: return "otro"
+        if self.sucio(texto): return "filtrado"
+        if any(x.uid == uid for x in self.cola): return "ya en cola"
+        if time.time() - self.ultimo.get(uid, 0) < self.cfg["espera_repetir_seg"] and not self.saldo.get(uid): return "espera"
+        if len(self.cola) >= self.cfg["max_cola"]: return "llena"
+        t = limpiar(texto, self.cfg["max_letras"]); m2 = ENTRAR.match(plano(t)); motivo = t[m2.end():] if m2 else ""
+        x = Persona(self.nuevo_id(), uid, self.nombre(user), foto if self.cfg["mostrar_fotos"] else "", t, motivo.strip(), bool(m2 and re.search(r"\bpara\W*$", m2[0])), zlib.crc32(uid.encode()) % SPRITES)
+        self.cola.append(x); s = self.saldo.pop(uid, 0)
+        if s: self.adelantar(x, s)
+        return "cola"
+
+    def adelantar(self, x, monedas):
+        i = self.cola.index(x); R = self.cfg["regalos"]
+        j = 0 if monedas >= R["primero"] else max(0, i - monedas * R["puestos_por_moneda"])
+        if j == 0:                                   # los que pagaron antes conservan su sitio
+            while j < i and self.cola[j].vip: j += 1
+        if monedas >= R["primero"]: x.vip = True
+        self.cola.insert(j, self.cola.pop(i)); return i - j
+
+    def regalo(self, uid, user, foto, regalo, monedas):
+        """aplica el regalo y devuelve el aviso para pantalla. Nunca cambia la decisión del portero."""
+        R = self.cfg["regalos"]; n = self.nombre(user); a = {"user": n, "foto": foto if self.cfg["mostrar_fotos"] else "", "regalo": regalo, "monedas": monedas}
+        if uid in self.r["vetados"] or monedas < 1: return None
+        x = next((q for q in self.cola if q.uid == uid), None)
+        if monedas >= R["jefe"]:
+            t = R["turnos_de_jefe"] * (monedas // R["jefe"])
+            if self.jefe and self.jefe["uid"] == uid: self.jefe["turnos"] += t
+            elif self.jefe: self.saldo[uid] = max(self.saldo.get(uid, 0), R["primero"]); self.sumar(25, 25); return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "Ya hay jefe: comida y defensa para todos"}
+            else: self.jefe = {"uid": uid, "user": n, "turnos": t}
+            return {**a, "tipo": "jefe", "titulo": "¡NUEVO JEFE!", "sub": "Escribe SÍ, NO o CURRA para decidir"}
+        if monedas >= R["suministros"]:
+            self.sumar(25, 25)
+            if x: self.adelantar(x, R["primero"])
+            else: self.saldo[uid] = R["primero"]
+            return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "Comida y defensa para todos"}
+        if x:
+            p = self.adelantar(x, monedas)
+            return {**a, "tipo": "vip" if x.vip else "avanza", "titulo": "¡PASA EL PRIMERO!" if x.vip else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p else "¡GRACIAS!", "sub": "" if p or x.vip else "Ya eres el siguiente"}
+        self.saldo[uid] = self.saldo.get(uid, 0) + monedas
+        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y te cuelas"}
+
+    def like(self, n):
+        self.likes += n; m = self.cfg["likes_por_caja"]
+        if self.likes >= m: self.likes %= m; self.sumar(15, 15); return {"tipo": "caja", "titulo": "¡CAJA DE LOS LIKES!", "sub": "Comida y defensa gracias al chat", "user": "", "foto": ""}
+
+    def sumar(self, comida=0, defensa=0):
+        for k, v in (("comida", comida), ("defensa", defensa)): self.r[k] = max(0, min(100, self.r[k] + v))
+
+    # ---------- turnos ----------
+    def rellenar(self):
+        """gente anónima (sin @) para que la cola nunca se vea vacía"""
+        while len(self.vecinos) < 9:
+            t = self.elige("vecinos", self.F["vecinos"]); m = ENTRAR.match(plano(t)); self.r["vecino"] = self.r.get("vecino", 100) + 1
+            self.vecinos.append(Persona(self.nuevo_id(), "", f"Superviviente nº {self.r['vecino']}", "", t, t[m.end():], False, self.rg.randrange(SPRITES), vecino=True))
+
+    def visibles(self): return [x.ver() if not x.vecino else {**x.ver(), "user": ""} for x in (self.cola + self.vecinos)[:9]]
+
+    def proximo(self): return self.cola[0] if self.cola else self.vecinos[0]
+
+    def siguiente(self):
+        if self.cola: x = self.cola.pop(0); self.ultimo[x.uid] = time.time()
+        else: x = self.vecinos.pop(0); self.rellenar()
+        self.turnos += 1; return x
+
+    def elige(self, clave, ops):
+        """evita repetir frases recientes"""
+        L = [o for o in ops if o not in self.usadas] or ops; f = self.rg.choice(L); self.usadas.append(f)
+        if len(self.usadas) > 60: self.usadas.pop(0)
+        return f
+
+    def decidir(self, x, orden=None):
+        rg, F = self.rg, self.F; m = plano(x.motivo); cat = None
+        if m:
+            cat = next((q for q in F["categorias"] if q["re"].search(m)), None)      # las más concretas van primero en frases.json
+        of, ef = (cat or {}).get("oficio"), (cat or {}).get("efecto")
+        if not of: of, ef = rg.choice(F["generico"]["oficios"])
+        if orden: v, L = orden, F["jefe"][orden]
+        elif not (cat and cat["id"] == "mordisco") and rg.random() < self.cfg["probabilidad_mordido"]: v, L = "M", F["mordido"]
+        elif not m: v = rg.choice("ETFF"); L = F["sin_motivo"][v]
+        else:
+            pesos = [40, 25, 35] if not (cat and cat.get("oficio")) else [15, 65, 20]
+            if self.r["comida"] < 12 and not (cat and cat.get("efecto")): pesos = [10, 15, 75]
+            v = rg.choices("ETF", pesos)[0]; L = (cat or {}).get(v) or []
+            if v == "F" and self.r["comida"] < 12 and rg.random() < .6: L = F["sin_comida"]
+            if len(L) < 2 or rg.random() < .15: L = L + F["generico"][v]
+        q = eco(x.motivo, x.para); L2 = [l for l in L if q or not l.startswith("{q}")] or [l.replace("{q} ", "") for l in L]
+        f = self.elige("f", L2)
+        if "|" in f: f, of, ef = f.split("|")              # frase con puesto propio
+        f = f.replace("{q}", q).replace("{o}", of).strip(); f = f[:1].upper() + f[1:]
+        # efecto en el refugio
+        if v in "ET": self.r["gente"] += 1
+        if v == "T": self.sumar(**{"comida": {"comida": 9}, "defensa": {"defensa": 8}, "ambos": {"comida": 5, "defensa": 4}}[ef])
+        if self.jefe and orden:
+            self.jefe["turnos"] -= 1
+            if self.jefe["turnos"] <= 0: self.jefe = None
+        self.orden = None
+        return {"v": v, "frase": f, "oficio": of if v == "T" else ""}
+
+    def toca_noche(self): return self.turnos >= self.cfg["turnos_por_noche"]
+
+    def noche(self):
+        r, F = self.r, self.F; self.turnos = 0; fuerza = 20 + r["dia"] * 5 + self.rg.randint(-12, 12); bien = r["defensa"] >= fuerza
+        def0 = r["defensa"]; perd = 0 if bien else min(r["gente"], 3 + (fuerza - r["defensa"]) // 4 + r["gente"] // 5); r["gente"] -= perd
+        if r["comida"] < 1: h = max(1, r["gente"] // 4); r["gente"] = max(0, r["gente"] - h); perd += h      # sin comida, la gente se va
+        self.sumar(-min(22, 8 + r["gente"] // 5), -18 if bien else -6); r["dia"] += 1; caido = r["gente"] <= 0 or fuerza - def0 > 42
+        if not caido: r["record"] = max(r["record"], r["dia"])
+        out = {"fuerza": fuerza, "bien": bien, "perdidos": perd, "caido": caido, "aviso": self.elige("n", F["noche"]), "final": self.elige("n", F["caido"] if caido else F["noche_bien" if bien else "noche_mal"])}
+        if caido: r.update(dia=1, gente=6, comida=55, defensa=45)
+        out["dia"] = r["dia"]; self.guardar(); return out
+
+    def estado(self):
+        r = self.r
+        return {"t": "estado", "dia": r["dia"], "record": r["record"], "gente": r["gente"], "comida": r["comida"], "defensa": r["defensa"], "cola": self.visibles(), "total": len(self.cola),
+                "jefe": self.jefe and {"user": self.jefe["user"], "turnos": self.jefe["turnos"]}, "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
+
+    def guardar(self):
+        if self.archivo: t = self.archivo.with_suffix(".tmp"); t.write_text(json.dumps(self.r, ensure_ascii=False), "utf-8"); t.replace(self.archivo)

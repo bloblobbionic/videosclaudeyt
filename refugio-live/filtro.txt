@@ -1,0 +1,15 @@
+# Raíces bloqueadas (una por línea, regex). El texto llega en minúsculas y sin acentos.
+\bput[aoi]s?\b
+\bputit|\bputer
+\bzorras?\b
+\bmaric[ao]n|\bmarikon|\bbolleras?\b|\btravel[oa]
+\bsudaca|\bpanchit|\bmoro de mierda|\bnegro de mierda|\bnigg
+\bsubnormal|\bretrasad|\bmongol[oi]c?
+\bhij[oa]s? ?de ?(put|perr|zorr)|\bhdp\b
+\bpoll(a|on|as)\b|\bcoñ[oa]|\bcono\b|\bverga\b|\bpicha\b|\brabo\b|\btetas?\b|\bculos?\b
+\bfoll[aeo]|\bporn|\bsexo\b|\bsexual|\bxxx\b|\bcorrer?me\b|\bpajas?\b|\bchup(ar?|a|o)(la|me|tela)
+\bviol(ar|acion|ador|o)\b|\bpedof|\bpederast
+\bsuicid|\bmatarme\b|\bcortarme\b|\bquitarme la vida
+\bhitler|\bnazi|\bheil\b|\bisis\b|\bterroris|\bbomba\b
+\bcocaina|\bheroina|\bporros?\b|\bmarihuana|\bdroga
+https?:|www\.|\.com\b|\.es\b|t\.me|telegram|whatsapp|onlyfans

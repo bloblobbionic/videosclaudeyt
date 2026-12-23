@@ -1,0 +1,42 @@
+"""python probar.py: comprueba reglas, filtro, regalos y equilibrio (sin red ni voz)"""
+import json, statistics
+from juego import Juego, AQUI, eco
+C = json.loads((AQUI / "config.json").read_text("utf-8")); n = 0
+def ok(c, m):
+    global n; n += 1; assert c, m
+def j(**k): return Juego({**C, **k}, semilla=1)
+g = j()
+for t in ("quiero entrar porque tengo hambre", "Quiero entrar xq sí", "hola, quiero entrar pq me aburro", "déjame entrar porque llueve", "QUIERO ENTRAR", "kiero entrar porque si 😭"): ok(j().comentario("a", "a", "", t) == "cola", t)
+for t in ("hola", "yo no quiero entrar porque huele", "quien quiere entrar", "porque quiero entrar"): ok(j().comentario("a", "a", "", t) == "otro", t)
+for t in ("soy puto", "soy p.u.t.a", "soy h1jo de put4", "llamame al 612 345 678", "mira www.x.com", "me quiero suicidar", "sois unos nazis", "hay porn"): ok(j().comentario("a", "a", "", "quiero entrar porque " + t) == "filtrado", t)
+for t in ("disputa con mi vecino", "calculo integrales", "soy computadora", "vengo de Moscú", "me gusta el cine", "tengo 30 años"): ok(j().comentario("a", "a", "", "quiero entrar porque " + t) == "cola", t)
+ok(g.nombre("puta_123") == "superviviente" and g.nombre("lucia.89") == "lucia.89", "nombre")
+ok(eco("tengo mi perro", 0) == "¿Que tienes tu perro?", "eco"); ok(eco("se me rompió la casa", 0) == "¿Que se te rompió la casa?", eco("se me rompió la casa", 0)); ok(eco("sé cocinar", 0) == "¿Que sabes cocinar?", "sé")
+for i in range(6): g.comentario(f"a{i}", f"a{i}", "", "quiero entrar porque sí")
+U = lambda: [x.uid for x in g.cola]
+ok(g.comentario("a1", "a1", "", "quiero entrar porque sí") == "ya en cola", "doble")
+g.regalo("a4", "a4", "", "Rosa", 2); ok(U() == ["a0", "a1", "a4", "a2", "a3", "a5"], U())
+g.regalo("a5", "a5", "", "x", 10); g.regalo("a3", "a3", "", "x", 10); ok(U()[:2] == ["a5", "a3"], U())
+ok(g.regalo("z", "z", "", "x", 10)["tipo"] == "pase", "pase"); g.comentario("z", "z", "", "quiero entrar porque sí"); ok(U()[:3] == ["a5", "a3", "z"], U())
+ok(g.regalo("a0", "a0", "", "x", 199)["tipo"] == "jefe" and g.comentario("a0", "a0", "", "no") == "orden" and g.orden == "F", "jefe")
+for _ in range(3): x = g.siguiente(); ok(g.decidir(x, "F")["v"] == "F", "orden")
+ok(g.jefe is None, "el jefe caduca")
+# los regalos no compran el veredicto: misma proporción con y sin VIP
+def tasa(m):
+    k = j(espera_repetir_seg=0); s = 0
+    for i in range(3000):
+        k.r["comida"] = 50; k.comentario(f"u{i}", "u", "", "quiero entrar porque me apetece mucho")
+        if m: k.regalo(f"u{i}", "u", "", "x", m)
+        s += k.decidir(k.siguiente())["v"] in "ET"
+    return s / 3000
+a, b = tasa(0), tasa(10); ok(abs(a - b) < .04, (a, b))
+D = []; fr = set()
+for s in range(30):
+    k = Juego(C, semilla=s); ult = 0; t = 0
+    for _ in range(100 * C["turnos_por_noche"]):
+        d = k.decidir(k.siguiente()); fr.add(d["frase"]); ok("{" not in d["frase"] and "|" not in d["frase"] and len(d["frase"]) < 125, d["frase"])
+        if k.toca_noche():
+            t += 1
+            if k.noche()["caido"]: D.append(t - ult); ult = t
+ok(D and 12 <= statistics.mean(D) <= 28, "equilibrio")
+print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")
