@@ -63,6 +63,22 @@ class Persona:
     def ver(self): return {"id": self.id, "user": self.user, "sprite": self.sprite, "vip": self.vip}
 
 
+ORDENES = (("E", "👍✅", r"si+|entra|entre|adentro|dentro|pasa|pase|vale|ok|okey|adelante"), ("F", "👎❌🚫", r"no+|nop|nope|fuera|largo|vete"), ("T", "🔨🛠", r"curr[aeo]|currar|trabaj[aeo]|trabajar|cocina|cocinar"))
+
+
+def orden_de(texto):
+    """lo que manda el jefe: 'sí', 'NOOO', 'que curre', 'yo digo que no', 👍... La primera palabra que valga; None si no es una orden"""
+    p = plano(texto).split(); p = [re.sub(r"\W+", "", w) for w in p if not w.startswith("@")]
+    if len(p) <= 7:
+        for w in p:
+            for v, _, r in ORDENES:
+                if re.fullmatch(r, w): return v
+    return next((v for v, e, _ in ORDENES if any(c in texto for c in e)), None)
+
+
+def vale(monedas): return monedas + 1 if monedas % 100 == 99 else monedas      # muchos regalos cuestan 99, 199 o 499: cuentan como 100, 200 y 500
+
+
 class Juego:
     def __init__(self, cfg, archivo=None, semilla=None):
         self.cfg = cfg; self.rg = random.Random(semilla); self.archivo = archivo
@@ -102,11 +118,10 @@ class Juego:
         """devuelve 'cola', 'orden' o el motivo por el que se ignora"""
         if uid in self.r["vetados"]: return "vetado"
         p = plano(texto).strip()
-        jefe = next((q for q in self.r["jefes"] if q["uid"] == uid), None)
+        jefe = next((q for q in self.r["jefes"] if q["uid"] == uid or q.get("arroba") == user.lower()), None); m = ENTRAR.match(p)
         if jefe:
-            jefe["callado"] = 0; m = re.match(r"^\W*(si+|entra|pasa|dentro|no+|fuera|curra|trabaja|trabajo)\b", p)
-            if m: self.orden = {"s": "E", "e": "E", "p": "E", "d": "E", "n": "F", "f": "F", "c": "T", "t": "T"}[m[1][0]]; return "orden"
-        m = ENTRAR.match(p)
+            jefe["callado"] = 0; o = None if m else orden_de(texto)
+            if o: self.orden = o; return "orden"
         if not m: return "otro"
         if self.sucio(texto): return "filtrado"
         if any(x.uid == uid for x in self.cola): return "ya en cola"
@@ -143,18 +158,18 @@ class Juego:
         R = self.cfg["regalos"]; n = self.nombre(user); a = {"user": n, "foto": foto if self.cfg["mostrar_fotos"] else "", "regalo": regalo, "monedas": monedas}
         if uid in self.r["vetados"] or monedas < 1: return None
         x = next((q for q in self.cola if q.uid == uid), None)
-        if monedas >= R["jefe"]:
-            if any(q["uid"] == uid for q in self.r["jefes"]): self.sumar(25, 25); return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "Ya eres jefe: comida y defensa para todos"}
-            self.r["jefes"].append({"uid": uid, "user": n, "callado": 0}); self.guardar()
-            return {**a, "tipo": "jefe", "titulo": "¡NUEVO JEFE!", "sub": "Manda todo el directo: escribe SÍ, NO o CURRA"}
-        if monedas >= R["suministros"]:
+        real, monedas = monedas, vale(monedas); jefe = any(q["uid"] == uid for q in self.r["jefes"])
+        if monedas >= R["jefe"] and not jefe:
+            self.r["jefes"].append({"uid": uid, "arroba": user.lower(), "user": n, "callado": 0}); self.guardar()
+            return {**a, "tipo": "jefe", "titulo": "¡NUEVO JEFE!", "sub": "Tú decides quién entra: escribe SÍ, NO o CURRA"}
+        if monedas >= R["suministros"]:                          # comida y defensa para todos, y quien la manda pasa el primero
             self.sumar(25, 25)
             if x: self.adelantar(x, R["primero"])
             else: self.saldo[uid] = R["primero"]
-            return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "Comida y defensa para todos"}
+            return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "¡Y pasa el primero!" if x else "Escribe «quiero entrar porque…» y pasas el primero"}
         if x:
             p = self.adelantar(x, monedas); k = self.cola.index(x) + 1
-            return {**a, "tipo": ("vip" if x.vip else "avanza") if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "top": k <= 10 < k + p, "titulo": "¡PASA EL PRIMERO!" if x.vip and p > 0 else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {monedas} moneda{'s' * (monedas != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Eres el número {k} de la cola"}
+            return {**a, "tipo": ("vip" if x.vip else "avanza") if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "top": k <= 10 < k + p, "titulo": "¡PASA EL PRIMERO!" if x.vip and p > 0 else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {real} moneda{'s' * (real != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Eres el número {k} de la cola"}
         self.saldo[uid] = self.saldo.get(uid, 0) + monedas
         return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else "entras en el top 10" if s >= R["top10"] else f"avanzas {s * R['puestos_por_moneda']}")}
 

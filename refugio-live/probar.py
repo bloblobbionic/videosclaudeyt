@@ -18,7 +18,12 @@ ok(g.comentario("a1", "a1", "", "quiero entrar porque sí") == "ya en cola", "do
 g.regalo("a4", "a4", "", "Rosa", 2); ok(U() == ["a0", "a1", "a4", "a2", "a3", "a5"], U())
 g.regalo("a5", "a5", "", "x", 100); g.regalo("a3", "a3", "", "x", 100); ok(U()[:2] == ["a5", "a3"], U())
 ok(g.regalo("z", "z", "", "x", 100)["tipo"] == "pase", "pase"); g.comentario("z", "z", "", "quiero entrar porque sí"); ok(U()[:3] == ["a5", "a3", "z"], U())
-ok(g.regalo("a0", "a0", "", "x", 499)["tipo"] == "caja" and not g.r["jefes"], "499 no llega a jefe")
+ok(g.regalo("a0", "a0", "", "x", 498)["tipo"] == "caja" and not g.r["jefes"], "498 no llega a jefe")
+for m, t in ((99, "vip"), (199, "caja"), (499, "jefe")): k = j(); [k.comentario(u, u, "", "quiero entrar porque sí") for u in "abc"]; ok(k.regalo("c", "c", "", "x", m)["tipo"] == t and (t == "jefe" or k.cola[0].uid == "c"), f"{m} cuenta como {m + 1}")
+k = j(); k.regalo("s", "s", "", "x", 200); k.comentario("a", "a", "", "quiero entrar porque sí"); k.comentario("s", "s", "", "quiero entrar porque sí"); ok(k.cola[0].uid == "s", "200 = caja y primero")
+from juego import orden_de
+for t, v in (("Sí", "E"), ("SIIII", "E"), ("si!!", "E"), ("que entre", "E"), ("NOOO", "F"), ("no", "F"), ("fuera de aquí", "F"), ("curra", "T"), ("que curre", "T"), ("CURRO", "T"), ("a trabajar", "T"), ("👍", "E"), ("❌", "F"), ("@portero sí", "E"), ("jajaja", None), ("hola buenas", None), ("cuánto cuesta ser jefe en este directo tan divertido no", None)): ok(orden_de(t) == v, (t, orden_de(t)))
+k = j(); k.regalo("7", "Ana.X", "", "x", 500); ok(k.comentario("otro_id", "ana.x", "", "sí") == "orden", "se reconoce al jefe por su usuario"); ok(k.comentario("7", "Ana.X", "", "quiero entrar porque no tengo casa") == "cola", "el jefe también puede pedir entrar")
 ok(g.regalo("a0", "a0", "", "x", 500)["tipo"] == "jefe" and g.comentario("a0", "a0", "", "no") == "orden" and g.orden == "F", "jefe")
 P = lambda u: type("P", (), {"uid": u}); g.nueva_sala("1"); g.regalo("a0", "a0", "", "x", 500); g.regalo("b0", "b0", "", "x", 500); ok(g.regalo("b0", "b0", "", "x", 500)["tipo"] == "caja", "ya es jefe")
 for _ in range(200): x = g.siguiente(); ok(g.decidir(x, "F")["v"] == "F", "orden")

@@ -19,7 +19,7 @@ Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 3. Empieza el directo. El programa se conecta solo y reintenta si se corta. Quédate delante: TikTok puede retirar los regalos a directos automáticos sin participación del creador.
 4. Ten abierto el panel (`/panel.html`): pausar, expulsar, probar regalos y avisos, y *Cortar ya* solo para emergencias.
 
-Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin sonido y al momento. Los avances de puesto salen igual, pero el portero los dice con una frase corta al acabar la conversación. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
+Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin sonido y al momento. Los regalos de menos de 100 monedas salen igual, pero el portero los dice con una frase corta al acabar la conversación. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
@@ -29,12 +29,16 @@ Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 | 1 | Avanza un puesto por moneda |
 | 10 | Entra en el top 10 de la cola, y se queda en él mientras quepa |
 | 100 | Pasa el primero (detrás de quien ya pagó) |
-| 200 | Caja de suministros: comida y defensa para todos |
+| 200 | Caja de suministros (comida y defensa para todos) y además pasa el primero |
 | 500 | Jefe todo el directo: decide escribiendo SÍ, NO o CURRA |
 
 El dibujo y el nombre del regalo se leen de la lista oficial de TikTok al arrancar y valen justo ese precio. Para elegir otro, añade a `config.json` por ejemplo `"rotulos": { "suministros": "Medalla de oro" }`.
 
-Puede haber varios jefes: decide el primero que conteste. Si un jefe deja pasar dos turnos sin contestar, decide el portero hasta que ese jefe vuelva a escribir. El mando dura hasta que acaba el directo, aunque se reinicie el programa.
+Los regalos de 99, 199 y 499 cuentan como 100, 200 y 500.
+
+El portero pregunta al jefe en cada turno y espera hasta 25 segundos (`espera_jefe_seg` en `config.json`) a que escriba SÍ, NO o CURRA en el chat. Puede haber varios jefes: decide el primero que conteste. Si un jefe deja pasar dos turnos sin contestar, decide el portero hasta que ese jefe vuelva a escribir. El mando dura hasta que acaba el directo, aunque se reinicie el programa.
+
+**Menú de regalos de TikTok:** en LIVE Studio, *Herramientas → Favorito del público* pone en pantalla los regalos que se pueden tocar. Al usarlo, pulsa en el panel *Precios: cambiar a los de TikTok*: el juego quita los suyos y deja libre ese hueco.
 
 Los regalos compran sitio y mando, **nunca que el portero te diga que sí por azar**: así no se parece a una apuesta.
 Quien regala sin estar en la cola guarda el adelanto para cuando escriba.

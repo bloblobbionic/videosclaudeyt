@@ -53,7 +53,7 @@ function anima(a, dur, f, fin) { a.an = { t0: T, dur, f, fin }; }
 const chispas = (x, y, n, cols, v = 520) => { for (let i = 0; i < n; i++) { const a = R(0, 6.3), s = R(.2, 1) * v; part.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 240, g: 900, r: R(6, 15), c: cols[i % cols.length], t: T, d: R(.6, 1.3) }); } };
 
 // ---------- mensajes ----------
-const v = (e, on) => $(e).classList.toggle('v', on); let puertaK = 0, puertaO = 0, brazo = '', brazoFin = 0, escan = 0, horda = null, nAviso = 0, tiembla = 0;
+const v = (e, on) => $(e).classList.toggle('v', on); let puertaK = 0, puertaO = 0, brazo = '', brazoFin = 0, escan = 0, horda = null, nAviso = 0, nJefe = 0, tiembla = 0;
 function foto(e, url, sprite) {
   e.textContent = ''; const f = F['g' + sprite + 'n']; e.style.background = url ? '' : `#7d6fc0 url(arte/atlas.webp) -${f ? f[0] * .62 + 34 : 0}px -${f ? f[1] * .62 + 22 : 0}px/${1980 * .62}px auto`;
   if (url) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.style.cssText = 'width:100%;height:100%;object-fit:cover'; i.onerror = () => foto(e, '', sprite); i.src = url; e.append(i); }
@@ -61,7 +61,7 @@ function foto(e, url, sprite) {
 const COLS = { E: '#1c9a5b', T: '#d98a00', F: '#c9252d', M: '#5c9a12' };
 const MSG = {
   estado(m) {
-    $('dia').textContent = m.dia; $('gente').textContent = m.gente; for (const k of ['comida', 'defensa']) { $(k).style.transform = `scaleX(${m[k] / 100})`; $(k).classList.toggle('bajo', m[k] < 25); }
+    esc.classList.toggle('tk', !!m.menu); $('dia').textContent = m.dia; $('gente').textContent = m.gente; for (const k of ['comida', 'defensa']) { $(k).style.transform = `scaleX(${m[k] / 100})`; $(k).classList.toggle('bajo', m[k] < 25); }
     ponCola(m.cola); $('tot').textContent = 'COLA: ' + m.total; $('tot').style.display = m.total ? '' : 'none'; $('jefe').style.display = m.jefes.length ? 'block' : 'none'; $('jefe').textContent = (m.jefes[1] ? 'JEFES: ' : 'JEFE: ') + m.jefes.slice(-2).map(u => '@' + u).join(', ') + (m.jefes[2] ? ` +${m.jefes.length - 2}` : '');
     $('likes').firstElementChild.style.transform = `scaleX(${m.likes / m.meta})`; $('likes').lastElementChild.textContent = `${m.likes} / ${m.meta} likes → caja de suministros`;
   },
@@ -70,7 +70,10 @@ const MSG = {
     anima(a, .7, k => { a.pos = mez(de, M.marca, k); a.anda = k < 1; });
     dentroDe(.45, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; $('carta').classList.toggle('l', m.voz.texto.length > 60); foto($('foto'), m.p.foto, m.p.sprite); v('carta', true); }); dentroDe(.75, () => di(m.voz, 'gente'));
   },
-  espera_jefe(m) { const b = $('bocadillo'); b.className = 'g v'; b.textContent = `${m.quien}: SÍ, NO o CURRA`; dentroDe(m.seg, () => { if (b.classList.contains('g')) b.className = ''; }); },
+  espera_jefe(m) {      // cuenta atrás hasta que el jefe conteste en el chat
+    const b = $('bocadillo'), n = ++nJefe; b.className = 'g v'; di(m.voz, 'portero');
+    const pinta = s => { if (n !== nJefe || !b.classList.contains('g')) return; if (s <= 0) { b.className = ''; return; } b.textContent = `${m.quien}: SÍ, NO o CURRA (${s})`; dentroDe(1, () => pinta(s - 1)); }; pinta(m.seg);
+  },
   veredicto(m) {
     const b = $('bocadillo'), a = gente.get(m.id) || frentePers; b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero');
     if (m.v === 'M') { dentroDe(.1, () => { escan = T + 1.1; FX.escaner(); }); }
