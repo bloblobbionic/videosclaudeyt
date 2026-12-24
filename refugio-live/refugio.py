@@ -8,10 +8,10 @@ from juego import Juego, AQUI, vale
 
 try: CFG = json.loads((AQUI / "config.json").read_text("utf-8-sig"))
 except ValueError as e: sys.exit(f"config.json tiene un error de escritura (línea {getattr(e, 'lineno', '?')}): revisa comillas y comas.")
-if CFG.get("precios") != 5:                    # configuración anterior: pone los precios nuevos sin tocar lo demás
-    if CFG.get("precios") != 4: CFG["regalos"].update(top10=10, primero=100, suministros=200); CFG["likes_por_caja"] = 3000
-    CFG["regalos"].update(jefe=300, turnos_de_jefe=3); CFG["precios"] = 5
-    (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: ser el jefe 3 turnos cuesta 300.")
+if CFG.get("precios") != 6:                    # configuración anterior: pone los precios nuevos sin tocar lo demás
+    if CFG.get("precios") not in (4, 5): CFG["regalos"].update(primero=100, suministros=200); CFG["likes_por_caja"] = 3000
+    CFG["regalos"].update(top10=30, jefe=300, turnos_de_jefe=3, horda=1000); CFG["precios"] = 6
+    (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: top 10 por 30, jefe 3 turnos por 300, horda que reinicia los días por 1000.")
 DEMO = "--demo" in sys.argv
 MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".html": "text/html"}
 
@@ -43,14 +43,15 @@ class Voz:
         return f"/voz/{self.n}.wav", d / tono, tono
 
 
-VERSION = "24-dic-3"
+VERSION = "24-dic-4"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1 puesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
-    ("top10", "Top 10", [8913], "Rosa grande", ICONO + "eb77ead5c3abb6da6034d3cf6cfeb438~tplv-obj.webp"),
+    ("top10", "Top 10", [14488, 5879], "Capibara", "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/6703facdac34caefbd0617a6321afe9b.png~tplv-obj.webp"),
     ("primero", "El primero", [5585, 5660, 5924], "Confeti", ICONO + "cb4e11b3834e149f08e1cdcc93870b26~tplv-obj.webp"),
-    ("suministros", "Caja+primero", [17962, 56589, 12333, 13737, 1462842], "Genio mágico", "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/3d306be32f7d6d52c4e74df15a063d45.png~tplv-obj.webp"),
-    ("jefe", "Jefe 3 turnos", [6267], "Corgi", ICONO + "148eef0884fdb12058d1c6897d1e02b9~tplv-obj.webp")]
+    ("suministros", "Caja + 1.º", [17962, 56589, 12333, 13737, 1462842], "Genio mágico", "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/3d306be32f7d6d52c4e74df15a063d45.png~tplv-obj.webp"),
+    ("jefe", "Ser el jefe", [6267], "Corgi", ICONO + "148eef0884fdb12058d1c6897d1e02b9~tplv-obj.webp"),
+    ("horda", "¡Horda!", [11046], "Galaxia", ICONO + "resource/79a02148079526539f7599150da9fd28.png~tplv-obj.webp")]
 
 
 def rotulos(datos=None):
@@ -62,7 +63,7 @@ def rotulos(datos=None):
         if G:
             C = [g for g in G if g.get("diamond_count") == p or k == "jefe" and vale(g.get("diamond_count") or 0) == p]
             C.sort(key=lambda g: (g["name"].strip().lower() != mio, ids.index(g["id"]) if g["id"] in ids else 99, not g.get("is_global_gift")))
-            nombre = "Rosa grande" if C and C[0]["id"] == 8913 else C[0]["name"].strip() if C else ""; iconos = [u for u in ((C[0].get("icon") or C[0].get("image") or {}).get("url_list") or []) if u.startswith("https://")] if C else []
+            nombre = C[0]["name"].strip() if C else ""; iconos = [u for u in ((C[0].get("icon") or C[0].get("image") or {}).get("url_list") or []) if u.startswith("https://")] if C else []
             p = C[0]["diamond_count"] if C else p
         elif k == "jefe" and p == 300: p = 299                       # el Corgi cuesta 299 y cuenta como 300
         out.append({"monedas": p, "texto": texto, "regalo": nombre, "iconos": iconos})
@@ -82,7 +83,7 @@ class Directo:
     def __init__(self):
         self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.ws = set()
         self.pausa = False; self.salta = asyncio.Event(); self.con = "demo" if DEMO else "desconectado"; self.log = []
-        self.regalos, self.otros, self.vistos, self.avances = [], [], set(), {}; self.rotulos = rotulos(); self.hambre = self.alerta = False
+        self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.hambre = self.alerta = False
 
     async def manda(self, m):
         s = json.dumps(m, ensure_ascii=False)
@@ -99,20 +100,20 @@ class Directo:
     async def comentario(self, uid, user, foto, texto):
         s = self.j.saldo.get(uid, 0); r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {r}"]
         if r == "pase" and s < CFG["regalos"]["primero"]: self.avance(uid, user, foto, tipo="usa_pase", sub="Usa su pase y adelanta")
-        elif r == "pase": self.apunta("usa_pase", "¡USA SU PASE!", "Adelanta puestos en la cola", self.j.nombre(user), foto)
+        elif r == "pase": self.apunta("vip_entra", "¡VIP!", "¡Ya está aquí! Pasa el primero", self.j.nombre(user), foto)
         if r in ("cola", "pase"): await self.estado()
         return r
 
     # Nada interrumpe una conversación: todo se apunta aquí y se anuncia al acabar el turno (da_avisos).
-    async def regalo(self, uid, user, foto, nombre, monedas):
+    async def regalo(self, uid, user, foto, nombre, monedas, unidad=None):
         self.log = self.log[-40:] + [f"🎁 @{user}: {nombre} ({monedas})"]
         if monedas < 1: return
         g = next((g for g in self.regalos if g["uid"] == uid and vale(max(g["monedas"], monedas)) < CFG["regalos"]["suministros"]), None)      # rosas sueltas: se suman
-        if g: g["monedas"] += monedas
+        if g: g["monedas"] += monedas; g["unidad"] = max(g["unidad"], monedas if unidad is None else unidad)
         elif vale(monedas) < CFG["regalos"]["primero"]:                      # regalo pequeño: avanza al momento; el portero lo dice al acabar la conversación
             a = self.j.regalo(uid, user, foto, nombre, monedas)
             if a: self.avance(uid, user, foto, a.get("n", 0), a.get("top", False), a["tipo"], "Tiene pase: escribe tu motivo" if a["tipo"] == "pase" else "¡Gracias! " + a["sub"]); await self.estado()
-        else: self.regalos.append({"uid": uid, "user": user, "foto": foto, "regalo": nombre, "monedas": monedas})
+        else: self.regalos.append({"uid": uid, "user": user, "foto": foto, "regalo": nombre, "monedas": monedas, "unidad": monedas if unidad is None else unidad})
 
     def avance(self, uid, user, foto, n=0, top=False, tipo="", sub=""):
         a = self.avances.setdefault(uid, {"user": user, "foto": foto, "n": 0, "top": False}); a["n"] += n; a["top"] |= top
@@ -145,14 +146,16 @@ class Directo:
 
     async def anuncia(self, a, frase):
         v = await self.di(frase); await self.manda({"t": "aviso", **a, "foto": a.get("foto", "") if CFG["mostrar_fotos"] else "", "voz": v}); await self.estado()
-        await self.espera(max(2.3, v["dur"] + .5))
+        await self.espera(max(3.6 if a["tipo"].startswith("vip") else 2.3, v["dur"] + .5))
 
     async def da_avisos(self):
         j = self.j; n = 0
         if self.avances: await self.di_avances()
         while self.regalos and n < 4:                                  # los regalos, uno a uno y de mayor a menor
             g = max(self.regalos, key=lambda g: g["monedas"]); self.regalos.remove(g); a = j.regalo(**g); n += 1
+            if a and a["tipo"] == "galaxia": self.arrasan.append(a["user"])
             if a: await self.anuncia(a, j.frase_aviso(a["tipo"], a["user"]))
+            if self.arrasan: return                                    # la horda entra ya; lo demás sale después
         if self.regalos:                                               # lluvia de regalos: el resto cuenta igual, en un solo aviso
             L = [a for g in sorted(self.regalos, key=lambda g: -g["monedas"]) if (a := j.regalo(**g))]; self.regalos = []; U = list(dict.fromkeys(a["user"] for a in L))
             if L: await self.anuncia({"tipo": "varios", "titulo": f"¡{len(L)} REGALO{'S' * (len(L) != 1)} MÁS!", "sub": ", ".join("@" + u for u in U[:4]) + (f" y {len(U) - 4} más" if len(U) > 4 else ""), "user": ""}, j.frase_aviso("varios"))
@@ -208,8 +211,8 @@ class Directo:
         g = await g; self.corte(); hecho["dicho"] = True; await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
         await self.espera(g["dur"] + .1); await self.estado(); await self.espera(1.5 if prisa else 1.9); await pre
 
-    async def noche(self):
-        n = self.j.noche(); a = await self.di(n["aviso"]); b = await self.di(n["final"])
+    async def noche(self, quien=None):
+        n = self.j.arrasa(quien) if quien else self.j.noche(); a = await self.di(n["aviso"]); b = await self.di(n["final"])
         await self.manda({"t": "noche", **n, "voz": a, "voz2": b}); await self.espera(max(5.2, a["dur"] + 2.2)); await self.estado(); await self.espera(b["dur"] + 1.2)
         if n["record"]: self.apunta("record", "¡NUEVO RÉCORD!", f"Llegamos al día {n['dia']}")
 
@@ -219,6 +222,7 @@ class Directo:
             try:
                 if self.pausa or not self.ws: await asyncio.sleep(.3); continue
                 self.salta.clear(); await self.da_avisos()
+                if self.arrasan: await self.noche(self.arrasan.pop(0)); continue
                 if self.j.toca_noche(): await self.noche(); continue
                 if self.j.cola: solos = 0
                 else:
@@ -267,7 +271,7 @@ def escuchar(c, d):
     async def com(e):
         if e.user: await d.comentario(*quien(e.user), e.comment)
     async def reg(e):
-        if e.user and e.gift and not e.streaking: await d.regalo(*quien(e.user), e.gift.name or "regalo", int(e.gift.diamond_count or 0) * max(1, int(e.repeat_count or 1)))
+        if e.user and e.gift and not e.streaking: await d.regalo(*quien(e.user), e.gift.name or "regalo", int(e.gift.diamond_count or 0) * max(1, int(e.repeat_count or 1)), int(e.gift.diamond_count or 0))
     async def lik(e): await d.like(int(e.count or 0))
     async def seg(e):
         if e.user: await d.sigue(*quien(e.user))
@@ -282,7 +286,7 @@ async def demo(d):
          "quiero entrar porque arreglo motores", "QUIERO ENTRAR PORQUE ME PERSIGUE MI SUEGRA", "quiero entrar", "quiero entrar porque te quiero", "quiero entrar para usar el wifi", "quiero entrar porque me han mordido un poquito", "Quiero entrar porque necesito ir al baño",
          "quiero entrar porque tengo un unicornio en casa", "quiero entrar porque he perdido el autobús", "Quiero entrar porque mañana tengo examen", "hola que tal", "quiero entrar porque puedo pelear con zombis", "quiero entrar porque llevo un tractor lleno de tomates"]
     N = ["demo_lucia", "demo_marcos7", "demo_vane", "demo_iker", "demo_abuela", "demo_pixel", "demo_noa", "demo_toni", "demo_kiwi", "demo_rayo", "demo_sara", "demo_leo"]
-    G = [("Rosa", 1), ("Rosa", 5), ("Corazón", 10), ("Confeti", 100), ("Gorra", 200), ("Corgi", 299)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
+    G = [("Rosa", 1), ("Rosa", 5), ("Capibara", 30), ("Confeti", 100), ("Gorra", 200), ("Corgi", 299)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
     while True:
         await asyncio.sleep(random.uniform(2.5, 6)); n += 1; u = random.choice(N)
         await d.comentario(u, u, "", random.choice(M)); await d.like(random.randint(5, 60))

@@ -24,6 +24,7 @@ function soplo(f, d, v = .3, t0 = 0, q = 1) { const t = AC.currentTime + t0, s =
 const FX = {
   puerta() { for (let i = 0; i < 6; i++) { soplo(900, .07, .5, i * .06); tono(140, 90, .08, .2, 'square', i * .06); } }, cierra() { soplo(300, .25, 1); tono(90, 40, .3, .6); },
   bien() { [523, 659, 784, 1047].forEach((f, i) => tono(f, f, .22, .22, 'triangle', i * .07)); }, curra() { [392, 392, 587].forEach((f, i) => tono(f, f, .16, .25, 'triangle', i * .11)); soplo(2500, .06, .5, .02); soplo(2500, .06, .5, .24); },
+  vip() { [[523, 0], [523, .13], [523, .26], [784, .39], [659, .62], [784, .76], [1047, .9]].forEach(([f, t], i) => { const d = i > 5 ? .7 : .18; tono(f, f, d, .2, 'square', t); tono(f / 2, f / 2, d, .2, 'triangle', t); }); },
   mal() { tono(220, 110, .45, .3, 'sawtooth'); tono(208, 100, .45, .25, 'sawtooth'); }, muelle() { tono(160, 900, .32, .5, 'triangle'); tono(900, 220, .9, .16, 'sine', .3); }, plof() { soplo(260, .3, 1); tono(120, 50, .25, .5); },
   escaner() { for (let i = 0; i < 6; i++) tono(1400, 1400, .06, .16, 'square', i * .13); }, moneda() { [988, 1319, 1568].forEach((f, i) => tono(f, f, .25, .2, 'square', i * .08)); },
   sirena() { for (let i = 0; i < 3; i++) { tono(330, 700, .55, .28, 'sawtooth', i * 1.1); tono(700, 330, .55, .28, 'sawtooth', i * 1.1 + .55); } }, grunyido() { const p = R(70, 110); tono(p, p * .7, .8, .22, 'sawtooth'); soplo(400, .7, .25); }, paso() { soplo(180, .05, .25); } };
@@ -84,7 +85,7 @@ const MSG = {
     });
   },
   corta() {                              // «Cortar ya»: silencio, carteles fuera y la persona se marcha
-    calla(); nuevoFx(); tiempos = []; v('sello', false); v('carta', false); v('aviso', false); $('bocadillo').className = ''; $('noche').className = ''; esc.classList.remove('n'); horda = null; escan = brazoFin = tiembla = puertaO = 0;
+    calla(); nuevoFx(); tiempos = []; v('sello', false); v('carta', false); v('aviso', false); $('bocadillo').className = ''; $('noche').className = $('rayos').className = ''; esc.classList.remove('n', 'gal', 'fin'); horda = null; escan = brazoFin = tiembla = puertaO = 0;
     const a = frentePers; frentePers = null; if (!a || !gente.has(a.id) || (a.modo === 'vuela' || a.trasPuerta) && a.an) return;
     const de = { ...a.pos }; anima(a, .5, k => { a.anda = 1; a.trasPuerta = false; a.pos = { x: de.x - 330 * k, y: de.y + 150 * k, e: de.e * (1 + .1 * k) }; a.alfa = 1 - k; }, () => borra(a));
   },
@@ -94,12 +95,12 @@ const MSG = {
     if (minis.some(q => q.user === m.user && q.sub === m.sub)) return;
     minis.push(m); if (minis.length > 25) minis.shift(); if (!hayMini) saleMini(); },
   noche(m) {
-    esc.classList.add('n'); FX.sirena(); const n = $('noche'); n.className = 'v'; n.children[0].textContent = '¡HORDA!'; n.children[1].textContent = 'Defensa contra zombis'; dentroDe(.6, () => { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); });
-    horda = Array.from({ length: 11 }, (_, i) => ({ i: i % 3, t0: T + .5 + i * .22 + R(0, .2), y: R(1400, 1640), v: R(.85, 1.2), z: R(0, 9) })).sort((a, b) => a.y - b.y); horda.bien = m.bien; horda.fin = T + 3.9; for (let i = 0; i < 5; i++) dentroDe(.7 + i * .6, FX.grunyido);
+    esc.classList.add('n'); FX.sirena(); const n = $('noche'); n.className = 'v'; n.children[0].textContent = '¡HORDA!'; n.children[1].textContent = m.total ? `Galaxia de @${m.quien}` : 'Defensa contra zombis'; esc.classList.toggle('gal', !!m.total); dentroDe(.6, () => { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); });
+    horda = Array.from({ length: m.total ? 26 : 11 }, (_, i) => ({ i: i % 3, t0: T + .5 + i * (m.total ? .1 : .22) + R(0, .2), y: R(m.total ? 1250 : 1400, 1640), v: R(.85, 1.2), z: R(0, 9) })).sort((a, b) => a.y - b.y); horda.bien = m.bien; horda.fin = T + 3.9; for (let i = 0; i < 5; i++) dentroDe(.7 + i * .6, FX.grunyido);
     const D = Math.max(5.2, m.voz.dur + 2.2);
     dentroDe(3.9, () => { tiembla = T + .5; FX.plof(); if (m.bien) chispas(560, 1450, 40, ['#ffd23f', '#ff8a2a', '#fff'], 900); else { puertaO = 1; dentroDe(1, () => puertaO = 0); } });
-    dentroDe(D, () => { n.className = 'v' + (m.bien ? ' ok' : ''); n.children[0].textContent = m.caido ? '¡HA CAÍDO!' : m.bien ? '¡RESISTE!' : '¡HAN ENTRADO!'; n.children[1].textContent = m.caido ? 'Empezamos de cero' : (m.perdidos ? `Hemos perdido a ${m.perdidos} · ` : '') + `Llega el día ${m.dia}`; const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz2.texto; di(m.voz2, 'portero'); (m.bien ? FX.bien : FX.mal)(); esc.classList.remove('n'); });
-    dentroDe(D + m.voz2.dur + .9, () => { n.className = ''; $('bocadillo').className = ''; horda = null; });
+    dentroDe(D, () => { n.className = 'v' + (m.bien ? ' ok' : ''); n.children[0].textContent = m.caido ? '¡HA CAÍDO!' : m.bien ? '¡RESISTE!' : '¡HAN ENTRADO!'; n.children[1].textContent = m.total ? '¡Volvemos al día 1!' : m.caido ? 'Empezamos de cero' : (m.perdidos ? `Hemos perdido a ${m.perdidos} · ` : '') + `Llega el día ${m.dia}`; const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz2.texto; di(m.voz2, 'portero'); (m.bien ? FX.bien : FX.mal)(); esc.classList.remove('n'); esc.classList.add('fin'); });
+    dentroDe(D + m.voz2.dur + .9, () => { n.className = ''; esc.classList.remove('gal', 'fin'); $('bocadillo').className = ''; horda = null; });
   } };
 function entra(a, curra) {
   puertaO = 1; FX.puerta(); (curra ? FX.curra : FX.bien)(); if (curra) a.casco = 1; else chispas(540, 1000, 22, ['#ffd23f', '#8df0c4', '#fff']);
@@ -115,9 +116,11 @@ const ICO = { likes: '❤️', horda: '🧟', comida: '🥫', record: '🏆', va
 function muestraAviso(m) {      // el servidor lo manda cuando nadie está hablando
   const e = $('aviso'), f = $('afoto'), n = ++nAviso; e.className = 'v ' + m.tipo; $('atit').textContent = m.titulo; $('ausr').textContent = m.user ? '@' + m.user : ''; $('asub').textContent = m.sub || '';
   f.className = ''; if (ICO[m.tipo]) { f.style.background = '#fff6e0'; f.textContent = ICO[m.tipo]; } else { const a = [...gente.values()].find(a => a.user === m.user); foto(f, m.foto, a ? a.sprite : [...m.user || 'a'].reduce((x, c) => x + c.charCodeAt(0), 0) % 12); }
-  ['horda', 'comida'].includes(m.tipo) ? (FX.grunyido(), FX.mal()) : m.tipo === 'record' ? FX.bien() : FX.moneda();
-  if (!['horda', 'comida'].includes(m.tipo)) chispas(540, 640, 34, ['#ffd23f', '#ffb02e', '#fff', '#8df0c4'], 700);
-  dentroDe(.35, () => di(m.voz, 'portero')); dentroDe(Math.max(2, m.voz.dur + .25), () => { if (n === nAviso) e.classList.remove('v'); });
+  const vip = m.tipo.startsWith('vip'), r = $('rayos'); r.className = vip ? 'v' : ''; if (vip) { e.className = 'v vip'; $('ausr').textContent = `@${m.user} es el\u00a0VIP`; }
+  vip ? FX.vip() : ['horda', 'comida'].includes(m.tipo) ? (FX.grunyido(), FX.mal()) : m.tipo === 'record' ? FX.bien() : FX.moneda();
+  if (vip) for (let i = 0; i < 5; i++) dentroDe(.25 + i * .5, () => chispas(140 + (i * 370) % 800, 620, 26, ['#ffd23f', '#fff2a8', '#ffb02e', '#fff'], 800));
+  else if (!['horda', 'comida'].includes(m.tipo)) chispas(540, 640, 34, ['#ffd23f', '#ffb02e', '#fff', '#8df0c4'], 700);
+  dentroDe(.35, () => di(m.voz, 'portero')); dentroDe(Math.max(vip ? 3.3 : 2, m.voz.dur + .25), () => { if (n === nAviso) { e.classList.remove('v'); r.className = ''; } });
 }
 
 // avisos pequeños (seguidores, compartidos y avances): de uno en uno, abajo a la izquierda. Si el portero lo dice, pasa delante
@@ -129,7 +132,7 @@ function saleMini() {
 }
 function rotulos(L) {      // precios: dibujo del regalo de TikTok, monedas, nombre y qué da
   $('regalos').replaceChildren(...L.map(r => {
-    const d = document.createElement('div'), b = document.createElement('b'), n = document.createElement('span'), i = r.iconos.length ? new Image() : null, u = [...r.iconos]; d.className = 'rg'; n.textContent = r.monedas; b.append(n);
+    const d = document.createElement('div'), b = document.createElement('b'), n = document.createElement('span'), i = r.iconos.length ? new Image() : null, u = [...r.iconos]; d.className = r.monedas > 999 ? 'rg mil' : 'rg'; n.textContent = r.monedas; b.append(n);
     if (i) { i.referrerPolicy = 'no-referrer'; i.onerror = () => { const x = u.shift(); x ? i.src = x : i.remove(); }; i.src = u.shift(); b.prepend(i); }
     const g = document.createElement('small'); g.textContent = r.regalo; d.append(b, g, r.texto); return d;
   }));

@@ -106,7 +106,9 @@ class Juego:
     def hablado(self, user):
         """el @ como lo diría una persona: lucia_89 -> lucia"""
         p = [w for w in re.split(r"[\W_\d]+", EMOJI.sub("", user)) if len(w) > 2 and re.search(r"[aeiouyáéíóú]", w.lower())]
-        return " ".join(p[:2])[:18] or "alguien"
+        p = p[:2]
+        if len(p) > 1 and p[1].lower() in ("del", "las", "los", "the", "por", "con", "que"): p.pop()      # marta_del_quinto -> marta
+        return " ".join(p)[:18] or "alguien"
 
     def frase_aviso(self, tipo, user="", n=0):
         u = self.hablado(user) if user else "alguien"; f = self.elige("a", self.F["avisos"][tipo]).replace("{u}", u).replace("{n}", str(n) if tipo == "avanzan" else "un puesto" if n == 1 else f"{n} puestos")
@@ -160,12 +162,14 @@ class Juego:
             C.insert(p, C.pop(next((k for k in L if C[k] is not x), L[0])))
         return i - C.index(x)
 
-    def regalo(self, uid, user, foto, regalo, monedas):
+    def regalo(self, uid, user, foto, regalo, monedas, unidad=None):
         """aplica el regalo y devuelve el aviso para pantalla. Nunca cambia la decisión del portero."""
         R = self.cfg["regalos"]; n = self.nombre(user); a = {"user": n, "foto": foto if self.cfg["mostrar_fotos"] else "", "regalo": regalo, "monedas": monedas}
         if uid in self.r["vetados"] or monedas < 1: return None
         x = next((q for q in self.cola if q.uid == uid), None)
         real, monedas = monedas, vale(monedas); jefe = next((q for q in self.r["jefes"] if q["uid"] == uid), None)
+        if vale(monedas if unidad is None else unidad) >= R["horda"]:      # un solo regalo de 1000 o más (Galaxia); una racha de regalos pequeños no borra los días
+            return {**a, "tipo": "galaxia", "titulo": "¡GALAXIA!", "sub": "¡Viene la horda gigante! El refugio vuelve al día 1"}
         if monedas >= R["jefe"]:
             t = R["turnos_de_jefe"] * (monedas // R["jefe"])
             if jefe: jefe["turnos"] = jefe.get("turnos", 0) + t; jefe["callado"] = 0
@@ -176,9 +180,13 @@ class Juego:
             if x: self.adelantar(x, R["primero"])
             else: self.saldo[uid] = R["primero"]
             return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "¡Y pasa el primero!" if x else "Escribe «quiero entrar porque…» y pasas el primero"}
+        if monedas >= R["primero"]:                              # el VIP: pasa el primero, y si aún no está en la cola entra el primero
+            if x: self.adelantar(x, monedas)
+            else: self.saldo[uid] = self.saldo.get(uid, 0) + monedas
+            return {**a, "tipo": "vip", "titulo": "¡VIP!", "sub": ("¡Pasa el primero!" if x is self.cola[0] else f"¡Pasa al puesto {self.cola.index(x) + 1}!") if x else "Escribe «quiero entrar porque…» y pasas el primero"}
         if x:
             p = self.adelantar(x, monedas); k = self.cola.index(x) + 1
-            return {**a, "tipo": ("vip" if x.vip else "avanza") if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "top": k <= 10 < k + p, "titulo": "¡PASA EL PRIMERO!" if x.vip and p > 0 else f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {real} moneda{'s' * (real != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Eres el número {k} de la cola"}
+            return {**a, "tipo": "avanza" if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "top": k <= 10 < k + p, "titulo": f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {real} moneda{'s' * (real != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Eres el número {k} de la cola"}
         self.saldo[uid] = self.saldo.get(uid, 0) + monedas
         return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else "entras en el top 10" if s >= R["top10"] else f"avanzas {s * R['puestos_por_moneda']}")}
 
@@ -247,6 +255,11 @@ class Juego:
         out = {"fuerza": fuerza, "bien": bien, "perdidos": perd, "caido": caido, "record": nuevo, "aviso": self.elige("n", F["noche"]), "final": self.elige("n", F["caido"] if caido else F["noche_bien" if bien else "noche_mal"])}
         if caido: r.update(dia=1, gente=6, comida=55, defensa=45)
         out["dia"] = r["dia"]; self.guardar(); return out
+
+    def arrasa(self, user):
+        """horda gigante de una Galaxia: el refugio cae siempre y se vuelve al día 1. La cola, los pases, los jefes y el récord se quedan"""
+        r = self.r; perd = r["gente"]; self.turnos = 0; r.update(dia=1, gente=6, comida=55, defensa=45); self.guardar()
+        return {"total": True, "quien": user, "bien": False, "perdidos": perd, "caido": True, "record": False, "dia": 1, "aviso": self.frase_aviso("gigante", user), "final": self.frase_aviso("arrasa", user)}
 
     def estado(self):
         r = self.r

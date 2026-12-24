@@ -17,7 +17,7 @@ U = lambda: [x.uid for x in g.cola]
 ok(g.comentario("a1", "a1", "", "quiero entrar porque sí") == "ya en cola", "doble")
 g.regalo("a4", "a4", "", "Rosa", 2); ok(U() == ["a0", "a1", "a4", "a2", "a3", "a5"], U())
 g.regalo("a5", "a5", "", "x", 100); g.regalo("a3", "a3", "", "x", 100); ok(U()[:2] == ["a5", "a3"], U())
-ok(g.regalo("z", "z", "", "x", 100)["tipo"] == "pase", "pase"); g.comentario("z", "z", "", "quiero entrar porque sí"); ok(U()[:3] == ["a5", "a3", "z"], U())
+ok(g.regalo("z", "z", "", "x", 100)["tipo"] == "vip", "vip sin estar en la cola"); g.comentario("z", "z", "", "quiero entrar porque sí"); ok(U()[:3] == ["a5", "a3", "z"], U())
 ok(g.regalo("a0", "a0", "", "x", 298)["tipo"] == "caja" and not g.r["jefes"], "298 no llega a jefe")
 for m, t in ((99, "vip"), (199, "caja"), (299, "jefe")): k = j(); [k.comentario(u, u, "", "quiero entrar porque sí") for u in "abc"]; ok(k.regalo("c", "c", "", "x", m)["tipo"] == t and (t == "jefe" or k.cola[0].uid == "c"), f"{m} cuenta como {m + 1}")
 k = j(); k.regalo("s", "s", "", "x", 200); k.comentario("a", "a", "", "quiero entrar porque sí"); k.comentario("s", "s", "", "quiero entrar porque sí"); ok(k.cola[0].uid == "s", "200 = caja y primero")
@@ -32,13 +32,19 @@ g.regalo("b0", "b0", "", "x", 300); ok(g.manda(P("q"))["turnos"] == 6, "pagar ot
 k = j(); k.regalo("a", "a", "", "x", 300); k.regalo("b", "b", "", "x", 300); k.pide = "a"; k.orden = None
 ok(k.comentario("b", "b", "", "sí") != "orden" and k.orden is None, "no le toca a b"); ok(k.comentario("a", "a", "", "no") == "orden" and k.orden == "F", "le toca a a")
 for _ in range(200): ok(g.decidir(g.siguiente(), "F")["v"] == "F", "orden")
+k = j(); [k.comentario(u, u, "", "quiero entrar porque sí") for u in "abc"]; ok(k.regalo("a", "a", "", "x", 100)["tipo"] == "vip", "vip aunque ya fuera el primero")
+v = k.regalo("c", "c", "", "x", 99); ok(v["tipo"] == "vip" and [q.uid for q in k.cola] == ["a", "c", "b"] and "puesto 2" in v["sub"], v)
+ok(k.hablado("marta_la_del_quinto") == "marta" and k.hablado("ana_rosa") == "ana rosa", k.hablado("marta_la_del_quinto"))
+k = j(); k.comentario("a", "a", "", "quiero entrar porque sí"); k.r.update(dia=7, gente=30, record=9); k.regalo("b", "b", "", "x", 300)
+for m, un, t in ((1000, 1000, "galaxia"), (999, 999, "galaxia"), (2000, 1000, "galaxia"), (34999, 34999, "galaxia"), (1000, 500, "jefe"), (1500, 1, "jefe")): ok(k.regalo("c", "c", "", "x", m, un)["tipo"] == t, (m, un, t))
+v = k.arrasa("c"); ok(v["caido"] and (k.r["dia"], k.r["gente"], k.r["record"], len(k.cola)) == (1, 6, 9, 1) and k.r["jefes"], "galaxia: día 1; siguen la cola, el récord y los jefes")
 # top 10
 g = j(); [g.comentario(f"c{i}", f"c{i}", "", "quiero entrar porque sí") for i in range(40)]
-a = g.regalo("c30", "c30", "", "x", 10); ok(U()[9] == "c30" and a["top"], "10 monedas = puesto 10")
-for u in ("c35", "c36", "c20", "c39"): g.regalo(u, u, "", "x", 10)
+a = g.regalo("c30", "c30", "", "x", 29); ok(U()[1] == "c30" and not g.cola[1].top, "29 monedas = 29 puestos, sin plaza fija en el top 10"); a = g.regalo("c39", "c39", "", "x", 30); ok(U()[9] == "c39" and a["top"], "30 monedas = puesto 10")
+for u in ("c30", "c35", "c36", "c20"): g.regalo(u, u, "", "x", 30)
 g.regalo("c25", "c25", "", "x", 100); g.regalo("c15", "c15", "", "x", 9); ok(U()[0] == "c25" and {"c30", "c35", "c36", "c20", "c39"} <= set(U()[:10]), U()[:12])
 for i in range(3000):
-    u = f"c{g.rg.randrange(40)}"; n0 = U().index(u); vip = [x.uid for x in g.cola if x.vip]; a = g.regalo(u, u, "", "x", g.rg.choice((1, 3, 9, 10, 12, 60, 100)) if i % 40 else 100); top = [x.uid for x in g.cola if x.top]
+    u = f"c{g.rg.randrange(40)}"; n0 = U().index(u); vip = [x.uid for x in g.cola if x.vip]; a = g.regalo(u, u, "", "x", g.rg.choice((1, 3, 10, 29, 30, 60, 100)) if i % 40 else 100); top = [x.uid for x in g.cola if x.top]
     ok(len(set(U())) == 40 and U().index(u) <= n0 and U()[:len(vip)] == vip, "nadie se pierde, nadie baja al pagar y los primeros siguen delante"); ok(len(top) > 10 or set(top) <= set(U()[:10]), "quien paga el top 10 sigue en él")
     if i % 10 == 9: x = g.siguiente(); g.ultimo.clear(); g.comentario(x.uid, x.uid, "", "quiero entrar porque sí")
 # los regalos no compran el veredicto: misma proporción con y sin VIP

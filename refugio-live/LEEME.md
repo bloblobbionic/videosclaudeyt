@@ -27,10 +27,11 @@ Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 | Monedas | Efecto |
 |---|---|
 | 1 | Avanza un puesto por moneda |
-| 10 | Entra en el top 10 de la cola, y se queda en él mientras quepa |
-| 100 | Pasa el primero (detrás de quien ya pagó) |
+| 30 | Entra en el top 10 de la cola, y se queda en él mientras quepa |
+| 100 | Es el VIP: animación con corona y pasa el primero (detrás de quien ya pagó) |
 | 200 | Caja de suministros (comida y defensa para todos) y además pasa el primero |
 | 300 | Jefe 3 turnos: decide escribiendo SÍ, NO o CURRA |
+| 1000 | Galaxia: horda gigante que arrasa el refugio y vuelve al día 1. Tiene que ser un solo regalo de 1000 o más; varios que sumen 1000 no cuentan |
 
 El dibujo y el nombre del regalo se leen de la lista oficial de TikTok al arrancar y valen justo ese precio. Para elegir otro, añade a `config.json` por ejemplo `"rotulos": { "suministros": "Medalla de oro" }`.
 
