@@ -45,6 +45,7 @@
   "pase": ["¡{u} tiene pase! Escribe tu motivo y adelantas.","¡Gracias, {u}! Dime por qué quieres entrar y adelantas puestos."],
   "usa_pase": ["¡{u} enseña su pase y adelanta!","¡{u} llega con pase! ¡Haced sitio!"],
   "caja": ["¡{u} manda suministros y se gana el primer puesto!","¡Suministros de {u}! ¡Y directo al primer puesto!"],
+  "fin_jefe": ["Se acabó el mandato de {u}. ¡Vuelvo a mandar yo!"],
   "decide": ["¿Qué hacemos, {u}?","Tú mandas, {u}. ¿Entra?","{u}, ¿sí, no o a currar?"],
   "jefe": ["¡Atención! Ahora manda {u}. ¡Firmes!","¡Desde ahora manda {u}! Yo solo obedezco."],
   "varios": ["¡Llueven regalos! ¡Gracias a todos!"],

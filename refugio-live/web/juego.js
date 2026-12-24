@@ -62,7 +62,7 @@ const COLS = { E: '#1c9a5b', T: '#d98a00', F: '#c9252d', M: '#5c9a12' };
 const MSG = {
   estado(m) {
     esc.classList.toggle('tk', !!m.menu); $('dia').textContent = m.dia; $('gente').textContent = m.gente; for (const k of ['comida', 'defensa']) { $(k).style.transform = `scaleX(${m[k] / 100})`; $(k).classList.toggle('bajo', m[k] < 25); }
-    ponCola(m.cola); $('tot').textContent = 'COLA: ' + m.total; $('tot').style.display = m.total ? '' : 'none'; $('jefe').style.display = m.jefes.length ? 'block' : 'none'; $('jefe').textContent = (m.jefes[1] ? 'JEFES: ' : 'JEFE: ') + m.jefes.slice(-2).map(u => '@' + u).join(', ') + (m.jefes[2] ? ` +${m.jefes.length - 2}` : '');
+    ponCola(m.cola); $('tot').textContent = 'COLA: ' + m.total; $('tot').style.display = m.total ? '' : 'none'; $('jefe').style.display = m.jefes.length ? 'block' : 'none'; if (m.jefes[0]) $('jefe').textContent = `JEFE: @${m.jefes[0][0]} · ${m.jefes[0][1]}` + (m.jefes[1] ? ` (+${m.jefes.length - 1})` : '');
     $('likes').firstElementChild.style.transform = `scaleX(${m.likes / m.meta})`; $('likes').lastElementChild.textContent = `${m.likes} / ${m.meta} likes → caja de suministros`;
   },
   turno(m) {

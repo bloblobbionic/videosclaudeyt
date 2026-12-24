@@ -13,8 +13,9 @@
     "top10": 10,
     "primero": 100,
     "suministros": 200,
-    "jefe": 500
+    "jefe": 300,
+    "turnos_de_jefe": 3
   },
-  "precios": 4,
+  "precios": 5,
   "voz": { "portero": "es_ES-davefx-medium", "gente": "es_ES-sharvard-medium" }
 }

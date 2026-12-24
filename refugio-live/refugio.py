@@ -8,9 +8,10 @@ from juego import Juego, AQUI, vale
 
 try: CFG = json.loads((AQUI / "config.json").read_text("utf-8-sig"))
 except ValueError as e: sys.exit(f"config.json tiene un error de escritura (línea {getattr(e, 'lineno', '?')}): revisa comillas y comas.")
-if CFG.get("precios") != 4:                    # configuración anterior: pone los precios nuevos sin tocar lo demás
-    CFG["regalos"].pop("turnos_de_jefe", None); CFG["regalos"].update(top10=10, primero=100, suministros=200, jefe=500); CFG.update(likes_por_caja=3000, precios=4)
-    (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: top 10 por 10, primero 100, suministros 200, jefe 500, caja cada 3000 likes.")
+if CFG.get("precios") != 5:                    # configuración anterior: pone los precios nuevos sin tocar lo demás
+    if CFG.get("precios") != 4: CFG["regalos"].update(top10=10, primero=100, suministros=200); CFG["likes_por_caja"] = 3000
+    CFG["regalos"].update(jefe=300, turnos_de_jefe=3); CFG["precios"] = 5
+    (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: ser el jefe 3 turnos cuesta 300.")
 DEMO = "--demo" in sys.argv
 MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".html": "text/html"}
 
@@ -42,14 +43,14 @@ class Voz:
         return f"/voz/{self.n}.wav", d / tono, tono
 
 
-VERSION = "24-dic-2"
+VERSION = "24-dic-3"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1 puesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
     ("top10", "Top 10", [8913], "Rosa grande", ICONO + "eb77ead5c3abb6da6034d3cf6cfeb438~tplv-obj.webp"),
     ("primero", "El primero", [5585, 5660, 5924], "Confeti", ICONO + "cb4e11b3834e149f08e1cdcc93870b26~tplv-obj.webp"),
     ("suministros", "Caja+primero", [17962, 56589, 12333, 13737, 1462842], "Genio mágico", "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/3d306be32f7d6d52c4e74df15a063d45.png~tplv-obj.webp"),
-    ("jefe", "Ser el jefe", [7168], "Pistola de dinero", ICONO + "e0589e95a2b41970f0f30f6202f5fce6~tplv-obj.webp")]
+    ("jefe", "Jefe 3 turnos", [6267], "Corgi", ICONO + "148eef0884fdb12058d1c6897d1e02b9~tplv-obj.webp")]
 
 
 def rotulos(datos=None):
@@ -59,9 +60,11 @@ def rotulos(datos=None):
     for k, texto, ids, nombre, icono in ROTULOS:
         p = 1 if k == "puesto" else CFG["regalos"][k]; iconos = [icono]; mio = str(CFG.get("rotulos", {}).get(k, "")).strip().lower()
         if G:
-            C = [g for g in G if g.get("diamond_count") == p]
+            C = [g for g in G if g.get("diamond_count") == p or k == "jefe" and vale(g.get("diamond_count") or 0) == p]
             C.sort(key=lambda g: (g["name"].strip().lower() != mio, ids.index(g["id"]) if g["id"] in ids else 99, not g.get("is_global_gift")))
             nombre = "Rosa grande" if C and C[0]["id"] == 8913 else C[0]["name"].strip() if C else ""; iconos = [u for u in ((C[0].get("icon") or C[0].get("image") or {}).get("url_list") or []) if u.startswith("https://")] if C else []
+            p = C[0]["diamond_count"] if C else p
+        elif k == "jefe" and p == 300: p = 299                       # el Corgi cuesta 299 y cuenta como 300
         out.append({"monedas": p, "texto": texto, "regalo": nombre, "iconos": iconos})
     return out
 
@@ -187,19 +190,20 @@ class Directo:
     async def turno_de(self, x, antes, hecho):
         j = self.j; voz = await self.prepara(x); prisa = len(j.cola) > 15
         await self.manda({"t": "turno", "p": {**x.ver(), "foto": x.foto, "vecino": x.vecino}, "voz": voz}); await self.estado()
-        orden = None; jefe = j.mandan(x)                              # también manda sobre los personajes de relleno
+        orden = None; jefe = j.manda(x)                              # también manda sobre los personajes de relleno
+        j.pide = jefe["uid"] if jefe else ""
         if jefe: j.orden = None
         d = None if jefe else j.decidir(x); hecho["suma"] = {k: j.r[k] - antes[k] for k in ("gente", "comida", "defensa")} if d else {}; g = None if jefe else asyncio.create_task(self.di(d["frase"], prisa=prisa))
         await self.espera(.75 + voz["dur"] + .15)
         if jefe:
-            seg = CFG.get("espera_jefe_seg", 25); u = jefe[0]["user"]; v = None if j.orden else await self.di(j.frase_aviso("decide", u) if len(jefe) == 1 else "¡Jefes! ¿Qué hacemos?")
-            if v: await self.manda({"t": "espera_jefe", "quien": f"@{u}, decide" if len(jefe) == 1 else "Jefes, decidid", "seg": seg, "voz": v})
+            seg = CFG.get("espera_jefe_seg", 25); u = jefe["user"]; v = None if j.orden else await self.di(j.frase_aviso("decide", u))
+            if v: await self.manda({"t": "espera_jefe", "quien": f"@{u}, decide", "seg": seg, "voz": v})
             fin = time.time() + seg; habla = time.time() + (v["dur"] + .2 if v else 0)      # TikTok va con varios segundos de retraso: hay que darle tiempo
             while time.time() < fin and not (j.orden and time.time() > habla) and not self.salta.is_set(): await asyncio.sleep(.1)
             self.corte()
             orden = j.orden
-            if not orden:
-                for q in jefe: q["callado"] += 1
+            if not orden: jefe["callado"] += 1
+            elif j.gasta_turno(jefe): self.apunta("fin_jefe", "FIN DEL MANDATO", "Vuelve a mandar el portero", u, jefe.get("foto", ""))
             d = j.decidir(x, orden); g = asyncio.create_task(self.di(d["frase"], prisa=prisa))
         g = await g; self.corte(); hecho["dicho"] = True; await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
         await self.espera(g["dur"] + .1); await self.estado(); await self.espera(1.5 if prisa else 1.9); await pre
@@ -278,7 +282,7 @@ async def demo(d):
          "quiero entrar porque arreglo motores", "QUIERO ENTRAR PORQUE ME PERSIGUE MI SUEGRA", "quiero entrar", "quiero entrar porque te quiero", "quiero entrar para usar el wifi", "quiero entrar porque me han mordido un poquito", "Quiero entrar porque necesito ir al baño",
          "quiero entrar porque tengo un unicornio en casa", "quiero entrar porque he perdido el autobús", "Quiero entrar porque mañana tengo examen", "hola que tal", "quiero entrar porque puedo pelear con zombis", "quiero entrar porque llevo un tractor lleno de tomates"]
     N = ["demo_lucia", "demo_marcos7", "demo_vane", "demo_iker", "demo_abuela", "demo_pixel", "demo_noa", "demo_toni", "demo_kiwi", "demo_rayo", "demo_sara", "demo_leo"]
-    G = [("Rosa", 1), ("Rosa", 5), ("Corazón", 10), ("Confeti", 100), ("Gorra", 200), ("Corona", 500)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
+    G = [("Rosa", 1), ("Rosa", 5), ("Corazón", 10), ("Confeti", 100), ("Gorra", 200), ("Corgi", 299)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
     while True:
         await asyncio.sleep(random.uniform(2.5, 6)); n += 1; u = random.choice(N)
         await d.comentario(u, u, "", random.choice(M)); await d.like(random.randint(5, 60))

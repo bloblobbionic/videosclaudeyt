@@ -76,7 +76,7 @@ def orden_de(texto):
     return next((v for v, e, _ in ORDENES if any(c in texto for c in e)), None)
 
 
-def vale(monedas): return monedas + 1 if monedas % 100 == 99 else monedas      # muchos regalos cuestan 99, 199 o 499: cuentan como 100, 200 y 500
+def vale(monedas): return monedas + 1 if monedas % 100 == 99 else monedas      # muchos regalos cuestan 99, 199 o 299: cuentan como 100, 200 y 300
 
 
 class Juego:
@@ -86,8 +86,8 @@ class Juego:
         for c in self.F["categorias"]: c["re"] = re.compile(c["si"])
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.cola, self.vecinos, self.ultimo, self.saldo, self.usadas = [], [], {}, {}, []
-        self.n = 0; self.orden = None; self.turnos = 0; self.likes = 0
-        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": ""}      # jefes: mandan todo el directo (sala)
+        self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
+        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": ""}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
         if archivo and archivo.exists():
             try: self.r.update(json.loads(archivo.read_text("utf-8")))
             except ValueError: pass
@@ -121,6 +121,7 @@ class Juego:
         jefe = next((q for q in self.r["jefes"] if q["uid"] == uid or q.get("arroba") == user.lower()), None); m = ENTRAR.match(p)
         if jefe:
             jefe["callado"] = 0; o = None if m else orden_de(texto)
+            if o and self.pide not in (None, jefe["uid"]): return "manda otro jefe"
             if o: self.orden = o; return "orden"
         if not m: return "otro"
         if self.sucio(texto): return "filtrado"
@@ -133,9 +134,15 @@ class Juego:
         if s: self.adelantar(x, s); return "pase"
         return "cola"
 
-    def mandan(self, x):
-        """jefes que pueden decidir sobre x. Si uno deja pasar dos turnos sin contestar no se le espera hasta que vuelva a escribir"""
-        return [q for q in self.r["jefes"] if q["uid"] != x.uid and q["callado"] < 2]
+    def manda(self, x):
+        """el jefe que decide sobre x (None si no hay). Van por orden de llegada; si uno deja pasar dos turnos sin contestar no se le espera, ni gasta turnos, hasta que vuelva a escribir"""
+        return next((q for q in self.r["jefes"] if q["uid"] != x.uid and q["callado"] < 2), None)
+
+    def gasta_turno(self, q):
+        """el jefe ya ha decidido una vez. Devuelve True si se le acaba el mandato"""
+        q["turnos"] = q.get("turnos", self.cfg["regalos"]["turnos_de_jefe"]) - 1
+        if q["turnos"] <= 0: self.r["jefes"].remove(q)
+        self.guardar(); return q["turnos"] <= 0
 
     def nueva_sala(self, sala):
         """al empezar otro directo se acaban los mandatos; si solo se ha cortado la conexión, siguen"""
@@ -158,10 +165,12 @@ class Juego:
         R = self.cfg["regalos"]; n = self.nombre(user); a = {"user": n, "foto": foto if self.cfg["mostrar_fotos"] else "", "regalo": regalo, "monedas": monedas}
         if uid in self.r["vetados"] or monedas < 1: return None
         x = next((q for q in self.cola if q.uid == uid), None)
-        real, monedas = monedas, vale(monedas); jefe = any(q["uid"] == uid for q in self.r["jefes"])
-        if monedas >= R["jefe"] and not jefe:
-            self.r["jefes"].append({"uid": uid, "arroba": user.lower(), "user": n, "callado": 0}); self.guardar()
-            return {**a, "tipo": "jefe", "titulo": "¡NUEVO JEFE!", "sub": "Tú decides quién entra: escribe SÍ, NO o CURRA"}
+        real, monedas = monedas, vale(monedas); jefe = next((q for q in self.r["jefes"] if q["uid"] == uid), None)
+        if monedas >= R["jefe"]:
+            t = R["turnos_de_jefe"] * (monedas // R["jefe"])
+            if jefe: jefe["turnos"] = jefe.get("turnos", 0) + t; jefe["callado"] = 0
+            else: self.r["jefes"].append({"uid": uid, "arroba": user.lower(), "user": n, "callado": 0, "turnos": t})
+            self.guardar(); return {**a, "tipo": "jefe", "titulo": f"¡{t} TURNOS MÁS!" if jefe else "¡NUEVO JEFE!", "sub": f"Decides {t} turnos: escribe SÍ, NO o CURRA"}
         if monedas >= R["suministros"]:                          # comida y defensa para todos, y quien la manda pasa el primero
             self.sumar(25, 25)
             if x: self.adelantar(x, R["primero"])
@@ -242,7 +251,7 @@ class Juego:
     def estado(self):
         r = self.r
         return {"t": "estado", "dia": r["dia"], "record": r["record"], "gente": r["gente"], "comida": r["comida"], "defensa": r["defensa"], "cola": self.visibles(), "total": len(self.cola),
-                "jefes": [q["user"] for q in self.r["jefes"]], "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
+                "jefes": [[q["user"], q.get("turnos", self.cfg["regalos"]["turnos_de_jefe"])] for q in self.r["jefes"]], "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
 
     def guardar(self):
         if self.archivo: t = self.archivo.with_suffix(".tmp"); t.write_text(json.dumps(self.r, ensure_ascii=False), "utf-8"); t.replace(self.archivo)
