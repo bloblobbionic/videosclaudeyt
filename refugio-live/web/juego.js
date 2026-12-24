@@ -86,8 +86,8 @@ const MSG = {
     const de = { ...a.pos }; anima(a, .5, k => { a.anda = 1; a.trasPuerta = false; a.pos = { x: de.x - 330 * k, y: de.y + 150 * k, e: de.e * (1 + .1 * k) }; a.alfa = 1 - k; }, () => borra(a));
   },
   llamada(m) { const b = $('bocadillo'); b.className = 'v'; b.textContent = m.voz.texto; di(m.voz, 'portero'); dentroDe(m.voz.dur + .4, () => b.className = ''); },
-  aviso: muestraAviso, mini(m) {
-    const y = m.n && minis.find(q => q.n && q.user === m.user); if (y) { y.n += m.n; y.sub = `Avanza ${y.n} puestos`; return; }      // rosas sueltas seguidas: un solo aviso
+  aviso: muestraAviso, rotulos(m) { rotulos(m.L); }, mini(m) {
+    if (m.voz) { minis.unshift(m); saleMini(); di(m.voz, 'portero'); return; }
     if (minis.some(q => q.user === m.user && q.sub === m.sub)) return;
     minis.push(m); if (minis.length > 25) minis.shift(); if (!hayMini) saleMini(); },
   noche(m) {
@@ -117,12 +117,19 @@ function muestraAviso(m) {      // el servidor lo manda cuando nadie está habla
   dentroDe(.35, () => di(m.voz, 'portero')); dentroDe(Math.max(2, m.voz.dur + .25), () => { if (n === nAviso) e.classList.remove('v'); });
 }
 
-// avisos pequeños y sin sonido (seguidores, compartidos y regalos pequeños): de uno en uno, abajo a la izquierda
-const minis = []; let hayMini = false;
+// avisos pequeños (seguidores, compartidos y avances): de uno en uno, abajo a la izquierda. Si el portero lo dice, pasa delante
+const minis = []; let hayMini = false, relojMini = [];
 function saleMini() {
-  const m = minis.shift(); hayMini = !!m; if (!m) return;
-  const e = $('mini'), prisa = minis.length > 3; e.className = 'v ' + m.tipo; $('musr').textContent = '@' + m.user; $('msub').textContent = m.sub; foto($('mfoto'), m.foto, [...m.user].reduce((x, c) => x + c.charCodeAt(0), 0) % 12);
-  setTimeout(() => e.classList.remove('v'), prisa ? 900 : 2600); setTimeout(saleMini, prisa ? 1200 : 3000);
+  relojMini.forEach(clearTimeout); const m = minis.shift(); hayMini = !!m; if (!m) return;
+  const e = $('mini'), t = m.voz ? Math.max(2300, m.voz.dur * 1000 + 200) : minis.length > 3 ? 900 : 2600; e.className = 'v ' + m.tipo; $('musr').textContent = '@' + m.user; $('msub').textContent = m.sub; foto($('mfoto'), m.foto, [...m.user].reduce((x, c) => x + c.charCodeAt(0), 0) % 12);
+  relojMini = [setTimeout(() => e.classList.remove('v'), t), setTimeout(saleMini, t + 350)];
+}
+function rotulos(L) {      // precios: dibujo del regalo de TikTok, monedas, nombre y qué da
+  $('regalos').replaceChildren(...L.map(r => {
+    const d = document.createElement('div'), b = document.createElement('b'), n = document.createElement('span'), i = r.iconos.length ? new Image() : null, u = [...r.iconos]; d.className = 'rg'; n.textContent = r.monedas; b.append(n);
+    if (i) { i.referrerPolicy = 'no-referrer'; i.onerror = () => { const x = u.shift(); x ? i.src = x : i.remove(); }; i.src = u.shift(); b.prepend(i); }
+    const g = document.createElement('small'); g.textContent = r.regalo; d.append(b, g, r.texto); return d;
+  }));
 }
 
 // ---------- dibujo ----------
@@ -166,7 +173,7 @@ function cuadro(now) {
   part = part.filter(p => T - p.t < p.d); for (const p of part) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = 1 - (T - p.t) / p.d; g.fillStyle = p.c; g.fillRect(p.x - p.r, p.y - TOP - p.r, p.r * 2, p.r * 2); } g.globalAlpha = 1;
   nf++; coste += performance.now() - t0;
 }
-const RG = await fetch('/config-publica').then(r => r.json()); for (const [n, t] of [[1, 'Avanza un puesto'], [RG.top10, 'Entra en el top\u00a010'], [RG.primero, 'Pasa el primero'], [RG.suministros, 'Caja de suministros'], [RG.jefe, 'Jefe todo el directo']]) { const d = document.createElement('div'), b = document.createElement('b'); d.className = 'rg'; b.textContent = n; d.append(b, t); $('regalos').append(d); }
+rotulos(await fetch('/config-publica').then(r => r.json()));
 requestAnimationFrame(cuadro);
 let caido = false;
 (function une() { const w = new WebSocket(`ws://${location.host}/ws${location.search === '?ventana' ? '?ventana' : ''}`); w.onopen = () => { if (caido) location.reload(); };      // el programa se ha reiniciado: página limpia en la misma ventana

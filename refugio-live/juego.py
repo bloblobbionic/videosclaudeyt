@@ -92,8 +92,8 @@ class Juego:
         p = [w for w in re.split(r"[\W_\d]+", EMOJI.sub("", user)) if len(w) > 2 and re.search(r"[aeiouyáéíóú]", w.lower())]
         return " ".join(p[:2])[:18] or "alguien"
 
-    def frase_aviso(self, tipo, user=""):
-        u = self.hablado(user) if user else "alguien"; f = self.elige("a", self.F["avisos"][tipo]).replace("{u}", u)
+    def frase_aviso(self, tipo, user="", n=0):
+        u = self.hablado(user) if user else "alguien"; f = self.elige("a", self.F["avisos"][tipo]).replace("{u}", u).replace("{n}", str(n) if tipo == "avanzan" else "un puesto" if n == 1 else f"{n} puestos")
         return re.sub(r"^(\W*)(\w)", lambda m: m[1] + m[2].upper(), f)
 
     def nuevo_id(self): self.n += 1; return f"p{self.n}"

@@ -19,7 +19,7 @@ Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 3. Empieza el directo. El programa se conecta solo y reintenta si se corta. Quédate delante: TikTok puede retirar los regalos a directos automáticos sin participación del creador.
 4. Ten abierto el panel (`/panel.html`): pausar, expulsar, probar regalos y avisos, y *Cortar ya* solo para emergencias.
 
-Los seguidores, los compartidos y los regalos de menos de 100 monedas salen en pequeño abajo a la izquierda, sin sonido y al momento. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
+Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin sonido y al momento. Los avances de puesto salen igual, pero el portero los dice con una frase corta al acabar la conversación. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
@@ -31,6 +31,8 @@ Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 | 100 | Pasa el primero (detrás de quien ya pagó) |
 | 200 | Caja de suministros: comida y defensa para todos |
 | 500 | Jefe todo el directo: decide escribiendo SÍ, NO o CURRA |
+
+El dibujo y el nombre del regalo se leen de la lista oficial de TikTok al arrancar y valen justo ese precio. Para elegir otro, añade a `config.json` por ejemplo `"rotulos": { "suministros": "Medalla de oro" }`.
 
 Puede haber varios jefes: decide el primero que conteste. Si un jefe deja pasar dos turnos sin contestar, decide el portero hasta que ese jefe vuelva a escribir. El mando dura hasta que acaba el directo, aunque se reinicie el programa.
 

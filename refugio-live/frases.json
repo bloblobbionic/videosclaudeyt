@@ -37,6 +37,9 @@
  "caido": ["El refugio ha caído. Volvemos a empezar. ¡Día uno!"],
  "llamada": ["¿Nadie más? ¡Escribe «quiero entrar porque» y tu motivo!","¡Eh, tú, el del móvil! ¡Escribe por qué te dejo entrar!","La cola se mueve. ¡Escribe tu motivo y te atiendo!"],
  "avisos": {
+  "avanza": ["¡{u} avanza {n}!","¡Paso a {u}! Avanza {n}.","¡{u} adelanta {n}!"],
+  "top10": ["¡{u} entra en el top diez!","¡{u}, al top diez!"],
+  "avanzan": ["¡{u} y {n} más adelantan puestos!","¡{u} y {n} más avanzan!"],
   "vip": ["¡{u} pasa el primero! ¡Apartad!","¡Alfombra roja para {u}! ¡El primero!","{u} se cuela con estilo. ¡A primera fila!"],
   "siguiente": ["¡Gracias, {u}! Tranquilidad, que ya te toca."],
   "pase": ["¡{u} tiene pase! Escribe tu motivo y adelantas.","¡Gracias, {u}! Dime por qué quieres entrar y adelantas puestos."],
