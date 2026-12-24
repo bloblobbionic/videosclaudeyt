@@ -26,7 +26,7 @@ Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 ## Regalos (`config.json`, en monedas)
 | Monedas | Efecto |
 |---|---|
-| 1 | Avanza un puesto por moneda |
+| 1 | Avanza un puesto por moneda (una Rosa grande, de 10, avanza 10) |
 | 30 | Entra en el top 10 de la cola, y se queda en él mientras quepa |
 | 100 | Es el VIP: animación con corona y pasa el primero (detrás de quien ya pagó) |
 | 200 | Caja de suministros (comida y defensa para todos) y además pasa el primero |

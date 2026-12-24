@@ -38,6 +38,7 @@ ok(k.hablado("marta_la_del_quinto") == "marta" and k.hablado("ana_rosa") == "ana
 k = j(); k.comentario("a", "a", "", "quiero entrar porque sí"); k.r.update(dia=7, gente=30, record=9); k.regalo("b", "b", "", "x", 300)
 for m, un, t in ((1000, 1000, "galaxia"), (999, 999, "galaxia"), (2000, 1000, "galaxia"), (34999, 34999, "galaxia"), (1000, 500, "jefe"), (1500, 1, "jefe")): ok(k.regalo("c", "c", "", "x", m, un)["tipo"] == t, (m, un, t))
 v = k.arrasa("c"); ok(v["caido"] and (k.r["dia"], k.r["gente"], k.r["record"], len(k.cola)) == (1, 6, 9, 1) and k.r["jefes"], "galaxia: día 1; siguen la cola, el récord y los jefes")
+k = j(); [k.comentario(f"c{i}", f"c{i}", "", "quiero entrar porque sí") for i in range(40)]; v = k.regalo("c35", "c35", "", "Rosa grande", 10); ok(k.regalo("c12", "c12", "", "x", 10)["top"] is False and k.regalo("c38", "c38", "", "x", 30)["top"], "solo dice top 10 quien lo paga"); ok(v["tipo"] == "avanza" and v["n"] == 10 and v["puesto"] == 26, "rosa grande = 10 puestos")
 # top 10
 g = j(); [g.comentario(f"c{i}", f"c{i}", "", "quiero entrar porque sí") for i in range(40)]
 a = g.regalo("c30", "c30", "", "x", 29); ok(U()[1] == "c30" and not g.cola[1].top, "29 monedas = 29 puestos, sin plaza fija en el top 10"); a = g.regalo("c39", "c39", "", "x", 30); ok(U()[9] == "c39" and a["top"], "30 monedas = puesto 10")
