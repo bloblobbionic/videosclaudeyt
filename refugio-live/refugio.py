@@ -43,11 +43,10 @@ class Voz:
         return f"/voz/{self.n}.wav", d / tono, tono
 
 
-VERSION = "24-dic-5"
+VERSION = "25-dic-1"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1 puesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
-    ("diez", "+10 puestos", [8913], "Rosa grande", ICONO + "eb77ead5c3abb6da6034d3cf6cfeb438~tplv-obj.webp"),
     ("top10", "Top 10", [14488, 5879], "Capibara", "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/6703facdac34caefbd0617a6321afe9b.png~tplv-obj.webp"),
     ("primero", "El primero", [5585, 5660, 5924], "Confeti", ICONO + "cb4e11b3834e149f08e1cdcc93870b26~tplv-obj.webp"),
     ("suministros", "Caja + 1.º", [17962, 56589, 12333, 13737, 1462842], "Genio mágico", "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/3d306be32f7d6d52c4e74df15a063d45.png~tplv-obj.webp"),
@@ -60,11 +59,11 @@ def rotulos(datos=None):
     menu = {g["id"] for p in (datos or {}).get("pages") or [] for g in p.get("gifts") or []}; out = []
     G = [g for g in (datos or {}).get("gifts") or [] if g["id"] in menu]
     for k, texto, ids, nombre, icono in ROTULOS:
-        p = {"puesto": 1, "diez": 10}.get(k) or CFG["regalos"][k]; iconos = [icono]; mio = str(CFG.get("rotulos", {}).get(k, "")).strip().lower()
+        p = 1 if k == "puesto" else CFG["regalos"][k]; iconos = [icono]; mio = str(CFG.get("rotulos", {}).get(k, "")).strip().lower()
         if G:
             C = [g for g in G if g.get("diamond_count") == p or k == "jefe" and vale(g.get("diamond_count") or 0) == p]
             C.sort(key=lambda g: (g["name"].strip().lower() != mio, ids.index(g["id"]) if g["id"] in ids else 99, not g.get("is_global_gift")))
-            nombre = "Rosa grande" if C and C[0]["id"] == 8913 else C[0]["name"].strip() if C else ""; iconos = [u for u in ((C[0].get("icon") or C[0].get("image") or {}).get("url_list") or []) if u.startswith("https://")] if C else []
+            nombre = C[0]["name"].strip() if C else ""; iconos = [u for u in ((C[0].get("icon") or C[0].get("image") or {}).get("url_list") or []) if u.startswith("https://")] if C else []
             p = C[0]["diamond_count"] if C else p
         elif k == "jefe" and p == 300: p = 299                       # el Corgi cuesta 299 y cuenta como 300
         out.append({"monedas": p, "texto": texto, "regalo": nombre, "iconos": iconos})
@@ -188,7 +187,7 @@ class Directo:
         except Saltado:
             if not hecho["dicho"]:                 # se saltó antes del veredicto: no cuenta y puede volver a escribir
                 for k, n in hecho["suma"].items(): j.r[k] = max(0, j.r[k] - n)
-                j.ultimo.pop(x.uid, None)
+                j.atendido(x)
             raise
 
     async def turno_de(self, x, antes, hecho):
@@ -209,7 +208,7 @@ class Directo:
             if not orden: jefe["callado"] += 1
             elif j.gasta_turno(jefe): self.apunta("fin_jefe", "FIN DEL MANDATO", "Vuelve a mandar el portero", u, jefe.get("foto", ""))
             d = j.decidir(x, orden); g = asyncio.create_task(self.di(d["frase"], prisa=prisa))
-        g = await g; self.corte(); hecho["dicho"] = True; await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
+        g = await g; self.corte(); hecho["dicho"] = True; j.atendido(x, d["v"]); await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
         await self.espera(g["dur"] + .1); await self.estado(); await self.espera(1.5 if prisa else 1.9); await pre
 
     async def noche(self, quien=None):
@@ -287,7 +286,7 @@ async def demo(d):
          "quiero entrar porque arreglo motores", "QUIERO ENTRAR PORQUE ME PERSIGUE MI SUEGRA", "quiero entrar", "quiero entrar porque te quiero", "quiero entrar para usar el wifi", "quiero entrar porque me han mordido un poquito", "Quiero entrar porque necesito ir al baño",
          "quiero entrar porque tengo un unicornio en casa", "quiero entrar porque he perdido el autobús", "Quiero entrar porque mañana tengo examen", "hola que tal", "quiero entrar porque puedo pelear con zombis", "quiero entrar porque llevo un tractor lleno de tomates"]
     N = ["demo_lucia", "demo_marcos7", "demo_vane", "demo_iker", "demo_abuela", "demo_pixel", "demo_noa", "demo_toni", "demo_kiwi", "demo_rayo", "demo_sara", "demo_leo"]
-    G = [("Rosa", 1), ("Rosa grande", 10), ("Capibara", 30), ("Confeti", 100), ("Gorra", 200), ("Corgi", 299)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
+    G = [("Rosa", 1), ("Rosa", 5), ("Capibara", 30), ("Confeti", 100), ("Gorra", 200), ("Corgi", 299)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
     while True:
         await asyncio.sleep(random.uniform(2.5, 6)); n += 1; u = random.choice(N)
         await d.comentario(u, u, "", random.choice(M)); await d.like(random.randint(5, 60))

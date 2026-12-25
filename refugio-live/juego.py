@@ -85,6 +85,7 @@ class Juego:
         self.F = json.loads((AQUI / "frases.json").read_text("utf-8-sig"))
         for c in self.F["categorias"]: c["re"] = re.compile(c["si"])
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
+        self.actual = ""                                         # a quién está atendiendo el portero
         self.cola, self.vecinos, self.ultimo, self.saldo, self.usadas = [], [], {}, {}, []
         self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
         self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": ""}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
@@ -127,7 +128,7 @@ class Juego:
             if o: self.orden = o; return "orden"
         if not m: return "otro"
         if self.sucio(texto): return "filtrado"
-        if any(x.uid == uid for x in self.cola): return "ya en cola"
+        if uid == self.actual or any(x.uid == uid for x in self.cola): return "ya en cola"
         if time.time() - self.ultimo.get(uid, 0) < self.cfg["espera_repetir_seg"] and not self.saldo.get(uid): return "espera"
         if len(self.cola) >= self.cfg["max_cola"]: return "llena"
         t = limpiar(texto, self.cfg["max_letras"]); m2 = ENTRAR.match(plano(t)); motivo = t[m2.end():] if m2 else ""
@@ -186,7 +187,7 @@ class Juego:
             return {**a, "tipo": "vip", "titulo": "¡VIP!", "sub": ("¡Pasa el primero!" if x is self.cola[0] else f"¡Pasa al puesto {self.cola.index(x) + 1}!") if x else "Escribe «quiero entrar porque…» y pasas el primero"}
         if x:
             p = self.adelantar(x, monedas); k = self.cola.index(x) + 1
-            return {**a, "tipo": "avanza" if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "top": monedas >= R["top10"] and k <= 10 < k + p, "titulo": f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {real} moneda{'s' * (real != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Eres el número {k} de la cola"}
+            return {**a, "tipo": "avanza" if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "top": k <= 10 < k + p, "titulo": f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {real} moneda{'s' * (real != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Eres el número {k} de la cola"}
         self.saldo[uid] = self.saldo.get(uid, 0) + monedas
         return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else "entras en el top 10" if s >= R["top10"] else f"avanzas {s * R['puestos_por_moneda']}")}
 
@@ -211,7 +212,12 @@ class Juego:
     def siguiente(self):
         if self.cola: x = self.cola.pop(0); self.ultimo[x.uid] = time.time()
         else: x = self.vecinos.pop(0); self.rellenar()
-        self.turnos += 1; return x
+        self.actual = x.uid; self.turnos += 1; return x
+
+    def atendido(self, x, v=None):
+        """el portero ya ha contestado. Al rechazado o mordido (o a quien se le cortó el turno) no se le hace esperar: puede volver a la cola al instante"""
+        self.actual = ""
+        if v not in ("E", "T"): self.ultimo.pop(x.uid, None)
 
     def elige(self, clave, ops):
         """evita repetir frases recientes"""

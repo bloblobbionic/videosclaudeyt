@@ -38,7 +38,10 @@ ok(k.hablado("marta_la_del_quinto") == "marta" and k.hablado("ana_rosa") == "ana
 k = j(); k.comentario("a", "a", "", "quiero entrar porque sí"); k.r.update(dia=7, gente=30, record=9); k.regalo("b", "b", "", "x", 300)
 for m, un, t in ((1000, 1000, "galaxia"), (999, 999, "galaxia"), (2000, 1000, "galaxia"), (34999, 34999, "galaxia"), (1000, 500, "jefe"), (1500, 1, "jefe")): ok(k.regalo("c", "c", "", "x", m, un)["tipo"] == t, (m, un, t))
 v = k.arrasa("c"); ok(v["caido"] and (k.r["dia"], k.r["gente"], k.r["record"], len(k.cola)) == (1, 6, 9, 1) and k.r["jefes"], "galaxia: día 1; siguen la cola, el récord y los jefes")
-k = j(); [k.comentario(f"c{i}", f"c{i}", "", "quiero entrar porque sí") for i in range(40)]; v = k.regalo("c35", "c35", "", "Rosa grande", 10); ok(k.regalo("c12", "c12", "", "x", 10)["top"] is False and k.regalo("c38", "c38", "", "x", 30)["top"], "solo dice top 10 quien lo paga"); ok(v["tipo"] == "avanza" and v["n"] == 10 and v["puesto"] == 26, "rosa grande = 10 puestos")
+k = j(espera_repetir_seg=60); pide = lambda u="a": k.comentario(u, u, "", "quiero entrar porque sí")
+for v in ("F", "E", "T", "M", None):
+    k.ultimo.clear(); k.saldo.clear(); ok(pide() == "cola" and pide() == "ya en cola", "una sola vez en la cola"); x = k.siguiente(); k.saldo["a"] = 5; ok(pide() == "ya en cola", "ni mientras le atienden, aunque tenga pase"); k.saldo.clear()
+    k.atendido(x, v); ok(pide() == ("espera" if v in ("E", "T") else "cola"), v); ok(v in ("E", "T") or pide() == "ya en cola", "vuelve una vez"); k.cola.clear()
 # top 10
 g = j(); [g.comentario(f"c{i}", f"c{i}", "", "quiero entrar porque sí") for i in range(40)]
 a = g.regalo("c30", "c30", "", "x", 29); ok(U()[1] == "c30" and not g.cola[1].top, "29 monedas = 29 puestos, sin plaza fija en el top 10"); a = g.regalo("c39", "c39", "", "x", 30); ok(U()[9] == "c39" and a["top"], "30 monedas = puesto 10")
@@ -47,7 +50,7 @@ g.regalo("c25", "c25", "", "x", 100); g.regalo("c15", "c15", "", "x", 9); ok(U()
 for i in range(3000):
     u = f"c{g.rg.randrange(40)}"; n0 = U().index(u); vip = [x.uid for x in g.cola if x.vip]; a = g.regalo(u, u, "", "x", g.rg.choice((1, 3, 10, 29, 30, 60, 100)) if i % 40 else 100); top = [x.uid for x in g.cola if x.top]
     ok(len(set(U())) == 40 and U().index(u) <= n0 and U()[:len(vip)] == vip, "nadie se pierde, nadie baja al pagar y los primeros siguen delante"); ok(len(top) > 10 or set(top) <= set(U()[:10]), "quien paga el top 10 sigue en él")
-    if i % 10 == 9: x = g.siguiente(); g.ultimo.clear(); g.comentario(x.uid, x.uid, "", "quiero entrar porque sí")
+    if i % 10 == 9: x = g.siguiente(); g.atendido(x); g.comentario(x.uid, x.uid, "", "quiero entrar porque sí")
 # los regalos no compran el veredicto: misma proporción con y sin VIP
 def tasa(m):
     k = j(espera_repetir_seg=0); s = 0
