@@ -9,13 +9,14 @@
   "probabilidad_mordido": 0.06,
   "regalos": {
     "puestos_por_moneda": 1,
-    "top10": 30,
+    "grande": 10,
+    "puestos_grande": 20,
     "primero": 100,
     "suministros": 200,
     "jefe": 300,
-    "turnos_de_jefe": 3,
+    "turnos_de_jefe": 5,
     "horda": 1000
   },
-  "precios": 6,
+  "precios": 7,
   "voz": { "portero": "es_ES-davefx-medium", "gente": "es_ES-sharvard-medium" }
 }

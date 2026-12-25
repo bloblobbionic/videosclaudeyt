@@ -21,6 +21,8 @@ Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 
 Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin sonido y al momento. Los regalos de menos de 100 monedas salen igual, pero el portero los dice con una frase corta al acabar la conversación. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
 
+El portero saluda por su nombre a los seguidores nuevos y a quien llega a 100, 500, 1000, 2000… likes: como mucho una frase corta entre turno y turno, con hasta tres nombres. Si llegan muchos a la vez, saluda a los últimos; el aviso pequeño sale siempre.
+
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
 Nadie puede estar dos veces en la cola. En cuanto el portero contesta, esa persona, haya entrado o no, puede volver a escribir al instante.
@@ -29,11 +31,11 @@ Nadie puede estar dos veces en la cola. En cuanto el portero contesta, esa perso
 | Monedas | Efecto |
 |---|---|
 | 1 | Avanza un puesto por moneda |
-| 30 | Entra en el top 10 de la cola, y se queda en él mientras quepa |
+| 10 | Rosa grande: avanza 20 puestos de golpe (dos Rosas grandes, 40) |
 | 100 | Es el VIP: animación con corona y pasa el primero (detrás de quien ya pagó) |
 | 200 | Caja de suministros (comida y defensa para todos) y además pasa el primero |
-| 300 | Jefe 3 turnos: decide escribiendo SÍ, NO o CURRA |
-| 1000 | Galaxia: horda gigante que arrasa el refugio y vuelve al día 1. Tiene que ser un solo regalo de 1000 o más; varios que sumen 1000 no cuentan |
+| 300 | Jefe 5 turnos: su personaje sube a la garita con su nombre y decide escribiendo SÍ, NO o CURRA |
+| 1000 | Galaxia: llega el ejército, salva a los supervivientes, se gana la partida y empieza otra en el día 1 (la cola, los jefes y el récord siguen). Tiene que ser un solo regalo de 1000 o más; varios que sumen 1000 no cuentan |
 
 El dibujo y el nombre del regalo se leen de la lista oficial de TikTok al arrancar y valen justo ese precio. Para elegir otro, añade a `config.json` por ejemplo `"rotulos": { "suministros": "Medalla de oro" }`.
 
@@ -47,7 +49,7 @@ Los regalos compran sitio y mando, **nunca que el portero te diga que sí por az
 Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 
 ## Cambiar cosas
-- `frases.json`: lo que dice el portero. `{q}` repite el motivo; `frase|oficio|comida` fija el puesto.
+- `frases.json`: lo que dice el portero. Cada tema tiene en `si` las palabras que lo activan y sus bromas para `E` (entra), `T` (a currar) y `F` (fuera). `abre`, `vuelve` y `cierra` son los principios y finales que se combinan con ellas. `frase|oficio|comida` fija el puesto.
 - `filtro.txt`: palabras bloqueadas. Revísalo y amplíalo.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1`

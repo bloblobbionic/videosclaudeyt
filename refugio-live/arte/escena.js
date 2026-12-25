@@ -2,6 +2,7 @@
 // El directo no usa 3D: solo mueve estos recortes.
 import * as THREE from 'three';
 const W = 1080, H = 1920;
+export const MAR = { x: 160, y: 100, w: 1400, h: 2180 };      // lo que se dibuja: el cuadro de 1080x1920 más un margen por cada lado
 const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
@@ -45,28 +46,28 @@ function luces(s, retrato) {
 const BID = [-2.75, .2];
 const PUERTA = { x0: -.85, x1: .75, y1: 2.75, z: 0 };
 function decorado() {
-  const s = new THREE.Scene(); const fondo = new THREE.Group(), frente = new THREE.Group(); s.add(fondo, frente); luces(s);
+  const s = new THREE.Scene(); const fondo = new THREE.Group(), frente = new THREE.Group(), lejos = new THREE.Group(), cerca = new THREE.Group(); s.add(lejos, fondo, frente, cerca); luces(s);
   s.fog = new THREE.Fog(0x8a4a7c, 20, 75);
   // cielo
-  const c = document.createElement('canvas'); c.width = 540; c.height = 960; const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = MAR.w / 2; c.height = MAR.h / 2; const x = c.getContext('2d'); x.translate(MAR.x / 2, MAR.y / 2);
   const g = x.createLinearGradient(0, 0, 0, 960); g.addColorStop(0, '#0f1238'); g.addColorStop(.3, '#2b2766'); g.addColorStop(.47, '#7a3f7e'); g.addColorStop(.57, '#e0705a'); g.addColorStop(.63, '#ffb066');
-  x.fillStyle = g; x.fillRect(0, 0, 540, 960);
-  for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${.2 + rnd() * .6})`; x.beginPath(); x.arc(rnd() * 540, rnd() * 380, .5 + rnd() * 1.1, 0, 7); x.fill(); }
-  const mg = x.createRadialGradient(120, 215, 30, 120, 215, 190); mg.addColorStop(0, 'rgba(255,240,205,.55)'); mg.addColorStop(1, 'rgba(255,240,205,0)'); x.fillStyle = mg; x.fillRect(0, 0, 540, 500);
+  x.fillStyle = g; x.fillRect(-MAR.x, -MAR.y, MAR.w, MAR.h);
+  for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${.2 + rnd() * .6})`; x.beginPath(); x.arc(rnd() * 720 - 90, rnd() * 430 - 50, .5 + rnd() * 1.1, 0, 7); x.fill(); }
+  const mg = x.createRadialGradient(120, 215, 30, 120, 215, 190); mg.addColorStop(0, 'rgba(255,240,205,.55)'); mg.addColorStop(1, 'rgba(255,240,205,0)'); x.fillStyle = mg; x.fillRect(-MAR.x, -MAR.y, MAR.w, 560);
   x.fillStyle = '#fff0cf'; x.beginPath(); x.arc(120, 215, 46, 0, 7); x.fill(); x.fillStyle = 'rgba(220,190,160,.5)'; [[105, 200, 10], [135, 232, 13], [128, 195, 6]].forEach(a => { x.beginPath(); x.arc(...a, 0, 7); x.fill(); });
   const sky = new THREE.CanvasTexture(c); sky.colorSpace = THREE.SRGBColorSpace; s.background = sky;
   // suelo
-  add(fondo, new THREE.PlaneGeometry(140, 140), 0x5b4a5e, 0, 0, -30, -Math.PI / 2);
-  add(fondo, new THREE.PlaneGeometry(9, 90), 0x3f3b4c, -1.6, .01, -20, -Math.PI / 2, 0, .1);
+  add(lejos, new THREE.PlaneGeometry(140, 140), 0x5b4a5e, 0, 0, -30, -Math.PI / 2); add(lejos, new THREE.PlaneGeometry(9, 90), 0x3f3b4c, -1.6, .01, -20, -Math.PI / 2, 0, .1);
+  add(fondo, new THREE.PlaneGeometry(140, 58), 0x5b4a5e, 0, 0, 9, -Math.PI / 2);      // el suelo cercano; el lejano va con la ciudad
   add(fondo, new THREE.PlaneGeometry(60, 14), 0x433f52, 0, .015, 7.5, -Math.PI / 2);
   for (let i = 0; i < 11; i++) add(fondo, new THREE.PlaneGeometry(.8, .13), 0xd9c27a, -6 + i * 1.5, .03, 5.6, -Math.PI / 2);
   for (let i = 0; i < 46; i++) { const r = .05 + rnd() * .16; add(fondo, new THREE.DodecahedronGeometry(r), [0x77687a, 0x5e5368, 0x8b7a80][i % 3], -5 + rnd() * 10, r * .5, -4 + rnd() * 13, rnd(), rnd(), rnd()); }
   for (let i = 0; i < 9; i++) { const k = add(fondo, new THREE.PlaneGeometry(.05 + rnd() * .04, .8 + rnd() * 1.4), 0x25222f, -4 + rnd() * 8, .032, 2.6 + rnd() * 7, -Math.PI / 2, 0, rnd() * 3); k.castShadow = false; }
   // ciudad en ruinas
-  for (let i = 0; i < 34; i++) {
-    const z = -26 - rnd() * 24, h = 2 + rnd() * 4.6, w = 1.6 + rnd() * 2.6, px = -21 + i * 1.25 + rnd(); const col = [0x2b2450, 0x272650, 0x382a58][i % 3];
-    add(fondo, box(w, h, 2), col, px, h / 2, z, 0, 0, (rnd() - .5) * .08); add(fondo, box(w * .5, h * .25, 1.8), col, px - w * .2, h + h * .08, z, 0, 0, rnd() * .3);
-    for (let k = 0; k < 7; k++) if (rnd() > .5) { const v = add(fondo, box(.22, .3, .1), glow(0xff9a3c, 1.1), px + (rnd() - .5) * w * .7, .8 + rnd() * h * .8, z + 1.02); v.castShadow = false; }
+  for (let i = 0; i < 40; i++) {
+    const z = -26 - rnd() * 24, h = 2 + rnd() * 4.6, w = 1.6 + rnd() * 2.6, px = -25 + i * 1.25 + rnd(); const col = [0x2b2450, 0x272650, 0x382a58][i % 3];
+    add(lejos, box(w, h, 2), col, px, h / 2, z, 0, 0, (rnd() - .5) * .08); add(lejos, box(w * .5, h * .25, 1.8), col, px - w * .2, h + h * .08, z, 0, 0, rnd() * .3);
+    for (let k = 0; k < 7; k++) if (rnd() > .5) { const v = add(lejos, box(.22, .3, .1), glow(0xff9a3c, 1.1), px + (rnd() - .5) * w * .7, .8 + rnd() * h * .8, z + 1.02); v.castShadow = false; }
   }
   // muro: frente + lateral que se pierde al fondo
   const M = 0x8d8798, M2 = 0x7b7489;
@@ -111,12 +112,12 @@ function decorado() {
   add(gb, box(1.5, 3, .1), 0x25504a, 0, 1.5, -.5); add(gb, box(.1, 3, 1), 0x2b5a50, .78, 1.5, 0); add(gb, box(.6, .4, .04), 0xe8dcc0, .3, 2.55, -.42); add(gb, sph(.09), glow(0xffe2a0, 2), 0, 2.86, .1);
   const p2 = new THREE.PointLight(0xffc27a, 9, 4); p2.position.set(1.6, 2.75, 2); s.add(p2);
   // primer plano inferior: sacos, barriles, señal
-  const saco = (px, py, pz, r = 0) => { const o = add(frente, cap(.17, .34), [0xb79a6c, 0xa98b5f, 0xc4a878][Math.floor(rnd() * 3)], px, py, pz, 0, r, Math.PI / 2); o.scale.z = 1.25; o.scale.x = .8; };
+  const saco = (px, py, pz, r = 0) => { const o = add(cerca, cap(.17, .34), [0xb79a6c, 0xa98b5f, 0xc4a878][Math.floor(rnd() * 3)], px, py, pz, 0, r, Math.PI / 2); o.scale.z = 1.25; o.scale.x = .8; };
   for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - r; k++) saco(1.05 + k * .52 + r * .26, .15 + r * .26, 3.5, .1);
-  const br = (px, pz, col) => { add(frente, cyl(.3, .3, .86), col, px, .43, pz); [.12, .43, .74].forEach(y => add(frente, cyl(.315, .315, .05), 0x2c2833, px, y, pz)); };
+  const br = (px, pz, col) => { add(cerca, cyl(.3, .3, .86), col, px, .43, pz); [.12, .43, .74].forEach(y => add(cerca, cyl(.315, .315, .05), 0x2c2833, px, y, pz)); };
   br(-1.95, 4.6, 0xc4492f); br(1.95, 5.6, 0x3b7f86); br(1.35, 6.0, 0xc79a34);
-  [[-1.5, 5.6], [-.9, 6.2]].forEach(a => { add(frente, new THREE.ConeGeometry(.2, .62, 24), 0xf0702e, a[0], .33, a[1]); add(frente, cyl(.115, .145, .14), 0xf6efe0, a[0], .36, a[1]); add(frente, box(.5, .05, .5), 0xf0702e, a[0], .03, a[1]); });
-  return { s, fondo, frente };
+  [[-1.5, 5.6], [-.9, 6.2]].forEach(a => { add(cerca, new THREE.ConeGeometry(.2, .62, 24), 0xf0702e, a[0], .33, a[1]); add(cerca, cyl(.115, .145, .14), 0xf6efe0, a[0], .36, a[1]); add(cerca, box(.5, .05, .5), 0xf0702e, a[0], .03, a[1]); });
+  return { s, fondo, frente, lejos, cerca };
 }
 
 // ---------- personajes ----------
@@ -128,7 +129,7 @@ function cara(h, o, f, r) {           // ojos, cejas, boca
     const p = add(h, sph(r * .115), 0x17121c, l * r * .36 + r * .06, ey - (o.zombi ? .02 : 0), r * .975); p.scale.z = .4;
     const q = add(h, sph(r * .035), glow(0xffffff, 1.2), l * r * .36 + r * .1, ey + r * .05, r * 1.02); q.castShadow = false;
   });
-  const ce = f.enfado ? .42 : (o.triste ? -.3 : .08);
+  const ce = f.enfado ? .42 : (o.triste || f.triste ? -.3 : .08);
   [-1, 1].forEach(l => add(h, cap(r * .05, r * .28), o.pelo || 0x3a2a26, l * r * .37, ey + r * (f.enfado ? .3 : .38), r * .9, 0, 0, Math.PI / 2 + l * ce));
   if (o.gafas) [-1, 1].forEach(l => add(h, new THREE.TorusGeometry(r * .29, .016, 8, 24), 0x222026, l * r * .36, ey, r * 1.0));
   if (o.mascara) { add(h, sph(r * .5), 0x3c4a45, 0, -r * .42, r * .72); [-1, 1].forEach(l => add(h, cyl(r * .2, r * .2, r * .2), 0x9aa59c, l * r * .42, -r * .5, r * .95, 1.2, 0, -l * .5)); return; }
@@ -139,7 +140,7 @@ function cara(h, o, f, r) {           // ojos, cejas, boca
 }
 function persona(o, f = {}) {
   const g = new THREE.Group(), r = .43; const B = mat(o.ropa), S = mat(o.piel), P = mat(o.pant || 0x3b3f5c);
-  [-1, 1].forEach(l => { add(g, cap(.12, .22), P, l * .17, .24, 0); const z = add(g, sph(.15), o.bota || 0x2a2430, l * .17, .09, .06); z.scale.set(1, .65, 1.35); });
+  [-1, 1].forEach((l, i) => { const q = new THREE.Group(); q.position.set(l * .17, .42, 0); g.add(q); if (f.piernas) q.rotation.set(f.piernas[i], 0, f.abre ? l * f.abre : 0); add(q, cap(.12, .22), P, 0, -.18, 0); const z = add(q, sph(.15), o.bota || 0x2a2430, 0, -.33, .06); z.scale.set(1, .65, 1.35); });
   const c = add(g, cap(.33, .34), B, 0, .72, 0); c.scale.z = .85;
   if (o.cint) add(g, cyl(.335, .335, .08), 0x2a2027, 0, .5, 0).scale.z = .87;
   if (o.camisa) { add(g, box(.2, .42, .06), 0xf4eee2, 0, .78, .27, -.05); if (o.corbata) add(g, box(.08, .34, .05), o.corbata, 0, .76, .31, -.05); }
@@ -147,10 +148,10 @@ function persona(o, f = {}) {
   if (o.delantal) { add(g, box(.42, .46, .05), 0xf6efe0, 0, .64, .27); }
   if (o.bufanda) add(g, new THREE.TorusGeometry(.27, .08, 10, 26), o.bufanda, 0, 1.0, .02, Math.PI / 2);
   if (o.mochila) { add(g, box(.5, .56, .28), o.mochila, 0, .82, -.38); add(g, cyl(.12, .12, .56), 0xc4a878, 0, 1.16, -.38, 0, 0, Math.PI / 2); }
-  [-1, 1].forEach(l => {
+  [-1, 1].forEach((l, i) => {
     const a = new THREE.Group(); a.position.set(l * .33, .92, .02); g.add(a);
     add(a, cap(.095, .26), B, 0, -.17, 0); add(a, sph(.105), S, 0, -.38, 0);
-    if (o.zombi) a.rotation.set(-1.45 + l * .12 + (f.paso || 0), 0, l * .12); else if (f.brazo) a.rotation.set(l > 0 ? -.4 : -.15, 0, l > 0 ? 1.1 : -.25); else a.rotation.z = l * .22;
+    if (o.zombi) a.rotation.set(-1.45 + l * .12 + (f.paso || 0), 0, l * .12); else if (f.brazos) { a.rotation.set(...f.brazos[i]); if (f.pulgar && i === 0) add(a, cap(.045, .12), S, 0, -.5, .06); if (o.escudo && i) { const e = add(a, box(.5, .72, .06), o.escudo, 0, -.42, .16); e.rotation.x = -f.brazos[i][0]; add(e, new THREE.CircleGeometry(.13, 5), glow(0xffe08a, 1), 0, .06, .035); } } else a.rotation.z = l * .22;
   });
   const h = new THREE.Group(); h.position.set(0, 1.36, .02); g.add(h); if (o.zombi) h.rotation.z = .16 + (f.paso || 0) * .5;
   const k = add(h, sph(r, 36), S); k.scale.y = .95; [-1, 1].forEach(l => add(h, sph(.085), S, l * r * .98, -.02, 0));
@@ -163,6 +164,7 @@ function persona(o, f = {}) {
   if (Q === 'casco') { casq(mat(o.gcol, { roughness: .35 }), 1.16, .44); add(h, box(.56, .05, .2), o.gcol, 0, .27, .4, -.12); }
   if (Q === 'paja') { add(h, cyl(.72, .74, .04, 32), 0xe2bd6a, 0, .22, -.04, -.12); add(h, cyl(.3, .38, .28), 0xe2bd6a, 0, .37, -.07, -.12); add(h, cyl(.385, .39, .07), 0xb2483b, 0, .27, -.05, -.12); }
   if (Q === 'chef') { add(h, cyl(.34, .33, .26), 0xfdf8ee, 0, .43, -.05); [[0, 0], [.2, .1], [-.2, .1], [.1, -.17], [-.1, -.17]].forEach(a => add(h, sph(.2), 0xfdf8ee, a[0], .62, a[1] - .05)); }
+  if (Q === 'boina') { casq(mat(0x9c2f33), 1.1, .43); const b = add(h, sph(r * .62), 0x9c2f33, .24, .38, -.02); b.scale.set(1.1, .42, 1); add(h, new THREE.TorusGeometry(r * 1.03, .05, 8, 30), 0x2a2027, 0, .17, -.02, Math.PI / 2 - .12); add(h, cyl(.09, .09, .03), glow(0xffd257, 1), -.2, .28, .39, 1.35); }
   if (Q === 'gorra') { casq(mat(o.gcol), 1.1, .42); const v = add(h, cyl(.27, .27, .035), o.gcol2 || o.gcol, 0, .27, .4, -.16); v.scale.z = 1; }
   if (Q === 'moño') { add(h, sph(.17), PE, 0, .5, -.14); }
   if (Q === 'coleta') { const q = add(h, cap(.12, .36), PE, -.02, .02, -.5, .5); add(h, sph(.1), 0xff7a9a, 0, .24, -.42); [-1, 1].forEach(l => add(h, sph(.13), PE, l * .3, .25, .22)); }
@@ -197,12 +199,13 @@ function portero(f) {
   const o = { ropa: 0x556b3e, piel: 0xe0a47a, pelo: 0x4a2f20, calvo: 1 }; const g = new THREE.Group(), r = .5; const B = mat(o.ropa), S = mat(o.piel), PE = mat(o.pelo);
   const c = add(g, cap(.5, .5), B, 0, .5, 0); c.scale.z = .8; add(g, box(.74, .6, .3), 0x39452c, 0, .55, .3); [-.2, .2].forEach(x => add(g, box(.24, .22, .1), 0x4b5a39, x, .42, .47)); add(g, box(.3, .1, .04), 0xf0c33c, -.18, .72, .47);
   [-1, 1].forEach(l => {
-    const a = new THREE.Group(); a.position.set(l * .55, .82, .05); g.add(a); const alza = (l < 0 && (f.si || f.no));
+    const a = new THREE.Group(); a.position.set(l * .55, .82, .05); g.add(a); const alza = (l < 0 && (f.si || f.no)), B2 = f.brazos && f.brazos[l < 0 ? 0 : 1];
     add(a, cap(.15, .3), B, 0, -.2, 0); const m = new THREE.Group(); m.position.y = -.46; a.add(m); add(m, sph(.17), S);
     if (alza) { a.rotation.set(-1.0, 0, -1.9); if (f.si) add(m, cap(.06, .16), S, .1, -.1, .1, 0, 0, .9); else for (let i = 0; i < 4; i++) add(m, cap(.045, .16), S, -.12 + i * .08, -.17, .02); }
+    else if (B2) { a.rotation.set(...B2); if (f.dedo && l < 0) add(m, cap(.055, .2), S, 0, -.2, .02); if (f.mano && l < 0) for (let i = 0; i < 4; i++) add(m, cap(.045, .16), S, -.12 + i * .08, -.17, .02); }
     else a.rotation.set(-.5, 0, l * .3);
   });
-  const h = new THREE.Group(); h.position.set(0, 1.42, .05); g.add(h); if (f.no) h.rotation.y = -.2;
+  const h = new THREE.Group(); h.position.set(0, 1.42, .05); g.add(h); if (f.no) h.rotation.y = -.2; if (f.cabeza) h.rotation.set(...f.cabeza);
   add(h, sph(r, 36), S).scale.set(1.04, .96, 1); [-1, 1].forEach(l => add(h, sph(.1), S, l * r, -.02, 0)); const N = add(h, sph(.1), 0xd18e66, 0, -.05, r * .98);
   cara(h, { pelo: o.pelo }, { ...f, habla: 0 }, r);
   const by = -.27; [-1, 1].forEach(l => { const b = add(h, cap(.085, .2), PE, l * .14, -.17, r * .93, 0, 0, Math.PI / 2 + l * .38); b.scale.z = .7; });
@@ -211,29 +214,45 @@ function portero(f) {
   return g;
 }
 
+// ---------- el ejército que llega con una Galaxia ----------
+const SOLDADO = [
+  { ropa: 0x5d7a3c, piel: PIEL[0], pelo: 0x3a2a26, gorro: 'casco', gcol: 0x4c6a33, cint: 1, pant: 0x4a5a36, mochila: 0x3d4a2c, escudo: 0x3f5c8a },
+  { ropa: 0x5d7a3c, piel: PIEL[2], pelo: 0x1f1a1e, gorro: 'casco', gcol: 0x4c6a33, cint: 1, pant: 0x4a5a36, mochila: 0x3d4a2c, escudo: 0x3f5c8a, gafas: 1 }];
+function maquina(t, f) {
+  const g = new THREE.Group(), V = 0x5f7d3e, V2 = 0x4a632f, N = 0x2a2a30;
+  if (t === 'tanque') {
+    [-1, 1].forEach(l => { const o = add(g, cap(.42, 2.5), N, 0, .44, l * .78, 0, 0, Math.PI / 2); o.scale.z = .8; for (let i = 0; i < 5; i++) add(g, cyl(.25, .25, .12), 0x6b7482, -1.2 + i * .6, .44, l * 1.1, Math.PI / 2 + f.k, 0, 0); });
+    add(g, box(3.1, .62, 1.5), V, 0, 1.0, 0); add(g, box(.9, .5, 1.4), V2, 1.35, .92, 0, 0, 0, -.5); const c = add(g, sph(.86), V, -.15, 1.36, 0); c.scale.set(1.15, .72, .9);
+    add(g, cyl(.15, .15, 1.9), V2, 1.45 - f.k * .5, 1.62, 0, 0, 0, Math.PI / 2 - .08); add(g, cyl(.21, .21, .32), N, 2.4 - f.k * .5, 1.7, 0, 0, 0, Math.PI / 2 - .08); add(g, cyl(.3, .32, .14), V2, -.3, 1.98, 0);
+    const e = add(g, new THREE.CircleGeometry(.3, 5), glow(0xffe08a, 1), 0, 1.4, .84); e.rotation.z = .3; add(g, cyl(.02, .02, 1.3), N, -.9, 2.3, -.3); add(g, box(.5, .3, .02), 0xd8433e, -1.15, 2.8, -.3);
+  } else {
+    const c = add(g, sph(.95), V, 0, 1.3, 0); c.scale.set(1.25, .9, .85); const v = add(g, sph(.8), mat(0x9fe3ff, { roughness: .2 }), .5, 1.38, .1); v.scale.set(1.0, .72, .82); add(g, cyl(.13, .28, 2.2), V, -1.9, 1.5, 0, 0, 0, Math.PI / 2 + .1); add(g, box(.5, .7, .08), V2, -2.9, 1.75, 0, 0, 0, .3);
+    [-1, 1].forEach(l => { add(g, cap(.06, 2.0), N, .1, .22, l * .5, 0, 0, Math.PI / 2); [-.5, .6].forEach(x => add(g, cyl(.04, .04, .45), N, x, .45, l * .45)); }); add(g, cyl(.06, .06, .5), N, 0, 2.3, 0);
+    const p = add(g, box(f.k ? 5.2 : 1.4, .05, .22), new THREE.MeshBasicMaterial({ color: 0x2a2a30, transparent: true, opacity: .75 }), 0, 2.55, 0); p.rotation.z = .04; const e = add(g, new THREE.CircleGeometry(.24, 5), glow(0xffe08a, 1), -.35, 1.3, .84);
+  }
+  return g;
+}
+
 // ---------- API para render.js ----------
 const D = decorado();
 const clear = () => { R.setClearColor(0, 0); R.clear(); };
-window.plano = capa => {
-  R.setPixelRatio(1); R.setSize(W, H, false); const bg = D.s.background, fg = D.s.fog;
-  if (capa === 'fondo') { D.frente.visible = false; D.fondo.visible = true; D.s.background = bg; clear(); R.render(D.s, cam); }
-  else {  // solo el frente, sin fondo, pero ocultando lo que el fondo taparía
-    D.frente.visible = true; D.fondo.visible = false; D.s.background = null; clear(); R.render(D.s, cam);
-  }
-  const u = R.domElement.toDataURL('image/png'); D.s.background = bg; D.fondo.visible = D.frente.visible = true; return u;
+window.plano = capa => {      // lejos (cielo y ciudad), medio (suelo y muro), frente (marco y garita) y cerca (sacos y barriles): se mueven a distinta velocidad
+  R.setPixelRatio(1); R.setSize(MAR.w, MAR.h, false); cam.setViewOffset(W, H, -MAR.x, -MAR.y, MAR.w, MAR.h);
+  const bg = D.s.background; D.lejos.visible = capa === 'lejos'; D.fondo.visible = capa === 'medio'; D.frente.visible = capa === 'frente'; D.cerca.visible = capa === 'cerca';
+  if (capa !== 'lejos') D.s.background = null; clear(); R.render(D.s, cam); const u = R.domElement.toDataURL('image/png'); D.s.background = bg; cam.clearViewOffset(); return u;
 };
 window.puerta = () => {
   const s = new THREE.Scene(); luces(s); const g = new THREE.Group(); s.add(g);
   const w = PUERTA.x1 - PUERTA.x0 + .1; for (let i = 0; i < 12; i++) add(g, box(w, .235, .1 + (i % 2) * .05), i % 2 ? 0x7d8794 : 0x6b7482, (PUERTA.x0 + PUERTA.x1) / 2, .12 + i * .235, 0);
   add(g, box(w, .2, .2), new THREE.MeshStandardMaterial({ map: hazard(512, 64) }), (PUERTA.x0 + PUERTA.x1) / 2, .1, .03);
   add(g, box(.9, .5, .02), new THREE.MeshStandardMaterial({ map: txt('NO MUERDAS', 512, 284, '#d9d2c0', '#a02c2c', 74), roughness: .9 }), -.05, 1.75, .11, 0, 0, .05);
-  clear(); R.render(s, cam); return R.domElement.toDataURL('image/png');
+  R.setSize(W, H, false); clear(); R.render(s, cam); return R.domElement.toDataURL('image/png');
 };
 window.sprite = (tipo, i, f) => {
-  const w = tipo === 'portero' ? 560 : 440, h = tipo === 'portero' ? 600 : 560; R.setSize(w, h, false);
-  const s = new THREE.Scene(); luces(s, true); const g = tipo === 'gente' ? persona(GENTE[i], f) : tipo === 'zombi' ? persona(ZOMBI[i], f) : portero(f);
-  g.rotation.y = tipo === 'portero' ? -.42 : .5; s.add(g);
-  const alto = tipo === 'portero' ? 2.42 : 2.3; const c = new THREE.OrthographicCamera(-alto * w / h / 2, alto * w / h / 2, alto * .955, -alto * .045, .1, 40); c.position.set(0, 1.05, 10); c.lookAt(0, 0, 0); c.updateProjectionMatrix();
+  const maq = tipo === 'tanque' || tipo === 'heli', w = maq ? 900 : tipo === 'portero' ? 560 : 440, h = maq ? 560 : tipo === 'portero' ? 600 : 560; R.setSize(w, h, false);
+  const s = new THREE.Scene(); luces(s, true); const g = maq ? maquina(tipo, f) : tipo === 'gente' ? persona({ ...GENTE[i], ...f.lleva }, f) : tipo === 'soldado' ? persona(SOLDADO[i], f) : tipo === 'zombi' ? persona(ZOMBI[i], f) : portero(f);
+  g.rotation.y = f.ry ?? (maq ? -.25 : tipo === 'portero' ? -.42 : .5); s.add(g);
+  const alto = maq ? 3.6 : tipo === 'portero' ? 2.42 : 2.3; const c = new THREE.OrthographicCamera(-alto * w / h / 2, alto * w / h / 2, alto * .955, -alto * .045, .1, 40); c.position.set(0, 1.05, 10); c.lookAt(0, 0, 0); c.updateProjectionMatrix();
   clear(); R.render(s, c); return R.domElement.toDataURL('image/png');
 };
 const px = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam); return [Math.round((v.x + 1) / 2 * W), Math.round((1 - v.y) / 2 * H)]; };

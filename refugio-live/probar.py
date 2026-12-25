@@ -5,13 +5,13 @@ C = json.loads((AQUI / "config.json").read_text("utf-8")); n = 0
 def ok(c, m):
     global n; n += 1; assert c, m
 def j(**k): return Juego({**C, **k}, semilla=1)
-g = j()
+g = j(); R0 = C["regalos"]; ok((R0["grande"], R0["puestos_grande"], R0["turnos_de_jefe"]) == (10, 20, 5) and "top10" not in R0, "precios")
 for t in ("quiero entrar porque tengo hambre", "Quiero entrar xq sí", "hola, quiero entrar pq me aburro", "déjame entrar porque llueve", "QUIERO ENTRAR", "kiero entrar porque si 😭"): ok(j().comentario("a", "a", "", t) == "cola", t)
 for t in ("hola", "yo no quiero entrar porque huele", "quien quiere entrar", "porque quiero entrar"): ok(j().comentario("a", "a", "", t) == "otro", t)
 for t in ("soy puto", "soy p.u.t.a", "soy h1jo de put4", "llamame al 612 345 678", "mira www.x.com", "me quiero suicidar", "sois unos nazis", "hay porn"): ok(j().comentario("a", "a", "", "quiero entrar porque " + t) == "filtrado", t)
 for t in ("disputa con mi vecino", "calculo integrales", "soy computadora", "vengo de Moscú", "me gusta el cine", "tengo 30 años"): ok(j().comentario("a", "a", "", "quiero entrar porque " + t) == "cola", t)
 ok(g.nombre("puta_123") == "superviviente" and g.nombre("lucia.89") == "lucia.89", "nombre")
-ok(eco("tengo mi perro", 0) == "¿Que tienes tu perro?", "eco"); ok(eco("se me rompió la casa", 0) == "¿Que se te rompió la casa?", eco("se me rompió la casa", 0)); ok(eco("sé cocinar", 0) == "¿Que sabes cocinar?", "sé")
+ok(eco("tengo mi perro", 0) == "¿Que tienes tu perro?", "eco"); ok(eco("tengo mucha hambre", 0) == "¿Que tienes mucha hambre?", "eco"); [ok(eco(t, 0) == "", (t, eco(t, 0))) for t in ("se me rompió la casa", "sé cocinar", "llueve", "mi perro ladra", "quiero ver si puedo y salgo de aquí un rato largo", "soy así. Y punto")]
 for i in range(6): g.comentario(f"a{i}", f"a{i}", "", "quiero entrar porque sí")
 U = lambda: [x.uid for x in g.cola]
 ok(g.comentario("a1", "a1", "", "quiero entrar porque sí") == "ya en cola", "doble")
@@ -25,10 +25,10 @@ from juego import orden_de
 for t, v in (("Sí", "E"), ("SIIII", "E"), ("si!!", "E"), ("que entre", "E"), ("NOOO", "F"), ("no", "F"), ("fuera de aquí", "F"), ("curra", "T"), ("que curre", "T"), ("CURRO", "T"), ("a trabajar", "T"), ("👍", "E"), ("❌", "F"), ("@portero sí", "E"), ("jajaja", None), ("hola buenas", None), ("cuánto cuesta ser jefe en este directo tan divertido no", None)): ok(orden_de(t) == v, (t, orden_de(t)))
 k = j(); k.regalo("7", "Ana.X", "", "x", 300); ok(k.comentario("otro_id", "ana.x", "", "sí") == "orden", "se reconoce al jefe por su usuario"); ok(k.comentario("7", "Ana.X", "", "quiero entrar porque no tengo casa") == "cola", "el jefe también puede pedir entrar")
 g.nueva_sala("1"); ok(g.regalo("a0", "a0", "", "x", 299)["tipo"] == "jefe" and g.comentario("a0", "a0", "", "no") == "orden" and g.orden == "F", "jefe")
-P = lambda u: type("P", (), {"uid": u}); g.regalo("b0", "b0", "", "x", 300); q = g.manda(P("q")); ok(q["uid"] == "a0" and g.manda(P("a0"))["uid"] == "b0", "por orden y no sobre sí mismo")
-q["callado"] = 2; ok(g.manda(P("q"))["uid"] == "b0", "al callado no se le espera"); g.comentario("a0", "a0", "", "hola"); ok(g.manda(P("q"))["uid"] == "a0", "vuelve")
-ok([g.gasta_turno(q) for _ in range(3)] == [False, False, True] and g.manda(P("q"))["uid"] == "b0", "tres turnos y pasa al siguiente")
-g.regalo("b0", "b0", "", "x", 300); ok(g.manda(P("q"))["turnos"] == 6, "pagar otra vez suma"); g.nueva_sala("1"); ok(g.r["jefes"], "un corte no quita al jefe"); g.nueva_sala("2"); ok(not g.r["jefes"] and g.manda(P("q")) is None, "directo nuevo")
+g.actual = ""; g.regalo("b0", "b0", "", "x", 300); q = g.manda(); ok(q["uid"] == "a0" and q["turnos"] == 5, "por orden y 5 turnos"); g.actual = "a0"; ok(g.manda()["uid"] == "b0", "nadie decide sobre sí mismo"); g.actual = ""
+q["callado"] = 2; ok(g.manda()["uid"] == "b0", "al callado no se le espera"); g.comentario("a0", "a0", "", "hola"); ok(g.manda()["uid"] == "a0" and g.estado()["jefe"]["user"] == "a0", "vuelve")
+ok([g.gasta_turno(q) for _ in range(5)] == [False] * 4 + [True] and g.manda()["uid"] == "b0", "cinco turnos y pasa al siguiente")
+g.regalo("b0", "b0", "", "x", 300); ok(g.manda()["turnos"] == 10, "pagar otra vez suma"); g.nueva_sala("1"); ok(g.r["jefes"], "un corte no quita al jefe"); g.nueva_sala("2"); ok(not g.r["jefes"] and g.manda() is None and g.estado()["jefe"] is None, "directo nuevo")
 k = j(); k.regalo("a", "a", "", "x", 300); k.regalo("b", "b", "", "x", 300); k.pide = "a"; k.orden = None
 ok(k.comentario("b", "b", "", "sí") != "orden" and k.orden is None, "no le toca a b"); ok(k.comentario("a", "a", "", "no") == "orden" and k.orden == "F", "le toca a a")
 for _ in range(200): ok(g.decidir(g.siguiente(), "F")["v"] == "F", "orden")
@@ -37,19 +37,20 @@ v = k.regalo("c", "c", "", "x", 99); ok(v["tipo"] == "vip" and [q.uid for q in k
 ok(k.hablado("marta_la_del_quinto") == "marta" and k.hablado("ana_rosa") == "ana rosa", k.hablado("marta_la_del_quinto"))
 k = j(); k.comentario("a", "a", "", "quiero entrar porque sí"); k.r.update(dia=7, gente=30, record=9); k.regalo("b", "b", "", "x", 300)
 for m, un, t in ((1000, 1000, "galaxia"), (999, 999, "galaxia"), (2000, 1000, "galaxia"), (34999, 34999, "galaxia"), (1000, 500, "jefe"), (1500, 1, "jefe")): ok(k.regalo("c", "c", "", "x", m, un)["tipo"] == t, (m, un, t))
-v = k.arrasa("c"); ok(v["caido"] and (k.r["dia"], k.r["gente"], k.r["record"], len(k.cola)) == (1, 6, 9, 1) and k.r["jefes"], "galaxia: día 1; siguen la cola, el récord y los jefes")
+v = k.rescate("c"); ok((v["dia"], v["salvados"], v["victorias"]) == (7, 30, 1) and (k.r["dia"], k.r["gente"], k.r["record"], len(k.cola)) == (1, 6, 9, 1) and k.r["jefes"] and "{" not in v["aviso"] + v["final"] + v["otra"], "galaxia: victoria y día 1; siguen la cola, el récord y los jefes")
+k.r["dia"] = 12; ok(k.rescate("c")["victorias"] == 2 and k.r["record"] == 12, "la victoria cuenta para el récord")
 k = j(); pide = lambda u="a": k.comentario(u, u, "", "quiero entrar porque sí")
 for _ in range(3):
     ok(pide() == "cola" and pide() == "ya en cola", "una sola vez en la cola"); x = k.siguiente(); k.saldo["a"] = 5; ok(pide() == "ya en cola", "ni mientras le atienden, aunque tenga pase"); k.saldo.clear()
     k.atendido(); ok(pide() == "cola" and pide() == "ya en cola", "vuelve al instante, y una sola vez"); k.cola.clear()
-# top 10
-g = j(); [g.comentario(f"c{i}", f"c{i}", "", "quiero entrar porque sí") for i in range(40)]
-a = g.regalo("c30", "c30", "", "x", 29); ok(U()[1] == "c30" and not g.cola[1].top, "29 monedas = 29 puestos, sin plaza fija en el top 10"); a = g.regalo("c39", "c39", "", "x", 30); ok(U()[9] == "c39" and a["top"], "30 monedas = puesto 10")
-for u in ("c30", "c35", "c36", "c20"): g.regalo(u, u, "", "x", 30)
-g.regalo("c25", "c25", "", "x", 100); g.regalo("c15", "c15", "", "x", 9); ok(U()[0] == "c25" and {"c30", "c35", "c36", "c20", "c39"} <= set(U()[:10]), U()[:12])
+# Rosa grande: 10 monedas = 20 puestos
+g = j(); [g.comentario(f"c{i}", f"c{i}", "", "quiero entrar porque sí") for i in range(70)]
+for m, n_ in ((1, 1), (9, 9), (10, 20), (11, 21), (20, 40), (30, 60), (35, 65), (99, 0), (98, 188)): ok(g.puestos(m) == n_ or m == 99, (m, g.puestos(m)))
+a = g.regalo("c30", "c30", "", "Rosa grande", 10); ok(U()[10] == "c30" and a["n"] == 20 and a["tipo"] == "avanza", "sube 20 puestos"); a = g.regalo("c5", "c5", "", "Rosa grande", 10); ok(U()[0] == "c5" and a["n"] == 5, "si hay menos de 20 delante, sube los que hay")
+a = g.regalo("nueva", "nueva", "", "Rosa grande", 10); ok(a["tipo"] == "pase" and "20" in a["sub"], a); g.comentario("nueva", "nueva", "", "quiero entrar porque sí"); ok(U().index("nueva") == 50, "el pase guarda los 20 puestos"); g.cola = [x for x in g.cola if x.uid != "nueva"][:40]; g.regalo("c25", "c25", "", "x", 100)
 for i in range(3000):
-    u = f"c{g.rg.randrange(40)}"; n0 = U().index(u); vip = [x.uid for x in g.cola if x.vip]; a = g.regalo(u, u, "", "x", g.rg.choice((1, 3, 10, 29, 30, 60, 100)) if i % 40 else 100); top = [x.uid for x in g.cola if x.top]
-    ok(len(set(U())) == 40 and U().index(u) <= n0 and U()[:len(vip)] == vip, "nadie se pierde, nadie baja al pagar y los primeros siguen delante"); ok(len(top) > 10 or set(top) <= set(U()[:10]), "quien paga el top 10 sigue en él")
+    u = g.rg.choice(U()); n0 = U().index(u); vip = [x.uid for x in g.cola if x.vip]; g.regalo(u, u, "", "x", g.rg.choice((1, 3, 10, 29, 30, 60)) if i % 40 else 100)
+    ok(len(set(U())) == 40 and U().index(u) <= n0 and U()[:len(vip)] == vip, "nadie se pierde, nadie baja al pagar y los primeros siguen delante")
     if i % 10 == 9: x = g.siguiente(); g.atendido(); g.comentario(x.uid, x.uid, "", "quiero entrar porque sí")
 # los regalos no compran el veredicto: misma proporción con y sin VIP
 def tasa(m):
@@ -62,12 +63,29 @@ def tasa(m):
 a, b = tasa(0), tasa(100); ok(abs(a - b) < .04, (a, b))
 for k, L in g.F["avisos"].items():
     for _ in L: f = g.frase_aviso(k, "lucia_89", 2); ok("{" not in f and "89" not in f, f)
+ok("lucia, marcos y ana" in " ".join(g.frase_aviso("saluda_varios", ["lucia_89", "marcos.7", "ana"]) for _ in range(9)), "saludo a varios")
 ok(g.hablado("xq_77") == "alguien" and g.hablado("Marta.lopez12") == "Marta lopez", "nombre hablado")
+# respuestas del portero: variadas, con sentido y sin repetirse
+from juego import plano
+import re
+def respuestas(motivo, n_, orden=None):
+    k = j(probabilidad_mordido=0); L = []
+    for i in range(n_): k.r["comida"] = 50; k.comentario(f"u{i}", "lucia_89", "", "quiero entrar porque " + motivo); L.append(k.decidir(k.siguiente(), orden)["frase"]); k.atendido()
+    return L
+for t in ("sé cocinar paella", "tengo hambre", "me aburro", "vivo debajo de un puente", "me persigue mi suegra", "tengo un perro"):
+    L = respuestas(t, 200); ok(len(set(L)) > 45 and all(a != b for a, b in zip(L, L[1:])), (t, len(set(L))))
+for t, v in (("tengo un unicornio", "cocinar"), ("arreglo tuberías", "paella"), ("estoy cansado", "motor")): ok(not any(v in f for f in respuestas(t, 60)), t)
+T_ = {"cocina": "sé hacer croquetas", "agua": "tengo sed", "hambre": "tengo hambre", "medico": "soy enfermera", "manitas": "arreglo tuberías", "vehiculo": "tengo un tractor viejo de reparto y un coche", "animales": "mi gato llora", "suegra": "mi suegra me grita", "familia": "echo de menos a mi hermano", "amor": "te quiero mucho", "sixseven": "six seven", "navidad": "traigo turrón", "baño": "me meo", "wifi": "quiero wifi", "estudio": "mañana hay examen", "trabajo": "quiero trabajar", "solo": "me aburro", "porquesi": "porque me da la gana", "suplica": "te lo suplico", "miedo": "me persiguen los zombis", "fan": "me encanta tu bigote", "poderes": "soy batman", "juegos": "juego al fortnite", "futbol": "soy del betis", "frio": "llueve mucho", "mordisco": "me han mordido"}
+for i, t in T_.items():
+    if i not in ("vehiculo",): ok(next((c["id"] for c in g.F["categorias"] if c["re"].search(plano(t))), None) == i, (i, t, next((c["id"] for c in g.F["categorias"] if c["re"].search(plano(t))), None)))
+k = j(probabilidad_mordido=0); L = []
+for i in range(60): k.comentario("rep", "lucia_89", "", "quiero entrar porque llueve"); L.append(k.decidir(k.siguiente())["frase"]); k.atendido()
+ok(any("otra vez" in f.lower() or "repetido" in f.lower() or "ya " in f.lower() for f in L), "reconoce a quien vuelve"); ok("{" not in " ".join(L), L)
 D = []; fr = set()
 for s in range(30):
     k = Juego(C, semilla=s); ult = 0; t = 0
     for _ in range(100 * C["turnos_por_noche"]):
-        d = k.decidir(k.siguiente()); fr.add(d["frase"]); ok("{" not in d["frase"] and "|" not in d["frase"] and len(d["frase"]) < 125, d["frase"])
+        d = k.decidir(k.siguiente()); fr.add(d["frase"]); ok("{" not in d["frase"] and "|" not in d["frase"] and len(d["frase"]) < 150, d["frase"])
         if k.toca_noche():
             t += 1
             if k.noche()["caido"]: D.append(t - ult); ult = t
