@@ -23,7 +23,7 @@ Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin son
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
-Nadie puede estar dos veces en la cola. Quien ha sido rechazado puede volver a escribir al instante; quien ha entrado espera 60 segundos (`espera_repetir_seg` en `config.json`).
+Nadie puede estar dos veces en la cola. En cuanto el portero contesta, esa persona, haya entrado o no, puede volver a escribir al instante.
 
 ## Regalos (`config.json`, en monedas)
 | Monedas | Efecto |

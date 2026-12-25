@@ -1,5 +1,5 @@
 """Reglas del refugio: cola, filtro, decisiones del portero, regalos y noches. Sin red ni voz (fácil de probar)."""
-import json, random, re, time, unicodedata, zlib
+import json, random, re, unicodedata, zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -86,7 +86,7 @@ class Juego:
         for c in self.F["categorias"]: c["re"] = re.compile(c["si"])
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.actual = ""                                         # a quién está atendiendo el portero
-        self.cola, self.vecinos, self.ultimo, self.saldo, self.usadas = [], [], {}, {}, []
+        self.cola, self.vecinos, self.saldo, self.usadas = [], [], {}, []
         self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
         self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": ""}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
         if archivo and archivo.exists():
@@ -129,7 +129,6 @@ class Juego:
         if not m: return "otro"
         if self.sucio(texto): return "filtrado"
         if uid == self.actual or any(x.uid == uid for x in self.cola): return "ya en cola"
-        if time.time() - self.ultimo.get(uid, 0) < self.cfg["espera_repetir_seg"] and not self.saldo.get(uid): return "espera"
         if len(self.cola) >= self.cfg["max_cola"]: return "llena"
         t = limpiar(texto, self.cfg["max_letras"]); m2 = ENTRAR.match(plano(t)); motivo = t[m2.end():] if m2 else ""
         x = Persona(self.nuevo_id(), uid, self.nombre(user), foto if self.cfg["mostrar_fotos"] else "", t, motivo.strip(), bool(m2 and re.search(r"\bpara\W*$", m2[0])), zlib.crc32(uid.encode()) % SPRITES)
@@ -210,14 +209,13 @@ class Juego:
     def proximo(self): return self.cola[0] if self.cola else self.vecinos[0]
 
     def siguiente(self):
-        if self.cola: x = self.cola.pop(0); self.ultimo[x.uid] = time.time()
+        if self.cola: x = self.cola.pop(0)
         else: x = self.vecinos.pop(0); self.rellenar()
         self.actual = x.uid; self.turnos += 1; return x
 
-    def atendido(self, x, v=None):
-        """el portero ya ha contestado. Al rechazado o mordido (o a quien se le cortó el turno) no se le hace esperar: puede volver a la cola al instante"""
+    def atendido(self):
+        """el portero ya ha contestado: esa persona, entre o no, puede volver a escribir al instante"""
         self.actual = ""
-        if v not in ("E", "T"): self.ultimo.pop(x.uid, None)
 
     def elige(self, clave, ops):
         """evita repetir frases recientes"""

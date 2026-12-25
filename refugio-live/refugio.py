@@ -43,7 +43,7 @@ class Voz:
         return f"/voz/{self.n}.wav", d / tono, tono
 
 
-VERSION = "25-dic-1"
+VERSION = "25-dic-2"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1 puesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -187,7 +187,7 @@ class Directo:
         except Saltado:
             if not hecho["dicho"]:                 # se saltó antes del veredicto: no cuenta y puede volver a escribir
                 for k, n in hecho["suma"].items(): j.r[k] = max(0, j.r[k] - n)
-                j.atendido(x)
+                j.atendido()
             raise
 
     async def turno_de(self, x, antes, hecho):
@@ -208,7 +208,7 @@ class Directo:
             if not orden: jefe["callado"] += 1
             elif j.gasta_turno(jefe): self.apunta("fin_jefe", "FIN DEL MANDATO", "Vuelve a mandar el portero", u, jefe.get("foto", ""))
             d = j.decidir(x, orden); g = asyncio.create_task(self.di(d["frase"], prisa=prisa))
-        g = await g; self.corte(); hecho["dicho"] = True; j.atendido(x, d["v"]); await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
+        g = await g; self.corte(); hecho["dicho"] = True; j.atendido(); await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g}); pre = asyncio.create_task(self.prepara(j.proximo()))
         await self.espera(g["dur"] + .1); await self.estado(); await self.espera(1.5 if prisa else 1.9); await pre
 
     async def noche(self, quien=None):
@@ -315,7 +315,7 @@ def app(d):
                 elif k == "comentario": await d.comentario("panel_" + c["user"], c["user"], "", c["texto"])
                 elif k == "regalo":
                     u = "panel_" + c["user"]
-                    d.j.ultimo.pop(u, None); await d.comentario(u, c["user"], "", c["texto"])      # primero se pone a la cola, como haría un espectador
+                    await d.comentario(u, c["user"], "", c["texto"])      # primero se pone a la cola, como haría un espectador
                     await d.regalo(u, c["user"], "", "prueba", int(c["monedas"]))
                 elif k == "sigue": d.vistos.discard("panel"); await d.sigue("panel", c["user"], "")
                 elif k == "comparte": d.vistos.discard(("c", "panel")); await d.comparte("panel", c["user"], "")

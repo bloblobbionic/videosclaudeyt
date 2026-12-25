@@ -3,7 +3,6 @@
   "puerto": 8024,
   "mostrar_fotos": true,
   "max_letras": 95,
-  "espera_repetir_seg": 60,
   "max_cola": 150,
   "turnos_por_noche": 12,
   "likes_por_caja": 3000,
