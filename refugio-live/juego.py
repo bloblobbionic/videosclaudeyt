@@ -217,8 +217,8 @@ class Juego:
         u = self.usadas.setdefault(clave, []); f = self.rg.choice([o for o in ops if o not in u] or ops); u.append(f); del u[:-max(1, len(ops) * 3 // 4)]
         return f
 
-    def decidir(self, x, orden=None, calla=False):
-        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado"""
+    def decidir(self, x, orden=None, calla=False, breve=False):
+        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; breve: hay mucha cola, frase corta y sin presentación"""
         rg, F, r = self.rg, self.F, self.r; m = plano(x.motivo); cat = next((q for q in F["categorias"] if q["re"].search(m)), None) if m else None      # las más concretas van primero en frases.json
         c = cat or {}; of, ef = c.get("oficio"), c.get("efecto"); g = F["generico"]; dicho = self.dicho.setdefault(x.uid, set()) if x.uid else set()
         if not of: of, ef = self.elige("oficios", g["oficios"])
@@ -232,13 +232,15 @@ class Juego:
             if v == "F" and m in dicho and rg.random() < .6: k, L = "misma", F["misma"]
             elif v == "F" and r["comida"] < 12 and rg.random() < .6: k, L = "sin_comida", F["sin_comida"]
             elif not L or rg.random() < .12: k, L = "generico." + v, g[v]
-        dicho.add(m); f = self.elige(k, L)
+        dicho.add(m)
+        if breve: L = sorted(L, key=lambda o: len(o.split("|")[0]))[:max(3, len(L) * 3 // 5)]      # las más cortas del tema
+        f = self.elige(k, L)
         if "|" in f: f, of, ef = f.split("|")              # frase con puesto propio
         f = f.replace("{o}", of); f = re.sub(r"\ba el\b", "al", f)
         if v != "M" and not orden:                          # apertura + broma + cierre
-            fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, F["cierra"][v]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para)
+            fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, [q for q in F["cierra"][v] if not breve or len(q) < 13]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para)
             if calla: ini = self.elige("calla", F["jefe_calla"])
-            elif k == "misma": pass
+            elif k == "misma" or breve: pass
             elif n > 1 and x.uid and rg.random() < .5: ini = self.elige("vuelve", F["vuelve"])
             elif nom and not preg and rg.random() < .5: ini = f"¿{nom[0][:1].upper() + nom[0][1:]}?"
             elif q and rg.random() < .35: ini = q

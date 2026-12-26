@@ -102,17 +102,17 @@ const MSG = {
   estado(m) {
     if (congela) { pendiente = m; return; }      // durante el rescate los números no cambian hasta la partida nueva
     esc.classList.toggle('tk', !!m.menu); $('dia').textContent = m.dia; $('gente').textContent = m.gente; for (const k of ['comida', 'defensa']) { $(k).style.transform = `scaleX(${m[k] / 100})`; $(k).classList.toggle('bajo', m[k] < 25); }
-    ponCola(m.cola); $('tot').textContent = 'COLA: ' + m.total; $('tot').style.display = m.total ? '' : 'none';
+    ponCola(m.cola); $('tot').textContent = 'COLA: ' + m.total; $('tot').classList.toggle('r', !!m.rapido); $('tot').style.display = m.total ? '' : 'none';
     const j = quiereJefe = m.jefe; $('jefe').style.display = j ? 'block' : 'none'; if (j) $('jefe').textContent = `👑 @${j.user.length > 14 ? j.user.slice(0, 13) + '…' : j.user} · ${j.turnos} turno${j.turnos === 1 ? '' : 's'}` + (j.mas > 0 ? ` (+${j.mas})` : ''); ponJefe(j); vistoEstado = true;
     $('likes').firstElementChild.style.transform = `scaleX(${m.likes / m.meta})`; $('likes').lastElementChild.textContent = `${m.likes} / ${m.meta} likes → caja de suministros`;
   },
   turno(m) {
     let a = gente.get(m.p.id); if (!a) gente.set(m.p.id, a = nuevo(m.p, 0)); a.modo = 'marca'; a.et.style.display = 'none'; frentePers = a; const de = { ...a.pos }, D = m.voz.dur;
-    a.guion = Array.from({ length: 12 }, (_, i) => i % 2 ? 'h' : elige(['g', 'k', 'g', 'k', 'r', 'v', 'h'])); a.desde = T + .75; anima(a, .75, k => { a.pos = mez(de, M.marca, k); a.anda = k < 1; });
+    a.guion = Array.from({ length: 12 }, (_, i) => i % 2 ? 'h' : elige(['g', 'k', 'g', 'k', 'r', 'v', 'h'])); const P = m.pre || .75; a.desde = T + P; anima(a, P, k => { a.pos = mez(de, M.marca, k); a.anda = k < 1; });
     if (jefe?.modo !== 'llega') plano({ s: () => ({ x: a.pos.x + 130, y: 1130 }), z: 1.16 }, 4);
-    dentroDe(.45, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; $('carta').classList.toggle('l', m.voz.texto.length > 60); foto($('foto'), m.p.foto, m.p.sprite); v('carta', true); }); dentroDe(.75, () => { di(m.voz, 'gente'); plano(visita(), 5); });
-    if (D > 2.6) dentroDe(.75 + D * .55, () => { if (Math.random() < .3) { reacciona('g', 1, .5); plano(COLA, 6); } else { gestoP('t', D * .45); if (jefe) pon(jefe, 'T', D * .45); plano({ ...GARITA, e: .02 }, 6); } });
-    if (D > 4.4) dentroDe(.75 + D * .8, () => plano(visita(), 6));
+    dentroDe(P * .6, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; $('carta').classList.toggle('l', m.voz.texto.length > 60); foto($('foto'), m.p.foto, m.p.sprite); v('carta', true); }); dentroDe(P, () => { di(m.voz, 'gente'); plano(visita(), 5); });
+    if (D > 2.6) dentroDe(P + D * .55, () => { if (Math.random() < .3) { reacciona('g', 1, .5); plano(COLA, 6); } else { gestoP('t', D * .45); if (jefe) pon(jefe, 'T', D * .45); plano({ ...GARITA, e: .02 }, 6); } });
+    if (D > 4.4) dentroDe(P + D * .8, () => plano(visita(), 6));
   },
   espera_jefe(m) {      // cuenta atrás hasta que el jefe conteste en el chat
     const n = ++nJefe; di(m.voz, 'portero'); gestoP('p', 1); if (jefe) pon(jefe, 'T', m.seg); plano({ x: 790, y: 1000, z: 1.36, e: .025 }, 4);

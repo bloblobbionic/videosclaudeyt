@@ -25,6 +25,8 @@ El portero saluda por su nombre a los seguidores nuevos y a quien llega a 100, 5
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
+**Turnos rápidos:** con 15 personas o más en la cola (`cola_rapida` en `config.json`), la etiqueta COLA se pone naranja y los turnos duran un tercio menos: voces más ágiles, frases más cortas, no se lee «quiero entrar porque» y los avances y saludos se agrupan. Vuelve a lo normal al bajar de 10.
+
 Nadie puede estar dos veces en la cola. En cuanto el portero contesta, esa persona, haya entrado o no, puede volver a escribir al instante.
 
 ## Regalos (`config.json`, en monedas)

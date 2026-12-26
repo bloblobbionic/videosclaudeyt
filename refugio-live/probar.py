@@ -81,6 +81,12 @@ for i, t in T_.items():
 k = j(probabilidad_mordido=0); L = []
 for i in range(60): k.comentario("rep", "lucia_89", "", "quiero entrar porque llueve"); L.append(k.decidir(k.siguiente())["frase"]); k.atendido()
 ok(any("otra vez" in f.lower() or "repetido" in f.lower() or "ya " in f.lower() for f in L), "reconoce a quien vuelve"); ok("{" not in " ".join(L), L)
+# turnos rápidos: respuestas más cortas, sin perder variedad
+def largo(breve):
+    k = j(probabilidad_mordido=0); L = []
+    for i in range(700): k.r["comida"] = 50; t = list(T_.values())[i % len(T_)]; k.comentario(f"u{i}", "lucia_89", "", "quiero entrar porque " + t); L.append(k.decidir(k.siguiente(), breve=breve)["frase"]); k.atendido()
+    return statistics.mean(map(len, L)), len(set(L))
+a_, b_ = largo(False), largo(True); ok(b_[0] < a_[0] * .88 and b_[1] > 250, (a_, b_))
 D = []; fr = set()
 for s in range(30):
     k = Juego(C, semilla=s); ult = 0; t = 0
