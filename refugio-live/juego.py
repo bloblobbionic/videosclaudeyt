@@ -86,12 +86,14 @@ def eco(motivo, para):
 @dataclass
 class Persona:
     id: str; uid: str; user: str; foto: str; texto: str; motivo: str; para: bool; sprite: int
-    vip: bool = False; vecino: bool = False; audio: object = None; intentos: int = 0
+    vip: bool = False; vecino: bool = False; audio: object = None; idea: object = None; intentos: int = 0
     sube: int = 0                                                # puestos que ha adelantado con regalos
 
     def ver(self): return {"id": self.id, "user": self.user, "sprite": self.sprite, "vip": self.vip, "sube": self.sube}
 
 
+# temas delicados: contestan siempre las frases escritas a mano, nunca la IA
+DELICADO = {"censura", "duelo", "respeto", "sano", "embarazo", "bebe", "hijos", "edad", "dolor", "religion", "politico", "nacion", "origen", "vejez", "orgullo", "mordisco"}
 ORDENES = (("E", "👍✅", r"si+|entra|entre|adentro|dentro|pasa|pase|vale|ok|okey|adelante"), ("F", "👎❌🚫", r"no+|nop|nope|fuera|largo|vete"), ("T", "🔨🛠", r"curr[aeo]|currar|trabaj[aeo]|trabajar|cocina|cocinar"))
 
 
@@ -116,6 +118,7 @@ class Juego:
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.actual = ""                                         # a quién está atendiendo el portero
         self.cola, self.vecinos, self.saldo, self.usadas, self.visitas, self.dicho = [], [], {}, {}, {}, {}      # visitas y dicho: cuántas veces ha venido cada uno y con qué excusas
+        self.fuera = 0; self.anterior = ""                       # cuántos seguidos se han quedado fuera; qué ha dicho la última persona
         self.memo = {}; self.previo = ("", "")                   # qué le contó cada uno la última vez y cómo acabó; de qué iba la persona anterior
         self.pagados = set()                                     # quién ha regalado algo y todavía no ha usado su entrada segura
         self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
@@ -272,8 +275,24 @@ class Juego:
         if k == "defensa" and quedan <= 2 and r[k] < 70: return "noche", (1, 1.6, .3)
         return ("sobra_" + k, (1, .7, 1.6)) if r[k] > 82 else ("", (1, 1, 1))
 
-    def decidir(self, x, orden=None, calla=False, avisa=False, breve=False):
-        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo; breve: modo exprés, frase corta y al grano. Quien ha pagado entra siempre (E o T).
+    def notas(self, x, breve=False):
+        """lo que el portero sabe al pensar la respuesta (cerebro.py): (notas, veredictos posibles), o None si no debe contestar la IA"""
+        c, _ = self.entiende(x.motivo); r = self.r; m = plano(x.motivo); N = []
+        if x.vecino or not re.search(r"\w{2}", m) or c.get("id") in DELICADO or m in ("piii", "quiero"): return None
+        if a := self.memo.get(x.uid): N.append(f"La última vez te dijo: {a['dijo']}. " + {"E": "Le dejaste entrar.", "T": f"Le mandaste a {a['of']}.", "F": "Le dejaste fuera.", "M": "El escáner dijo que tenía mordiscos."}[a["v"]] if a.get("dijo") else "Ya ha venido antes.")
+        if self.ha_pagado(x): N.append("Ha traído un regalo, así que entra o curra seguro")
+        elif self.fuera >= 2: N.append("Has dejado fuera a los últimos que han venido: si dudas, sé blando")
+        if self.anterior and self.rg.random() < .25: N.append(f"Justo antes ha venido otra persona que decía: {self.anterior}")
+        if r["comida"] < 25: N.append("Queda poca comida")
+        if r["defensa"] < 25: N.append("La muralla está medio rota")
+        elif self.cfg["turnos_por_noche"] - self.turnos <= 2 and self.rg.random() < .3: N.append("Los zombis llegan enseguida")
+        L = [f.split("|")[0] for v in "ETF" for f in c.get(v) or [] if "{" not in f] if c.get("p") else []
+        if L: N.append("Así has contestado otras veces a cosas parecidas, coge el tono pero no lo copies: " + " / ".join(self.rg.sample(L, min(2, len(L)))))
+        if breve: N.append("Hay mucha cola: contesta con diez palabras como mucho")
+        return ". ".join(n.rstrip(".") for n in N), "ET" if self.ha_pagado(x) else "ETF"
+
+    def decidir(self, x, orden=None, calla=False, avisa=False, breve=False, ia=None):
+        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo; breve: modo exprés, frase corta y al grano; ia: lo que ha pensado el cerebro. Quien ha pagado entra siempre (E o T).
         Pesa lo que ofrece esa persona, lo que le falta al refugio, lo que contó la última vez y lo que ha dicho la anterior"""
         pago = self.ha_pagado(x); orden = None if pago and orden == "F" else orden
         rg, F, r = self.rg, self.F, self.r; m = plano(x.motivo); c, cosa = self.entiende(x.motivo); u = self.hablado(x.user); u = u[:1].upper() + u[1:]
@@ -281,8 +300,10 @@ class Juego:
         torpe = bool(of) and bool(re.search(r"\bno (?:se|puedo|sirvo|soy)\b", m)); util = "" if torpe else c.get("trae") or ef
         if not of: of, ef = self.elige("oficios", g["oficios"])
         vale_ = lambda L: [f for f in L or [] if ("{x}" not in f or cosa) and ("{u}" not in f or u != "Alguien")]
+        ia = None if orden or avisa or pago and ia and ia["v"] not in "ET" else ia
         if orden: v, k, L = orden, "jefe." + orden, F["jefe"][orden]
-        elif not pago and c.get("id") not in ("mordisco", "sano", "embarazo", "duelo", "respeto") and rg.random() < self.cfg["probabilidad_mordido"]: v, k, L = "M", "mordido", F["mordido"]
+        elif not pago and c.get("id") not in ("mordisco", "sano", "embarazo", "duelo", "respeto") and rg.random() < self.cfg["probabilidad_mordido"]: v, k, L = "M", "mordido", F["mordido"]; ia = None
+        elif ia: v, k, L = ia["v"], "ia", []
         elif not m: v = rg.choice("ET" if pago else "ETFF"); k, L = "sin." + v, F["sin_motivo"][v]
         else:
             pesos = [30, 35, 35] if torpe else c.get("p") or [40, 25, 35]
@@ -295,11 +316,13 @@ class Juego:
             if v == "F" and m in dicho and rg.random() < .6: k, L = "misma", F["misma"]
             elif v == "F" and r["comida"] < 12 and rg.random() < .6: k, L = "sin_comida", F["sin_comida"]
             elif not L or not c.get("p") and rg.random() < .08: k, L = "generico." + v, g[v]
-        if breve: L = sorted(L, key=lambda o: len(o.split("|")[0]))[:max(3, len(L) // 2)]      # las más cortas de ese tema
-        dicho.add(m); f = self.elige(k, L).replace("{x}|", cosa[:26] + "|"); suyo = "{x}" in f
-        if "|" in f: f, of, ef = f.split("|")              # frase con puesto propio
+        if breve and L: L = sorted(L, key=lambda o: len(o.split("|")[0]))[:max(3, len(L) // 2)]      # las más cortas de ese tema
+        dicho.add(m); f = ia["frase"] if ia else self.elige(k, L).replace("{x}|", cosa[:26] + "|"); suyo = "{x}" in f
+        if ia and v == "T": of, ef = ia["of"], ia["ef"]
+        if "|" in f and not ia: f, of, ef = f.split("|")              # frase con puesto propio
         f = f.replace("{o}", of).replace("{x}", cosa).replace("{u}", u); f = re.sub(r"\ba el\b", "al", f); f = re.sub(r"^(\W*)(\w)", lambda a: a[1] + a[2].upper(), f)
-        if v != "M" and not orden:                          # apertura + broma + cierre
+        if ia: f = f"{self.elige('calla', F['jefe_calla'])} {f}" if calla else f
+        elif v != "M" and not orden:                          # apertura + broma + cierre
             fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, [q for q in F["cierra"][v] if not breve or len(q) < 13]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = suyo or f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para); largo = 108
             if avisa or pago and not calla and not breve and rg.random() < .4: ini = self.elige("pagado", F["pagado"])
             elif calla: ini = self.elige("calla", F["jefe_calla"])
@@ -320,7 +343,8 @@ class Juego:
         f = re.sub(r"(^\W*|[.!?] [¿¡]?)(\w)", lambda a: a[1] + a[2].upper(), f)
         if x.uid:
             if len(self.memo) > 4000: self.memo = dict(list(self.memo.items())[-2000:])
-            self.memo[x.uid] = {"v": v, "antes": "" if torpe else c.get("antes", ""), "of": of}
+            self.memo[x.uid] = {"v": v, "antes": "" if torpe else c.get("antes", ""), "of": of, "dijo": x.motivo[:60]}
+        self.fuera = self.fuera + 1 if v in "FM" else 0; self.anterior = "" if c.get("id") in DELICADO or not x.uid else x.motivo[:60]
         self.previo = (c.get("id", "-"), self.hablado(x.user) if x.uid else "")
         # efecto en el refugio
         a = dict(r)

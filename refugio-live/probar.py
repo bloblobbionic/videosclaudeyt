@@ -169,4 +169,17 @@ for br in (False, True):
         x_ = k.siguiente(); p = k.ha_pagado(x_); d = k.decidir(x_, breve=br); ok(not p or d["v"] in "ET", "exprés: paga y entra"); ok("{" not in d["frase"] and "|" not in d["frase"], d["frase"]); L.append(len(d["frase"])); k.atendido()
     Q_[br] = sum(L) / len(L)
 ok(Q_[True] < Q_[False] * .75, Q_)
+# el cerebro: lo que contesta la IA se entiende, se filtra y respeta los regalos
+import asyncio, cerebro
+B = cerebro.Cerebro; b_ = B(); s_ = Juego(C).sucio; R_ = lambda v, f, p="": B.lee(f"piensa: algo normal\ndecide: {v}{p}\ndice: {f}")
+ok(R_("CURRA", "A pelar patatas, que hay hambre.", " muralla (pelar patatas)") == {"idea": "algo normal", "v": "T", "ef": "defensa", "of": "pelar patatas", "frase": "A pelar patatas, que hay hambre."}, "lee")
+ok(B.lee("piensa: a\ndecide: ENTRA\ndice: a medi") is None and B.lee("hola") is None and b_.pega(None, s_, "") == "a medias", "a medias")
+for v, f, m in (("ENTRA", "Pasa, gordo, que hay sitio.", ""), ("FUERA", "Eres un gilipollas, largo.", ""), ("ENTRA", "Mira mi web www.hola.com y pasa.", ""), ("FUERA", "Soy un modelo de lenguaje, no puedo.", ""), ("FUERA", "Qué bien cocinas. Pasa adentro.", ""), ("ENTRA", "No me convence. Vete a la calle.", ""), ("ENTRA", "Viva la marmota de mi pueblo, dice.", "viva la marmota de mi pueblo"), ("ENTRA", "Los negros pasan luego.", "")): ok(b_.pega(R_(v, f), s_, m), f)
+for v, f in (("ENTRA", "El gato tiene plaza desde ya. Tú entras de acompañante."), ("FUERA", "Pues sigue recto, que por esta puerta no es."), ("ENTRA", "La noche es negra y tú traes linterna. Pasa.")): ok(not b_.pega(R_(v, f), s_, ""), f)
+for t, _, i, v, f in cerebro.EJEMPLOS: ok(not b_.pega(B.lee(f"piensa: {i}\ndecide: {v}\ndice: {f}"), s_, t), f)
+g_ = "Vulkan0: NVIDIA GeForce RTX 4070 (12282 MiB, 11100 MiB free)\n  Vulkan1: Intel(R) UHD Graphics 770 (32000 MiB, 30000 MiB free)"; ok(B.grafica(g_) == 11100 and B.grafica(g_.split("\n")[1]) == 0 and B.grafica("Vulkan0: AMD Radeon(TM) Graphics (16000 MiB, 15000 MiB free)") == 0 and B.grafica("Vulkan0: Intel(R) Arc(TM) A770 Graphics (16000 MiB, 15000 MiB free)") == 15000 and B.grafica("(none)") == 0, "tarjeta")
+k = Juego(C, semilla=2); I_ = {"v": "F", "frase": "Pues no me convences nada.", "of": "", "ef": None, "idea": "x"}
+for i in range(300):
+    k.r.update(comida=55, defensa=55, gente=9); k.turnos = 0; pg = i % 3 == 0; k.comentario("a", "ana", "", "quiero entrar porque toco la gaita"); pg and k.regalo("a", "ana", "", "Rosa", 1); x_ = k.siguiente(); n_2 = k.notas(x_); ok(n_2 and n_2[1] == ("ET" if pg else "ETF"), n_2); d = k.decidir(x_, ia=I_); ok(d["v"] in "ET" if pg else d["v"] == "M" or d["frase"] == I_["frase"], d); k.atendido()
+for t in ("quiero entrar porque soy sorda", "quiero entrar porque soy marroquí", "quiero entrar porque se ha muerto mi padre", "quiero", "quiero entrar porque soy puto"): k.comentario("b", "b", "", t); x_ = k.siguiente(); ok(k.notas(x_) is None, t); k.decidir(x_); k.atendido()
 print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")

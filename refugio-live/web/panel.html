@@ -43,7 +43,7 @@ textarea{width:100%;height:200px;font:13px monospace;background:#0004;color:inhe
 <script>
 const $ = i => document.getElementById(i), todos = (q, f) => document.querySelectorAll(q).forEach(f); let w, ultimo = 0, firma = '';
 const m = o => { if (w && w.readyState === 1) w.send(JSON.stringify(o)); };
-const FILAS = { tiktok: ['TikTok', [['reconectar', 'Reconectar']]], chat: ['Comentarios', [['reconectar', 'Reconectar']]], escena: ['Escena', [['recargar', 'Recargar'], ['abrir', 'Abrir']]], voz: ['Sonido', [['probar_voz', 'Probar'], ['voces', 'Recargar voces']]], juego: ['Juego', []] };
+const FILAS = { tiktok: ['TikTok', [['reconectar', 'Reconectar']]], chat: ['Comentarios', [['reconectar', 'Reconectar']]], escena: ['Escena', [['recargar', 'Recargar'], ['abrir', 'Abrir']]], ia: ['Cerebro', [['ia', 'Encender o apagar']]], voz: ['Sonido', [['probar_voz', 'Probar'], ['voces', 'Recargar voces']]], juego: ['Juego', []] };
 function pide(b) {      // los botones delicados piden una segunda pulsación
   if ('seguro' in b.dataset && !b.classList.contains('seguro')) { const t = b.textContent; b.classList.add('seguro'); b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(() => { b.classList.remove('seguro'); b.textContent = t; }, 3500); return; }
   m({ c: b.dataset.k, user: $('quien').value, texto: $('motivo').value, monedas: $('monedas').value });

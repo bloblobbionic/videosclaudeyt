@@ -4,7 +4,8 @@
 import asyncio, http.client, json, os, random, re, socket, subprocess, sys, time, traceback, urllib.request, webbrowser
 from pathlib import Path
 from aiohttp import web, WSMsgType
-from juego import Juego, AQUI, vale
+from cerebro import Cerebro
+from juego import Juego, AQUI, vale, CONTROL
 from lector import Lector
 from voz import Voz, descarga, faltan
 
@@ -23,7 +24,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "26-dic-14"
+VERSION = "26-dic-15"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -79,7 +80,7 @@ class Directo:
         self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan, self.saludar = {}, []; self.sin_saludar = 0; self.lector = Lector(self); self.hambre = self.alerta = False
         self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False
         if DEMO: self.j.cola, self.j.saldo, self.j.likes, self.j.turnos = [], {}, 0, 0; self.j.pagados = set()
-        self.voz.aviso = self.nota; self.voz.carga()
+        self.voz.aviso = self.nota; self.voz.carga(); self.ia = Cerebro(self.nota, CFG["puerto"] + 100)
 
     def nota(self, t):
         """lo que pasa por dentro (fallos, reconexiones): ventana negra, informe del panel y registro.txt"""
@@ -102,6 +103,19 @@ class Directo:
 
     @property
     def expres(self): return bool(CFG.get("expres"))      # botón del panel: turnos más cortos
+
+    def piensa(self, x, prisa=False):
+        """pone al portero a pensar la respuesta mientras esa persona todavía espera en la cola"""
+        if x.idea is None and self.ia.lista and (n := self.j.notas(x, prisa)): x.idea = asyncio.create_task(self.ia.piensa(x.motivo if not x.para else "quiero " + x.motivo, *n, self.j.sucio))
+
+    async def resuelve(self, x, prisa, hecho, limite, **k):
+        """decide y prepara la voz. Espera a la IA hasta «limite»; si no llega, contestan las frases de siempre"""
+        self.piensa(x, prisa); idea = None
+        if x.idea:
+            try: idea = await asyncio.wait_for(asyncio.shield(x.idea), max(.05, limite - time.time()))
+            except asyncio.TimeoutError: x.idea.cancel(); x.idea = None                   # llega tarde: que deje libre el motor para la siguiente persona
+        antes = dict(self.j.r); d = self.j.decidir(x, breve=prisa, ia=idea, **k); hecho["suma"] = {q: self.j.r[q] - antes[q] for q in ("gente", "comida", "defensa")}; self.ia.pensado = f"{idea['idea']}" if idea else ""
+        return d, await self.di(d["frase"], prisa=prisa)
 
     async def di(self, texto, quien="portero", uid="", prisa=False):
         try: u, d, tono = await asyncio.wait_for(asyncio.to_thread(self.voz.crear, texto, quien, uid, prisa), 9); self.voz.mal = 0
@@ -225,6 +239,7 @@ class Directo:
     async def prepara(self, x):
         if x.audio is None:
             t = "Para " * x.para + x.motivo if self.expres and len(x.motivo) > 3 else x.texto      # en exprés no se lee «quiero entrar porque»; en pantalla sale entero
+            for q in (x, *self.j.cola[:2]): self.piensa(q, self.expres)
             x.audio = {**await self.di(t[:1].upper() + t[1:], "gente", x.sprite, self.expres), "texto": x.texto}
         return x.audio
 
@@ -232,6 +247,7 @@ class Directo:
         j = self.j; x = j.siguiente(); antes = dict(j.r); hecho = {"dicho": False, "suma": {}}
         try: await self.turno_de(x, antes, hecho)
         except Saltado:
+            if hecho.get("t"): hecho["t"].cancel()
             if not hecho["dicho"]:                 # se saltó antes del veredicto: no cuenta y puede volver a escribir
                 for k, n in hecho["suma"].items(): j.r[k] = max(0, j.r[k] - n)
                 j.atendido(False)
@@ -250,10 +266,13 @@ class Directo:
                               # también manda sobre los personajes de relleno
         j.pide = jefe["uid"] if jefe else ""
         if jefe: j.orden = None
-        d = None if jefe else j.decidir(x, breve=prisa); hecho["suma"] = {k: j.r[k] - antes[k] for k in ("gente", "comida", "defensa")} if d else {}; g = None if jefe else asyncio.create_task(self.di(d["frase"], prisa=prisa))
+        fin = time.time() + llega + voz["dur"] + .15; tarda = 1.2 if prisa else 2.5; t = None if jefe else asyncio.create_task(self.resuelve(x, prisa, hecho, fin + tarda)); d = g = None; hecho["t"] = t
         await self.espera(llega + voz["dur"] + .15)
+        if t:
+            if not t.done(): await self.manda({"t": "piensa"})        # se le ve pensándoselo
+            d, g = await t; self.corte()
         if d and d["v"] in "FM" and j.ha_pagado(x):                  # ha pagado mientras hablaba: cambia el veredicto
-            await g; antes = dict(j.r); d = j.decidir(x, avisa=True, breve=prisa); hecho["suma"] = {k: j.r[k] - antes[k] for k in ("gente", "comida", "defensa")}; g = asyncio.create_task(self.di(d["frase"], prisa=prisa))
+            antes = dict(j.r); d = j.decidir(x, avisa=True, breve=prisa); hecho["suma"] = {k: j.r[k] - antes[k] for k in ("gente", "comida", "defensa")}; g = asyncio.create_task(self.di(d["frase"], prisa=prisa))
         if jefe:
             seg = CFG.get("espera_jefe_seg", 15); u = jefe["user"]; v = None if j.orden or j.ha_pagado(x) else await self.di(j.frase_aviso("decide", u))
             if v: await self.manda({"t": "espera_jefe", "quien": f"@{u}", "seg": seg, "voz": v})
@@ -269,8 +288,8 @@ class Directo:
             if pago: orden = None
             elif not orden: jefe["callado"] += 1
             elif j.gasta_turno(jefe): self.apunta("fin_jefe", "FIN DEL MANDATO", "Vuelve a mandar el portero", u, jefe.get("foto", ""))
-            d = j.decidir(x, orden, not orden and not pago, pago, prisa); g = asyncio.create_task(self.di(d["frase"], "gente" if orden else "portero", jefe["uid"], prisa))      # el jefe lo dice con su propia voz
-        g = await g; self.corte(); hecho["dicho"] = True; j.atendido(d["pago"]); await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g, "jefe": jefe["user"] if orden else ""}); pre = asyncio.create_task(self.prepara(j.proximo()))
+            d = j.decidir(x, orden, not orden and not pago, pago, prisa, x.idea.result() if x.idea and x.idea.done() and not x.idea.cancelled() else None); g = asyncio.create_task(self.di(d["frase"], "gente" if orden else "portero", jefe["uid"], prisa))      # el jefe lo dice con su propia voz
+        g = await g if asyncio.isfuture(g) else g; self.corte(); hecho["dicho"] = True; j.atendido(d["pago"]); await self.manda({"t": "veredicto", "id": x.id, **d, "voz": g, "jefe": jefe["user"] if orden else ""}); pre = asyncio.create_task(self.prepara(j.proximo()))
         await self.espera(g["dur"] + .1); await self.estado(); await self.espera(.95 if prisa else 1.9); await pre
 
     async def rescate(self, quien):
@@ -372,6 +391,8 @@ class Directo:
         S.append(["escena", 2, "Cerrada: en el directo no se mueve nada"] if not self.ws else ["escena", 2, f"No responde desde hace {viejo:.0f} s: la imagen puede estar congelada"] if p and viejo > 12 else ["escena", 1, f"Abierta {len(self.ws)} veces: se oye doble. Cierra las que sobren"] if len(self.ws) > 1 else ["escena", 2, "Minimizada o tapada: en el directo se ve congelada. Vuelve a ponerla en pantalla"] if p and (p["oculta"] or p["fps"] < 3) else ["escena", 1, f"Va lenta ({p['fps']:.0f} imágenes por segundo). Cierra programas que no uses"] if p and p["fps"] < 15 else ["escena", 0, f"Bien · {p['fps']:.0f} imágenes por segundo" if p else "Abierta"])
         ms = sum(self.voz.ms) / len(self.voz.ms) if self.voz.ms else 0
         S.append(["voz", 2, "Las voces no cargan" if not self.voz.baja else "Descargando las voces"] if not self.voz.lista else ["voz", 2, "Bloqueado por el navegador: haz un clic dentro de la ventana de la escena"] if self.ws and p and viejo <= 12 and p["audio"] != "running" else ["voz", 1, "La voz está fallando"] if self.voz.mal else ["voz", 1, f"Voces lentas ({ms:.0f} ms)"] if ms > 2500 else ["voz", 0, f"Bien · {ms:.0f} ms por frase"])
+        ms = sorted(self.ia.ms)[len(self.ia.ms) // 2] / 1000 if self.ia.ms else 0
+        S.append(["ia", 0, f"Pensando · {ms:.1f} s por respuesta" + (f" · lo último: {self.ia.pensado}" if self.ia.pensado else "")] if self.ia.lista else ["ia", 1 if CFG.get("ia", True) else 0, "Apagada: contestan las frases de siempre" if not CFG.get("ia", True) else self.ia.estado])
         q = ahora - self.vivo; S.append(["juego", 1, "En pausa"] if self.pausa else ["juego", 1, "Esperando a que se abra la escena"] if not self.ws else ["juego", 2 if q > 40 else 1, f"Parado desde hace {q:.0f} s"] if q > 25 else ["juego", 0, f"Bien · turno {self.j.turnos} de esta noche"])
         return S
 
@@ -401,6 +422,8 @@ class Directo:
         if k == "quitar_jefe":
             if not j.r["jefes"]: return "No hay ningún jefe"
             q = j.r["jefes"].pop(0); j.guardar(); return f"@{q['user']} ya no es el jefe"
+        if k == "ia":
+            CFG["ia"] = not CFG.get("ia", True); (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); return "IA activada: el portero piensa cada respuesta" if CFG["ia"] else "IA apagada: contestan las frases de siempre"
         if k == "expres":
             CFG["expres"] = not self.expres; (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); return "Modo exprés activado: se nota desde el próximo turno" if self.expres else "Modo exprés desactivado: vuelven los turnos normales"
         if k == "despensa": j.r.update(comida=max(80, j.r["comida"]), defensa=max(80, j.r["defensa"])); j.guardar(); return "Comida y defensa al 80 % o más"
@@ -489,7 +512,7 @@ async def demo(d):
         if n % 11 == 0: u = f"demo_{random.choice(N)[5:]}{n}"; await d.comparte(u, u, "")
 
 
-ARREGLOS = {"expres", "reconectar", "recargar", "abrir", "voces", "probar_voz", "vaciar", "quitar_jefe", "despensa", "callar_avisos", "perdonar", "reiniciar", "meter", "primero", "dar", "sacar", "vetar"}
+ARREGLOS = {"expres", "ia", "reconectar", "recargar", "abrir", "voces", "probar_voz", "vaciar", "quitar_jefe", "despensa", "callar_avisos", "perdonar", "reiniciar", "meter", "primero", "dar", "sacar", "vetar"}
 
 
 def app(d):
@@ -525,7 +548,7 @@ def app(d):
                     try: d.avisa(await d.arregla(k, c))
                     except Exception as e: d.nota(f"[panel] {k}: {type(e).__name__} {str(e)[:120]}"); d.avisa("No ha funcionado. Copia el informe y mándamelo")
                 if k != "ver": await d.estado()
-                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "salud": d.salud(), "dice": d.dice[1] if time.time() - d.dice[0] < 7 else "", "vetados": len(d.j.r["vetados"]), "jefes": [q["user"] for q in d.j.r["jefes"]], "menu": CFG.get("menu_tiktok", False), "expres": d.expres, "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
+                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "salud": d.salud(), "dice": d.dice[1] if time.time() - d.dice[0] < 7 else "", "vetados": len(d.j.r["vetados"]), "jefes": [q["user"] for q in d.j.r["jefes"]], "menu": CFG.get("menu_tiktok", False), "expres": d.expres, "ia": CFG.get("ia", True), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
         finally: d.ws.discard(w)
         return w
 
@@ -616,7 +639,7 @@ async def main():
     print(f"\n  Refugio 24, versión {VERSION}\n  Escena:  http://127.0.0.1:{CFG['puerto']}/\n  Panel:   http://127.0.0.1:{CFG['puerto']}/panel.html\n\n  No cierres esta ventana negra mientras emites. Para apagar el programa, ciérrala.\n")
     if "--abrir" in sys.argv: await abrir(d)
     if d.j.cola: d.nota(f"[programa] Recuperada la cola: {len(d.j.cola)} personas")
-    d.arranca_juego(); await asyncio.gather(lee_rotulos(d), voces_nuevas(d), d.siempre(d.vigila), d.siempre(demo if DEMO else d.tiktok))
+    d.arranca_juego(); await asyncio.gather(lee_rotulos(d), voces_nuevas(d), d.ia.vigila(lambda: CFG.get("ia", True), lambda: not d.voz.baja and d.con != "conectado"), d.siempre(d.vigila), d.siempre(demo if DEMO else d.tiktok))
 
 if __name__ == "__main__":
     nace = time.time()
