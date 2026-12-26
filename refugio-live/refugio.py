@@ -50,15 +50,15 @@ class Voz:
         return f"/voz/{self.n}.wav", d / tono, tono
 
 
-VERSION = "26-dic-11"
+VERSION = "26-dic-12"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
-    ("puesto", "+1 puesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
-    ("grande", "+20 puestos", [8913], "Rosa grande", ICONO + "eb77ead5c3abb6da6034d3cf6cfeb438~tplv-obj.webp"),
-    ("primero", "El primero", [5585, 5660, 5924], "Confeti", ICONO + "cb4e11b3834e149f08e1cdcc93870b26~tplv-obj.webp"),
-    ("jefe", "Ser el jefe", [17962, 56589, 12333, 13737, 1462842], "Genio mágico", "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/3d306be32f7d6d52c4e74df15a063d45.png~tplv-obj.webp"),
-    ("zombis", "¡Horda!", [6267], "Corgi", ICONO + "148eef0884fdb12058d1c6897d1e02b9~tplv-obj.webp"),
-    ("horda", "¡Ejército!", [11046], "Galaxia", ICONO + "resource/79a02148079526539f7599150da9fd28.png~tplv-obj.webp")]
+    ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
+    ("grande", "+20\npuestos", [8913], "Rosa grande", ICONO + "eb77ead5c3abb6da6034d3cf6cfeb438~tplv-obj.webp"),
+    ("primero", "Pasas el\nprimero", [5585, 5660, 5924], "Confeti", ICONO + "cb4e11b3834e149f08e1cdcc93870b26~tplv-obj.webp"),
+    ("jefe", "Eres el\njefe", [17962, 56589, 12333, 13737, 1462842], "Genio mágico", "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/3d306be32f7d6d52c4e74df15a063d45.png~tplv-obj.webp"),
+    ("zombis", "Arrasa\nla cola", [6267], "Corgi", ICONO + "148eef0884fdb12058d1c6897d1e02b9~tplv-obj.webp"),
+    ("horda", "Llega el\nejército", [11046], "Galaxia", ICONO + "resource/79a02148079526539f7599150da9fd28.png~tplv-obj.webp")]
 
 
 def rotulos(datos=None):

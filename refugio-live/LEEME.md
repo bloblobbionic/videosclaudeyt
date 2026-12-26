@@ -25,6 +25,15 @@ El portero saluda por su nombre a los seguidores nuevos y a quien llega a 100, 5
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
+**Cómo piensa el portero** (todo en tu PC, sin inteligencia artificial de pago):
+- Entiende unos 110 temas y repite tu palabra: «llevo jamón», «soy bombero», «vengo de Murcia»… Distingue ofrecer de pedir: no es lo mismo «llevo pizza» que «quiero pizza».
+- Decide según lo que falta: con la muralla baja o la horda cerca, quien sabe defender entra casi siempre; con la despensa llena, un cocinero lo tiene más difícil.
+- Se acuerda de lo que cada uno le contó antes (hasta que cierras el programa) y relaciona a uno con el anterior.
+- No bromea ni rechaza a nadie por su país, su cuerpo, una discapacidad o una pérdida.
+- Los temas están en `frases.json`, apartado `categorias`: `si` es lo que tiene que decir la persona, `p` lo probable que es entrar, currar o fuera, y `{x}` la palabra que ha usado. Mandan los de arriba.
+
+**En pantalla:** arriba, comida, muralla y cuántos turnos faltan para la horda; a la izquierda, la cola con nombre y puesto (de cuatro en cuatro, los doce primeros). El título alterna con «Con cualquier regalo ¡entras seguro!».
+
 Nadie puede estar dos veces en la cola. En cuanto el portero contesta, esa persona, haya entrado o no, puede volver a escribir al instante.
 
 ## Regalos (`config.json`, en monedas)

@@ -65,11 +65,11 @@ for i in range(3000):
 def tasa(m):
     k = j(); s = 0
     for i in range(3000):
-        k.r["comida"] = 50; k.comentario(f"u{i}", "u", "", "quiero entrar porque me apetece mucho")
+        k.r.update(comida=50, defensa=50, gente=10); k.turnos = 0; k.comentario(f"u{i}", "u", "", "quiero entrar porque me apetece mucho")
         if m: k.regalo(f"u{i}", "u", "", "x", m)
         s += k.decidir(k.siguiente())["v"] in "ET"
     return s / 3000
-a = tasa(0); ok(.45 < a < .75, a); [ok(tasa(m) == 1, f"con {m} monedas entra siempre") for m in (1, 10, 100, 200)]
+a = tasa(0); ok(.4 < a < .75, a); [ok(tasa(m) == 1, f"con {m} monedas entra siempre") for m in (1, 10, 100, 200)]
 k = j(probabilidad_mordido=1)
 for t in ("quiero", "quiero entrar porque me han mordido", "quiero entrar porque soy puto", "no quiero entrar", "quiero entrar porque llueve"):
     for i in range(60): k.r["comida"] = 5; k.comentario("p", "p", "", t); k.regalo("p", "p", "", "Rosa", 1); d = k.decidir(x := k.siguiente(), "F" if i % 2 else None, avisa=i % 3 == 0); ok(d["v"] in "ET" and "{" not in d["frase"] and len(d["frase"]) < 190, (t, d)); k.atendido()
@@ -100,6 +100,31 @@ for i, t in T_.items():
 k = j(probabilidad_mordido=0); L = []
 for i in range(60): k.comentario("rep", "lucia_89", "", "quiero entrar porque llueve"); L.append(k.decidir(k.siguiente())["frase"]); k.atendido()
 ok(any("otra vez" in f.lower() or "repetido" in f.lower() or "ya " in f.lower() for f in L), "reconoce a quien vuelve"); ok("{" not in " ".join(L), L)
+# cabeza: entiende, decide según lo que hace falta, se acuerda y no se burla de lo que no toca
+def cat(t): return g.entiende(t)[0].get("id")
+for t, i in (("llevo jamón", "comida_trae"), ("quiero pizza", "antojo"), ("traigo un camión lleno de agua", "agua_trae"), ("tengo sed", "agua"), ("eres feo y tonto", "insulto"), ("soy un robot", "robot"), ("he robado un banco", "robar"), ("no me ha mordido nadie", "sano"), ("vengo de México", "origen"), ("vengo de trabajar", "trabajo"),
+             ("soy de Sevilla", "origen"), ("soy argentina", "nacion"), ("sé nadar", "sabe"), ("tengo 12 años", "edad"), ("mi abuela ha muerto", "duelo"), ("voy en silla de ruedas", "respeto"), ("me persigue Hacienda", "hacienda"), ("tengo una escopeta", "arma"), ("soy taxista", "vehiculo"), ("soy modelo", "artista"), ("quiero ser portero", "aspirante")): ok(cat(t) == i, (t, cat(t)))
+ok(g.entiende("llevo jamón y queso")[1] == "jamón" and g.entiende("vengo de Buenos Aires")[1] == "Buenos Aires", "palabra clave"); ok(eco("te traigo un regalo", 0) == "¿Que me traes un regalo?" and eco("te invoco", 0) == "", "eco")
+def V_(t, n_=300, **r):
+    k = j(probabilidad_mordido=0); L = []
+    for i in range(n_): k.r.update(comida=55, defensa=55, gente=9); k.r.update(r); k.turnos = 0; k.comentario(f"u{i}", "lucia_89", "", "quiero entrar porque " + t); L.append(k.decidir(k.siguiente())); k.atendido()
+    return L
+pct = lambda L, v: sum(d["v"] in v for d in L) / len(L)
+for t in ("soy bombero", "arreglo vallas", "tengo una escopeta"): ok(pct(V_(t, defensa=15), "ET") > .9 > pct(V_(t, defensa=95), "ET"), t)
+ok(pct(V_("sé cocinar", comida=10), "ET") > .85 and pct(V_("eres tonto"), "F") > .55 and pct(V_("no sé cocinar"), "F") > .25, "decide con criterio")
+ok(any("valla" in d["frase"] for d in V_("soy bombero", defensa=15)), "dice lo que falta")
+for t in ("mi padre ha muerto", "voy en silla de ruedas", "estoy embarazada", "soy colombiana", "vengo de Perú", "tengo depresión"):
+    k = j(probabilidad_mordido=1) if "Perú" not in t and "colomb" not in t else j(probabilidad_mordido=0)
+    for i in range(80): k.r.update(comida=55, gente=9); k.comentario(f"u{i}", "u", "", "quiero entrar porque " + t); d = k.decidir(k.siguiente()); ok(d["v"] in "ET", (t, d)); k.atendido()
+k = j(probabilidad_mordido=0); L = []
+for t in ["soy enfermera", "soy bombero"] * 60: k.r.update(comida=55, gente=9); k.comentario("a", "ana_1", "", "quiero entrar porque " + t); L.append(k.decidir(k.siguiente())["frase"]); k.atendido()
+ok(any("curabas gente" in f for f in L) and any("apagabas fuegos" in f for f in L), "se acuerda de lo que le contaste")
+k = j(probabilidad_mordido=0); L = []
+for i in range(80): k.r.update(comida=55, gente=9); k.comentario(f"u{i}", ("ana", "luis")[i % 2], "", "quiero entrar porque tengo un perro"); L.append(k.decidir(k.siguiente())["frase"]); k.atendido()
+ok(any("Ana" in f or "Luis" in f for f in L), "relaciona a uno con el anterior"); ok(V_("llevo jamón", 60)[0]["suma"].get("gente", 0) in (0, 1) and any(d["v"] == "E" and d["suma"].get("comida") == 5 for d in V_("llevo jamón", 60)), "lo que trae, suma")
+for q in g.F["categorias"]:
+    for v in "ETF":
+        for f in q.get(v, []): ok(f.count("|") in (0, 2) and (f.count("|") == 0 or f.split("|")[2] in ("comida", "defensa", "ambos")) and len(f.split("|")[0]) < 92 and ("{x}" not in f or "x" in q), (q["id"], f))
 D = []; fr = set()
 for s in range(30):
     k = Juego(C, semilla=s); ult = 0; t = 0

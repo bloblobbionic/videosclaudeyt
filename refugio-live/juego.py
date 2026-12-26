@@ -49,7 +49,8 @@ GIRO = {"tengo": "tienes", "soy": "eres", "estoy": "estás", "puedo": "puedes", 
         "necesito": "necesitas", "busco": "buscas", "vivo": "vives", "cocino": "cocinas", "conozco": "conoces", "odio": "odias", "amo": "amas", "perdi": "perdiste",
         "fui": "fuiste", "juego": "juegas", "corro": "corres", "canto": "cantas", "arreglo": "arreglas", "cultivo": "cultivas", "huyo": "huyes", "debo": "debes",
         "te": "me", "tu": "mi", "tus": "mis", "ti": "mí", "eres": "soy", "tienes": "tengo", "contigo": "conmigo", "estas": "estoy", "nos": "os", "nuestro": "vuestro", "nuestra": "vuestra",
-        "somos": "sois", "tenemos": "tenéis", "estamos": "estáis", "podemos": "podéis", "hemos": "habéis", "vamos": "vais", "queremos": "queréis"}
+        "somos": "sois", "tenemos": "tenéis", "estamos": "estáis", "podemos": "podéis", "hemos": "habéis", "vamos": "vais", "queremos": "queréis",
+        "doy": "das", "vendo": "vendes", "hablo": "hablas", "toco": "tocas", "pesco": "pescas", "coso": "coses", "programo": "programas", "duermo": "duermes", "pinto": "pintas", "bailo": "bailas", "invito": "invitas"}
 RARAS = re.compile("[\U0001D400-\U0001D7FF\uFF01-\uFF5E\u24B6-\u24E9\U0001F130-\U0001F149]+")      # letras decoradas
 CRISIS = re.compile(r"\bsuicid|\b(?:matarme|cortarme|ahorcarme|quitarme la vida)\b|(?<!no )quiero morir(?:me)?\b(?! de)")      # con esto no se bromea: no pasa por el portero
 SANO = re.compile(r"\b(?:quieren?|van? a|viene a|vienen a|intentan?|pueden?|podrian?|sin|antes de|para|iban?a?) (?:matarme|cortarme)\b|\b(?:morirme|matarme) de \w+")      # «los zombis quieren matarme», «morirme de hambre»
@@ -72,6 +73,8 @@ def eco(motivo, para):
     """el motivo dicho por el portero («tengo hambre» -> «¿Que tienes hambre?»), o '' si no es seguro que quede natural"""
     m = re.sub(r"[.!?¡¿…,;:\s]+$", "", motivo.strip()); p = m.split(); s = []
     if para or not p or len(p) > 7 or len(m) > 42 or re.search(r"[.!?;,]", m) or plano(p[0]) not in GIRO or plano(p[0]) in ("me", "mi", "mis", "yo", "conmigo"): return ""
+    if len(p) < 2 and plano(p[0]) in ("quiero", "soy", "tengo") or "te llamas" in plano(m): return ""
+    if plano(p[0]) == "te" and (len(p) < 2 or plano(p[1]) not in GIRO): return ""
     for i, w in enumerate(p):
         k = plano(w)
         if k in ("se", "sé") or i and k not in GIRO and plano(p[i - 1]) in ("y", "que", "no", "pero", "porque", "si", "cuando", "me") and re.search(r"[oéí]$|[aei]do$", w): return ""      # un verbo que no sé conjugar
@@ -109,10 +112,11 @@ class Juego:
     def __init__(self, cfg, archivo=None, semilla=None):
         self.cfg = cfg; self.rg = random.Random(semilla); self.archivo = archivo
         self.F = json.loads((AQUI / "frases.json").read_text("utf-8-sig"))
-        for c in self.F["categorias"]: c["re"] = re.compile(c["si"]); c["nom"] = re.compile(rf"\b(?:{c['n']})\b", re.I) if c.get("n") else None
+        for c in self.F["categorias"]: c["re"] = re.compile(c["si"]); c["nom"] = re.compile(rf"\b(?:{c['n']})\b", re.I) if c.get("n") else None; c["cap"] = re.compile(c["x"]) if c.get("x") else None
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.actual = ""                                         # a quién está atendiendo el portero
         self.cola, self.vecinos, self.saldo, self.usadas, self.visitas, self.dicho = [], [], {}, {}, {}, {}      # visitas y dicho: cuántas veces ha venido cada uno y con qué excusas
+        self.memo = {}; self.previo = ("", "")                   # qué le contó cada uno la última vez y cómo acabó; de qué iba la persona anterior
         self.pagados = set()                                     # quién ha regalado algo y todavía no ha usado su entrada segura
         self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
         self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": "", "victorias": 0}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
@@ -255,46 +259,81 @@ class Juego:
         u = self.usadas.setdefault(clave, []); f = self.rg.choice([o for o in ops if o not in u] or ops); u.append(f); del u[:-max(1, len(ops) * 3 // 4)]
         return f
 
+    def entiende(self, motivo):
+        """-> (de qué va, la palabra clave tal como la ha escrito). Las categorías más concretas van primero en frases.json"""
+        m = plano(motivo); c = next((q for q in self.F["categorias"] if q["re"].search(m)), None) if m else None
+        g = c["cap"].search(llano(motivo)) if c and c["cap"] else None; x = motivo[g.start(1):g.end(1)].lower() if g else ""
+        return c or {}, " ".join(w[:1].upper() + w[1:] if w not in ("de", "la") else w for w in x.split()) if c and c["id"] == "origen" else x
+
+    def hace_falta(self, ef):
+        """-> (qué falta o sobra, cuánto pesa cada veredicto) según la despensa, la muralla y lo que queda para la horda"""
+        r = self.r; k = ef if ef != "ambos" else "comida" if r["comida"] <= r["defensa"] else "defensa"; quedan = self.cfg["turnos_por_noche"] - self.turnos
+        if r[k] < 30: return k, (1.1, 1.5, .25)
+        if k == "defensa" and quedan <= 2 and r[k] < 70: return "noche", (1, 1.6, .3)
+        return ("sobra_" + k, (1, .7, 1.6)) if r[k] > 82 else ("", (1, 1, 1))
+
     def decidir(self, x, orden=None, calla=False, avisa=False):
-        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo. Quien ha pagado entra siempre (E o T)"""
+        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo. Quien ha pagado entra siempre (E o T).
+        Pesa lo que ofrece esa persona, lo que le falta al refugio, lo que contó la última vez y lo que ha dicho la anterior"""
         pago = self.ha_pagado(x); orden = None if pago and orden == "F" else orden
-        rg, F, r = self.rg, self.F, self.r; m = plano(x.motivo); cat = next((q for q in F["categorias"] if q["re"].search(m)), None) if m else None      # las más concretas van primero en frases.json
-        c = cat or {}; of, ef = c.get("oficio"), c.get("efecto"); g = F["generico"]; dicho = self.dicho.setdefault(x.uid, set()) if x.uid else set()
+        rg, F, r = self.rg, self.F, self.r; m = plano(x.motivo); c, cosa = self.entiende(x.motivo); u = self.hablado(x.user); u = u[:1].upper() + u[1:]
+        of, ef = c.get("oficio"), c.get("efecto"); g = F["generico"]; dicho = self.dicho.setdefault(x.uid, set()) if x.uid else set(); memo = self.memo.get(x.uid) if x.uid else None; ctx = ""
+        torpe = bool(of) and bool(re.search(r"\bno (?:se|puedo|sirvo|soy)\b", m)); util = "" if torpe else c.get("trae") or ef
         if not of: of, ef = self.elige("oficios", g["oficios"])
+        vale_ = lambda L: [f for f in L or [] if ("{x}" not in f or cosa) and ("{u}" not in f or u != "Alguien")]
         if orden: v, k, L = orden, "jefe." + orden, F["jefe"][orden]
-        elif not pago and c.get("id") != "mordisco" and rg.random() < self.cfg["probabilidad_mordido"]: v, k, L = "M", "mordido", F["mordido"]
+        elif not pago and c.get("id") not in ("mordisco", "sano", "embarazo", "duelo", "respeto") and rg.random() < self.cfg["probabilidad_mordido"]: v, k, L = "M", "mordido", F["mordido"]
         elif not m: v = rg.choice("ET" if pago else "ETFF"); k, L = "sin." + v, F["sin_motivo"][v]
         else:
-            pesos = [15, 65, 20] if c.get("oficio") else [40, 25, 35]
-            if r["comida"] < 12 and not c.get("efecto"): pesos = [10, 15, 75]
+            pesos = [30, 35, 35] if torpe else c.get("p") or [40, 25, 35]
+            if util: ctx, q = self.hace_falta(util); pesos = [a * b for a, b in zip(pesos, q)]
+            elif r["comida"] < 12 and pesos[2]: pesos = [10, 15, 75]; ctx = "poca_comida_F"
+            elif r["gente"] > 45: pesos = [pesos[0], pesos[1], pesos[2] * 1.3]; ctx = "lleno"
             if c.get("id") == "censura": pesos = [0, 35, 65]
-            if pago: pesos[2] = 0
-            v = rg.choices("ETF", pesos)[0]; k, L = f"{c.get('id')}.{v}", c.get(v)
+            if pago: pesos = [pesos[0], pesos[1], 0]
+            v = rg.choices("ETF", pesos)[0]; k, L = ("no_sabe." + v, F["no_sabe"][v]) if torpe else (f"{c.get('id')}.{v}", vale_(c.get(v)))
             if v == "F" and m in dicho and rg.random() < .6: k, L = "misma", F["misma"]
             elif v == "F" and r["comida"] < 12 and rg.random() < .6: k, L = "sin_comida", F["sin_comida"]
-            elif not L or rg.random() < .12: k, L = "generico." + v, g[v]
-        dicho.add(m); f = self.elige(k, L)
+            elif not L or not c.get("p") and rg.random() < .08: k, L = "generico." + v, g[v]
+        dicho.add(m); f = self.elige(k, L).replace("{x}|", cosa[:26] + "|"); suyo = "{x}" in f
         if "|" in f: f, of, ef = f.split("|")              # frase con puesto propio
-        f = f.replace("{o}", of); f = re.sub(r"\ba el\b", "al", f)
+        f = f.replace("{o}", of).replace("{x}", cosa).replace("{u}", u); f = re.sub(r"\ba el\b", "al", f); f = re.sub(r"^(\W*)(\w)", lambda a: a[1] + a[2].upper(), f)
         if v != "M" and not orden:                          # apertura + broma + cierre
-            fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, F["cierra"][v]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para)
+            fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, F["cierra"][v]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = suyo or f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para); largo = 108
             if avisa or pago and not calla and rg.random() < .4: ini = self.elige("pagado", F["pagado"])
             elif calla: ini = self.elige("calla", F["jefe_calla"])
-            elif k == "misma": pass
+            elif k == "misma" or c.get("id") in ("duelo", "respeto"): pass      # con una pérdida o con cómo es alguien no se bromea
+            elif memo and rg.random() < .75: ini = self.recuerda(memo, c, v); largo = 135
+            elif c.get("id") == self.previo[0] and self.previo[1] not in ("", "alguien", self.hablado(x.user)) and c["id"] not in ("deseo", "censura") and rg.random() < .5: a = self.previo[1]; ini = self.elige("previo", F["previo"]).replace("{a}", a[:1].upper() + a[1:]); largo = 125
+            elif ctx and (v == "F") == (ctx in ("poca_comida_F", "lleno") or ctx.startswith("sobra_")) and rg.random() < .6: ini = self.elige("ctx." + ctx, F["contexto"][ctx]); largo = 125
             elif n > 1 and x.uid and rg.random() < .5: ini = self.elige("vuelve", F["vuelve"])
-            elif nom and not preg and rg.random() < .5: ini = f"¿{nom[0][:1].upper() + nom[0][1:]}?"
-            elif q and rg.random() < .35: ini = q
-            elif rg.random() < .2: ini = self.elige("abre", F["abre"])
+            elif nom and not preg and rg.random() < .55: ini = f"¿{nom[0][:1].upper() + nom[0][1:]}?"
+            elif q and rg.random() < .4: ini = q
             elif x.uid and rg.random() < .2: ini = self.elige("abre_nombre", F["abre_nombre"])
-            ini = ini.replace("{u}", self.hablado(x.user)).replace("{n}", str(n))
-            if len(ini) + len(f) + len(fin) > 108 and not calla and not avisa: ini = ""
+            elif rg.random() < .16: ini = self.elige("abre", F["abre"])
+            ini = ini.replace("{u}", u).replace("{n}", str(n))
+            if len(ini) + len(f) + len(fin) > largo and not calla and not avisa:
+                if len(ini) + len(f) <= largo and largo > 108 and v != "T": fin = ""      # antes que perder el recuerdo, se queda sin coletilla
+                else: ini = ""
             f = f"{ini} {f}{fin}".strip()
-        f = re.sub(r"^(\W*)(\w)", lambda a: a[1] + a[2].upper(), f)
+        f = re.sub(r"(^\W*|[.!?] [¿¡]?)(\w)", lambda a: a[1] + a[2].upper(), f)
+        if x.uid:
+            if len(self.memo) > 4000: self.memo = dict(list(self.memo.items())[-2000:])
+            self.memo[x.uid] = {"v": v, "antes": "" if torpe else c.get("antes", ""), "of": of}
+        self.previo = (c.get("id", "-"), self.hablado(x.user) if x.uid else "")
         # efecto en el refugio
+        a = dict(r)
         if v in "ET": r["gente"] += 1
         if v == "T": self.sumar(**{"comida": {"comida": 9}, "defensa": {"defensa": 8}, "ambos": {"comida": 5, "defensa": 4}}[ef])
+        elif v == "E" and c.get("trae"): self.sumar(**{"comida": {"comida": 5}, "defensa": {"defensa": 5}, "ambos": {"comida": 3, "defensa": 3}}[c["trae"]])      # entra con lo que trae
         self.orden = None
-        return {"v": v, "frase": f, "oficio": of if v == "T" else "", "pago": pago}
+        return {"v": v, "frase": f, "oficio": of if v == "T" else "", "pago": pago, "suma": {k: r[k] - a[k] for k in ("gente", "comida", "defensa") if r[k] != a[k]}}
+
+    def recuerda(self, memo, c, v):
+        """lo que el portero recuerda de la última vez que habló con esa persona"""
+        M = self.F["memoria"]; a, b = memo["antes"], c.get("antes")
+        if a and b and a != b: return self.elige("m.cambia", M["cambia"]).replace("{a}", a)
+        k = memo["v"] if memo["v"] != "F" or v != "F" else "F_F"; return self.elige("m." + k, M[k]).replace("{b}", memo["of"])
 
     def toca_noche(self): return self.turnos >= self.cfg["turnos_por_noche"]
 
@@ -320,7 +359,7 @@ class Juego:
 
     def estado(self):
         r = self.r
-        return {"t": "estado", "dia": r["dia"], "record": r["record"], "gente": r["gente"], "comida": r["comida"], "defensa": r["defensa"], "cola": self.visibles(), "total": len(self.cola),
+        return {"t": "estado", "dia": r["dia"], "record": r["record"], "gente": r["gente"], "comida": r["comida"], "defensa": r["defensa"], "cola": self.visibles(), "lista": [{"user": x.user, "vip": x.vip, "sube": x.sube} for x in self.cola[:12]], "total": len(self.cola),
                 "jefe": {"user": j["user"], "turnos": j.get("turnos", 1), "foto": j.get("foto", ""), "sprite": j.get("sprite", 0), "mas": len(r["jefes"]) - 1} if (j := self.manda()) else None, "victorias": r.get("victorias", 0), "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
 
     def guardar(self):
