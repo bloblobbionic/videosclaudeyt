@@ -196,16 +196,13 @@ class Juego:
         real, monedas = monedas, vale(monedas); jefe = next((q for q in self.r["jefes"] if q["uid"] == uid), None)
         if vale(monedas if unidad is None else unidad) >= R["horda"]:      # un solo regalo de 1000 o más (Galaxia); una racha de regalos pequeños no llama al ejército
             return {**a, "tipo": "galaxia", "titulo": "¡GALAXIA!", "sub": "¡Llega el ejército a salvar el refugio!"}
+        if vale(monedas if unidad is None else unidad) >= R["zombis"]:     # un solo regalo de 300 o más (Corgi): la horda que arrasa la cola; varios regalos sumados son mandato de jefe
+            return {**a, "tipo": "zombis", "titulo": "¡HORDA GIGANTE!", "sub": "¡Va directa a por la cola!"}
         if monedas >= R["jefe"]:
             t = R["turnos_de_jefe"] * (monedas // R["jefe"])
             if jefe: jefe["turnos"] = jefe.get("turnos", 0) + t; jefe["callado"] = 0
             else: self.r["jefes"].append({"uid": uid, "arroba": user.lower(), "user": n, "callado": 0, "turnos": t, "foto": a["foto"], "sprite": zlib.crc32(uid.encode()) % SPRITES})
             self.guardar(); return {**a, "tipo": "jefe", "titulo": f"¡{t} TURNOS MÁS!" if jefe else "¡NUEVO JEFE!", "sub": f"Decides {t} turnos: escribe SÍ, NO o CURRA"}
-        if monedas >= R["suministros"]:                          # comida y defensa para todos, y quien la manda pasa el primero
-            self.sumar(25, 25)
-            if x: self.adelantar(x, R["primero"])
-            else: self.saldo[uid] = R["primero"]
-            return {**a, "tipo": "caja", "titulo": "¡CAJA DE SUMINISTROS!", "sub": "¡Y pasa el primero!" if x else "Escribe «quiero entrar porque…» y pasas el primero"}
         if monedas >= R["primero"]:                              # el VIP: pasa el primero, y si aún no está en la cola entra el primero
             if x: self.adelantar(x, monedas)
             else: self.saldo[uid] = self.saldo.get(uid, 0) + monedas
@@ -302,6 +299,11 @@ class Juego:
         """una Galaxia trae al ejército: esta partida se gana y empieza otra en el día 1. La cola, los pases, los jefes y el récord se quedan"""
         r = self.r; out = {"quien": user, "dia": r["dia"], "salvados": r["gente"], "aviso": self.frase_aviso("ejercito", user), "final": self.frase_aviso("victoria", user), "otra": self.frase_aviso("otra", user)}
         r["record"] = max(r["record"], r["dia"]); r["victorias"] = out["victorias"] = r.get("victorias", 0) + 1; self.turnos = 0; r.update(dia=1, gente=6, comida=55, defensa=45); self.guardar(); return out
+
+    def arrasa(self, user):
+        """un Corgi suelta la horda gigante: no queda nadie en la cola, tampoco quien había pagado por adelantar. Todos pueden volver a escribir al instante; los pases sin usar, los jefes, el día y la despensa siguen"""
+        n = len(self.cola); self.cola.clear(); self.vecinos.clear(); self.rellenar(); self.guardar()
+        return {"quien": user, "n": n, "aviso": self.frase_aviso("arrasa", user), "final": self.frase_aviso("arrasada", user)}
 
     def estado(self):
         r = self.r

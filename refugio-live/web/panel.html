@@ -24,7 +24,7 @@ textarea{width:100%;height:200px;font:13px monospace;background:#0004;color:inhe
 <h2>Arreglar a una persona</h2>
 <div class="f"><input id="quien" placeholder="@usuario (o pulsa un nombre de la cola)" aria-label="Usuario"><input id="motivo" placeholder="Su motivo (opcional)" aria-label="Motivo"></div>
 <div class="f"><button data-k="meter">Meter en la cola</button><button data-k="primero">Poner el primero</button><button data-k="sacar">Sacar de la cola</button><button data-k="vetar" class="r" data-seguro>Expulsar</button></div>
-<div class="f"><span>Regalo que no ha contado:</span><select id="monedas" aria-label="Monedas"><option value="1">1 · Rosa</option><option value="10">10 · Rosa grande</option><option value="100">100 · el primero</option><option value="200">200 · caja y primero</option><option value="299">299 · jefe</option><option value="1000">1000 · ejército</option></select><button data-k="dar">Dárselo</button></div>
+<div class="f"><span>Regalo que no ha contado:</span><select id="monedas" aria-label="Monedas"><option value="1">1 · Rosa</option><option value="10">10 · Rosa grande</option><option value="100">100 · el primero</option><option value="200">200 · jefe</option><option value="299">299 · horda que arrasa la cola</option><option value="1000">1000 · ejército</option></select><button data-k="dar">Dárselo</button></div>
 
 <h2>Arreglar el juego</h2>
 <div class="f"><button data-k="quitar_jefe" id="qj">Quitar al jefe</button><button data-k="despensa">Llenar comida y defensa</button><button data-k="callar_avisos">Borrar avisos pendientes</button><button data-k="perdonar" id="pe">Perdonar expulsados</button><button data-k="vaciar" class="r" data-seguro>Vaciar la cola</button></div>
@@ -36,7 +36,7 @@ textarea{width:100%;height:200px;font:13px monospace;background:#0004;color:inhe
 <h2>Precios</h2><div class="f"><button data-k="menu" id="mt"></button></div>
 <h2>Pruebas (salen en el directo)</h2>
 <div class="f"><input id="u" value="prueba" aria-label="Usuario de prueba"><input id="t" value="quiero entrar porque sé cocinar" aria-label="Comentario de prueba"><button id="cb">Probar comentario</button></div>
-<div class="f"><span>Regalo:</span><button data-m="1">1</button><button data-m="10">10</button><button data-m="100">100</button><button data-m="200">200</button><button data-m="299">299</button><button data-m="1000">1000 (ejército)</button></div>
+<div class="f"><span>Regalo:</span><button data-m="1">1</button><button data-m="10">10</button><button data-m="100">100</button><button data-m="200">200 (jefe)</button><button data-m="299">299 (arrasa la cola)</button><button data-m="1000">1000 (ejército)</button></div>
 <div class="f"><span>Aviso:</span><button data-c="sigue">Seguidor</button><button data-c="comparte">Compartido</button><button data-c="gustos">100 likes de una persona</button><button data-c="likes">Caja de likes</button></div>
 <script>
 const $ = i => document.getElementById(i), todos = (q, f) => document.querySelectorAll(q).forEach(f); let w, ultimo = 0, firma = '';

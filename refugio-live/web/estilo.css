@@ -52,4 +52,5 @@
 .rg.mil b{font-size:33px}.rg.mil img{width:46px;height:46px}
 /* la Galaxia: cartel y cielo de espacio, y el ejército */
 #aviso.galaxia{background:radial-gradient(circle at 8% 20%,#fff 0 3px,#0000 4px),radial-gradient(circle at 92% 16%,#fff 0 4px,#0000 5px),radial-gradient(circle at 95% 72%,#fff 0 3px,#0000 4px),radial-gradient(circle at 5% 86%,#fff 0 4px,#0000 5px),linear-gradient(135deg,#2b1a7a,#a62fc4 55%,#ff5fa2)}#aviso.galaxia #ausr,#aviso.galaxia #asub{color:#fff}#aviso.galaxia #atit{font-size:120px}
+#aviso.zombis{background:linear-gradient(135deg,#1d3b12,#4f8f1c 60%,#b3261e)}#aviso.zombis #ausr,#aviso.zombis #asub{color:#fff}#aviso.zombis #atit{font-size:96px}#noche.larga div{font-size:116px;white-space:nowrap}
 .gal #noche div{-webkit-text-stroke-color:#5a1fb0}.gal #rojo{background:radial-gradient(#6a24f000 34%,#5a1ed89e)!important}

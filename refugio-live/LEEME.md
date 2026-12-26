@@ -33,11 +33,11 @@ Nadie puede estar dos veces en la cola. En cuanto el portero contesta, esa perso
 | 1 | Avanza un puesto por moneda |
 | 10 | Rosa grande: avanza 20 puestos de golpe (dos Rosas grandes, 40). Con menos de 100 monedas no se pasa del puesto 4 (`tope`): los tres primeros son para el VIP o para quien llega esperando |
 | 100 | Es el VIP: animación con corona y pasa el primero (detrás de quien ya pagó) |
-| 200 | Caja de suministros (comida y defensa para todos) y además pasa el primero |
-| 300 | Jefe 5 turnos: su personaje sube a la garita con su nombre y decide escribiendo SÍ, NO o CURRA |
+| 200 | Jefe 5 turnos: su personaje sube a la garita con su nombre y decide escribiendo SÍ, NO o CURRA |
+| 300 | Corgi: una horda gigante de zombis arrasa la cola. No queda nadie, tampoco quien había pagado por adelantar, y todos pueden volver a escribir al instante. Los pases sin usar, los jefes y el día siguen. Tiene que ser un solo regalo de 299 o más; varios sumados cuentan como mandato de jefe |
 | 1000 | Galaxia: llega el ejército, salva a los supervivientes, se gana la partida y empieza otra en el día 1 (la cola, los jefes y el récord siguen). Tiene que ser un solo regalo de 1000 o más; varios que sumen 1000 no cuentan |
 
-El dibujo y el nombre del regalo se leen de la lista oficial de TikTok al arrancar y valen justo ese precio. Para elegir otro, añade a `config.json` por ejemplo `"rotulos": { "suministros": "Medalla de oro" }`.
+El dibujo y el nombre del regalo se leen de la lista oficial de TikTok al arrancar y valen justo ese precio. Para elegir otro, añade a `config.json` por ejemplo `"rotulos": { "jefe": "Medalla de oro" }`.
 
 Los regalos de 99, 199 y 299 cuentan como 100, 200 y 300.
 

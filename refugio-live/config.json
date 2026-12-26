@@ -12,11 +12,11 @@
     "grande": 10,
     "puestos_grande": 20,
     "primero": 100,
-    "suministros": 200,
-    "jefe": 300,
+    "jefe": 200,
     "turnos_de_jefe": 5,
+    "zombis": 300,
     "horda": 1000
   },
-  "precios": 7,
+  "precios": 8,
   "voz": { "portero": "es_ES-davefx-medium", "gente": "es_ES-sharvard-medium" }
 }
