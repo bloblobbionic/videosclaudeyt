@@ -118,6 +118,7 @@ const MSG = {
     const n = ++nJefe; di(m.voz, 'portero'); gestoP('p', 1); if (jefe) pon(jefe, 'T', m.seg); plano({ x: 790, y: 1000, z: 1.36, e: .025 }, 4);
     const pinta = s => { if (n !== nJefe || !boca.classList.contains('g') && s < m.seg) return; if (s <= 0) { boca.className = ''; return; } bocadillo('g v', `${m.quien}, escribe SÍ, NO o CURRA (${s})`); if (s < m.seg && s % 6 === 0) { const L = [DOS, { x: 505, y: 1180, z: 1.4 }, { x: 790, y: 1000, z: 1.45 }]; plano(L[(s / 6) % 3], 3); if (frentePers) pon(frentePers, elige(['r', 'k', 'r']), 2.2); } dentroDe(1, () => pinta(s - 1)); }; pinta(m.seg);
   },
+  prisa(m) { di(m.voz, 'portero'); gestoP(elige(['r', 'p', 't']), m.voz.dur); plano({ ...GARITA, e: .03 }, 5); },      // el portero le mete prisa al jefe; la cuenta atrás sigue en pantalla
   veredicto(m) {
     const a = gente.get(m.id) || frentePers, D = m.voz.dur, quien = m.jefe ? 'jefe' : 'portero'; bocadillo('v' + (m.jefe ? ' j' : ''), m.voz.texto, m.jefe && `@${m.jefe} decide:`); di(m.voz, quien);
     if (m.jefe) { if (jefe) jefe.gestoFin = 0; } else gestoP(elige(['p', 'r', 'l', 't', 'p', 'r']), Math.min(1.3, D * .5));

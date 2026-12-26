@@ -91,6 +91,7 @@
   "ejercito": ["¡Es el ejército! ¡Lo ha llamado {u}!", "¡Tanques! ¡Soldados! ¡Gracias, {u}!"],
   "victoria": ["¡Hemos ganado! ¡{u} ha salvado a todo el refugio!", "¡Salvados! ¡Un monumento para {u}!"],
   "otra": ["Este refugio ya está a salvo. ¡Vamos a por el siguiente!", "¡Nuevo refugio, misma barrera, mismo bigote! ¡Día uno!"],
+  "prisa": ["¡{u}, que se enfría la sopa!", "¿{u}? ¡Que es para hoy!", "¡{u}, que nos dan las uvas!", "Tic, tac, {u}. ¿Sí, no o a currar?", "¡Decide, {u}, que me salen canas en el bigote!", "¡{u}, que la cola gruñe!"],
   "decide": ["¿Qué hacemos, {u}?", "Tú mandas, {u}. ¿Entra?", "{u}, ¿sí, no o a currar?", "Te toca, {u}. ¿Le abrimos?", "¿Veredicto, {u}?"],
   "jefe": ["¡Atención! Ahora manda {u}. ¡Firmes!", "¡Desde ahora manda {u}! Le dejo mi garita.", "¡Cambio de guardia! ¡La garita es de {u}!"],
   "varios": ["¡Llueven regalos! ¡Gracias a todos!", "¡Madre mía, cuántos regalos! ¡Gracias!"],

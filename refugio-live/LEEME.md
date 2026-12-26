@@ -31,7 +31,7 @@ Nadie puede estar dos veces en la cola. En cuanto el portero contesta, esa perso
 | Monedas | Efecto |
 |---|---|
 | 1 | Avanza un puesto por moneda |
-| 10 | Rosa grande: avanza 20 puestos de golpe (dos Rosas grandes, 40) |
+| 10 | Rosa grande: avanza 20 puestos de golpe (dos Rosas grandes, 40). Con menos de 100 monedas no se pasa del puesto 4 (`tope`): los tres primeros son para el VIP o para quien llega esperando |
 | 100 | Es el VIP: animación con corona y pasa el primero (detrás de quien ya pagó) |
 | 200 | Caja de suministros (comida y defensa para todos) y además pasa el primero |
 | 300 | Jefe 5 turnos: su personaje sube a la garita con su nombre y decide escribiendo SÍ, NO o CURRA |
@@ -41,7 +41,7 @@ El dibujo y el nombre del regalo se leen de la lista oficial de TikTok al arranc
 
 Los regalos de 99, 199 y 299 cuentan como 100, 200 y 300.
 
-El portero pregunta al jefe en cada turno y espera hasta 25 segundos (`espera_jefe_seg` en `config.json`) a que escriba SÍ, NO o CURRA en el chat. Cada decisión suya gasta un turno. Si hay varios jefes, van por orden. Si uno deja pasar dos turnos sin contestar, decide el portero y no se le gastan turnos hasta que vuelva a escribir.
+El portero pregunta al jefe en cada turno y espera hasta 15 segundos (`espera_jefe_seg` en `config.json`) a que escriba SÍ, NO o CURRA en el chat; a mitad le mete prisa. Cada decisión suya gasta un turno. Si hay varios jefes, van por orden. Si uno deja pasar dos turnos sin contestar, decide el portero y no se le gastan turnos hasta que vuelva a escribir.
 
 **Menú de regalos de TikTok:** en LIVE Studio, *Herramientas → Favorito del público* pone en pantalla los regalos que se pueden tocar. Al usarlo, pulsa en el panel *Precios: cambiar a los de TikTok*: el juego quita los suyos y deja vacío su hueco, justo debajo de «quiero entrar porque…».
 

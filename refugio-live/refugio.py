@@ -43,7 +43,7 @@ class Voz:
         return f"/voz/{self.n}.wav", d / tono, tono
 
 
-VERSION = "26-dic-1"
+VERSION = "26-dic-2"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1 puesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -214,10 +214,15 @@ class Directo:
         d = None if jefe else j.decidir(x); hecho["suma"] = {k: j.r[k] - antes[k] for k in ("gente", "comida", "defensa")} if d else {}; g = None if jefe else asyncio.create_task(self.di(d["frase"], prisa=prisa))
         await self.espera(.75 + voz["dur"] + .15)
         if jefe:
-            seg = CFG.get("espera_jefe_seg", 25); u = jefe["user"]; v = None if j.orden else await self.di(j.frase_aviso("decide", u))
+            seg = CFG.get("espera_jefe_seg", 15); u = jefe["user"]; v = None if j.orden else await self.di(j.frase_aviso("decide", u))
             if v: await self.manda({"t": "espera_jefe", "quien": f"@{u}", "seg": seg, "voz": v})
             fin = time.time() + seg; habla = time.time() + (v["dur"] + .2 if v else 0)      # TikTok va con varios segundos de retraso: hay que darle tiempo
-            while time.time() < fin and not (j.orden and time.time() > habla) and not self.salta.is_set(): await asyncio.sleep(.1)
+            mitad = fin - seg / 2
+            while time.time() < fin and not (j.orden and time.time() > habla) and not self.salta.is_set():
+                await asyncio.sleep(.1)
+                if not j.orden and time.time() > max(mitad, habla):      # a mitad de la espera, el portero le mete prisa (una vez)
+                    mitad = float("inf"); v = await self.di(j.frase_aviso("prisa", u), prisa=True)
+                    if not j.orden and not self.salta.is_set(): habla = time.time() + v["dur"] + .2; await self.manda({"t": "prisa", "voz": v})
             self.corte()
             orden = j.orden
             if not orden: jefe["callado"] += 1

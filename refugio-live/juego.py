@@ -153,7 +153,8 @@ class Juego:
 
     def adelantar(self, x, monedas):
         C = self.cola; i = C.index(x); vip = monedas >= self.cfg["regalos"]["primero"]
-        j = max(0 if vip else i - self.puestos(monedas), sum(q.vip for q in C[:i]))      # quien pagó por ser el primero conserva su sitio
+        tope = self.cfg["regalos"].get("tope", 4) - 1      # los regalos de menos de 100 no pasan del puesto 4: los tres primeros son para el VIP o para quien llega esperando
+        j = max(0 if vip else max(tope, i - self.puestos(monedas)), sum(q.vip for q in C[:i]))      # quien pagó por ser el primero conserva su sitio
         C.insert(min(i, j), C.pop(i)); x.vip |= vip; return i - C.index(x)
 
     def regalo(self, uid, user, foto, regalo, monedas, unidad=None):
@@ -180,9 +181,9 @@ class Juego:
             return {**a, "tipo": "vip", "titulo": "¡VIP!", "sub": ("¡Pasa el primero!" if x is self.cola[0] else f"¡Pasa al puesto {self.cola.index(x) + 1}!") if x else "Escribe «quiero entrar porque…» y pasas el primero"}
         if x:
             p = self.adelantar(x, monedas); k = self.cola.index(x) + 1
-            return {**a, "tipo": "avanza" if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "titulo": f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {real} moneda{'s' * (real != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Eres el número {k} de la cola"}
+            return {**a, "tipo": "avanza" if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "titulo": f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {real} moneda{'s' * (real != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Con {R['primero']} vas el primero"}
         self.saldo[uid] = self.saldo.get(uid, 0) + monedas
-        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else f"avanzas {self.puestos(s)}")}
+        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else f"avanzas hasta {self.puestos(s)}")}
 
     def like(self, n):
         self.likes += n; m = self.cfg["likes_por_caja"]

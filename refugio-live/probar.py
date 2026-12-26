@@ -15,7 +15,7 @@ ok(eco("tengo mi perro", 0) == "¿Que tienes tu perro?", "eco"); ok(eco("tengo m
 for i in range(6): g.comentario(f"a{i}", f"a{i}", "", "quiero entrar porque sí")
 U = lambda: [x.uid for x in g.cola]
 ok(g.comentario("a1", "a1", "", "quiero entrar porque sí") == "ya en cola", "doble")
-g.regalo("a4", "a4", "", "Rosa", 2); ok(U() == ["a0", "a1", "a4", "a2", "a3", "a5"], U())
+g.regalo("a4", "a4", "", "Rosa", 2); ok(U() == ["a0", "a1", "a2", "a4", "a3", "a5"], U()); ok(g.regalo("a2", "a2", "", "Rosa", 1)["tipo"] == "siguiente" and U()[2] == "a2", "el tercero no adelanta con menos de 100")
 g.regalo("a5", "a5", "", "x", 100); g.regalo("a3", "a3", "", "x", 100); ok(U()[:2] == ["a5", "a3"], U())
 ok(g.regalo("z", "z", "", "x", 100)["tipo"] == "vip", "vip sin estar en la cola"); g.comentario("z", "z", "", "quiero entrar porque sí"); ok(U()[:3] == ["a5", "a3", "z"], U())
 ok(g.regalo("a0", "a0", "", "x", 298)["tipo"] == "caja" and not g.r["jefes"], "298 no llega a jefe")
@@ -46,7 +46,7 @@ for _ in range(3):
 # Rosa grande: 10 monedas = 20 puestos
 g = j(); [g.comentario(f"c{i}", f"c{i}", "", "quiero entrar porque sí") for i in range(70)]
 for m, n_ in ((1, 1), (9, 9), (10, 20), (11, 21), (20, 40), (30, 60), (35, 65), (99, 0), (98, 188)): ok(g.puestos(m) == n_ or m == 99, (m, g.puestos(m)))
-a = g.regalo("c30", "c30", "", "Rosa grande", 10); ok(U()[10] == "c30" and a["n"] == 20 and a["tipo"] == "avanza", "sube 20 puestos"); a = g.regalo("c5", "c5", "", "Rosa grande", 10); ok(U()[0] == "c5" and a["n"] == 5, "si hay menos de 20 delante, sube los que hay")
+a = g.regalo("c30", "c30", "", "Rosa grande", 10); ok(U()[10] == "c30" and a["n"] == 20 and a["tipo"] == "avanza", "sube 20 puestos"); a = g.regalo("c5", "c5", "", "Rosa grande", 10); ok(U()[3] == "c5" and a["n"] == 2, (U()[:6], a)); g.regalo("c9", "c9", "", "x", 98); ok(U()[3] == "c9", "con menos de 100 nadie pasa del puesto 4"); g.regalo("c9", "c9", "", "x", 99); ok(U()[0] == "c9", "con 99 o 100, el primero")
 a = g.regalo("nueva", "nueva", "", "Rosa grande", 10); ok(a["tipo"] == "pase" and "20" in a["sub"], a); g.comentario("nueva", "nueva", "", "quiero entrar porque sí"); ok(U().index("nueva") == 50, "el pase guarda los 20 puestos"); g.cola = [x for x in g.cola if x.uid != "nueva"][:40]; g.regalo("c25", "c25", "", "x", 100)
 for i in range(3000):
     u = g.rg.choice(U()); n0 = U().index(u); vip = [x.uid for x in g.cola if x.vip]; g.regalo(u, u, "", "x", g.rg.choice((1, 3, 10, 29, 30, 60)) if i % 40 else 100)
