@@ -57,6 +57,9 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1`
 - `arte/`: escena 3D original. `node arte/render.js <three> <capas>` y `python arte/empaquetar.py <capas> web/arte`.
 
+## Si no entran los comentarios
+El panel dice cuántos comentarios, regalos y likes ha mandado TikTok y hace cuánto llegó el último comentario. Si TikTok deja de mandar comentarios, el programa abre otra conexión solo. Prueba también en LIVE Studio: rueda del chat → desactiva «Ocultar comentarios que puedan ser spam u ofensivos» (el nombre puede variar).
+
 ## Ten en cuenta
 - La lectura del chat usa [TikTokLive](https://github.com/isaackogan/TikTokLive), no oficial: gratis, con límite de conexiones por hora, y puede fallar si TikTok cambia algo. No pide tu contraseña; no se la des a nadie.
 - Las voces son sintéticas: activa la etiqueta de contenido generado con IA si TikTok te la ofrece.

@@ -96,4 +96,16 @@ for s in range(30):
             t += 1
             if k.noche()["caido"]: D.append(t - ult); ult = t
 ok(D and 12 <= statistics.mean(D) <= 28, "equilibrio")
+# lector de comentarios: aunque TikTok cambie o estropee otros campos, el comentario entra
+from lector import comentario
+def V(x):
+    o = b""
+    while True:
+        c = x & 127; x >>= 7; o += bytes([c | (128 if x else 0)])
+        if not x: return o
+def F(k, v): return V(k << 3) + V(v) if isinstance(v, int) else V(k << 3 | 2) + V(len(v)) + v
+u_ = F(1, 7203509848101127211) + F(3, "Lucía 🌸".encode()) + F(9, F(1, b"https://p16.example/a.webp")) + F(38, b"lucia_89"); t_ = "quiero entrar porque sé cocinar"; e_ = F(19, F(1, b"commentator_id") + F(2, 55))
+ok(comentario(F(2, u_) + F(3, t_.encode())) == ("7203509848101127211", "lucia_89", "https://p16.example/a.webp", t_), "comentario normal")
+for x in (b"\xff\xfe", F(18, b"\x0a\xff\xfe"), F(5, b"\xff\xff\xff"), F(99, 2**64 - 1), b"\x07"): ok(comentario(F(2, u_) + F(3, t_.encode()) + x)[3] == t_, "campo roto")
+ok(comentario(F(3, t_.encode()) + e_) == ("55", "espectador", "", t_) and comentario(F(2, u_)) is None, "sin usuario o sin texto")
 print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")

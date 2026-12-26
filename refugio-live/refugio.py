@@ -5,6 +5,7 @@ import asyncio, http.client, io, json, os, random, re, socket, subprocess, sys, 
 from pathlib import Path
 from aiohttp import web, WSMsgType
 from juego import Juego, AQUI, vale
+from lector import Lector
 
 try: CFG = json.loads((AQUI / "config.json").read_text("utf-8-sig"))
 except ValueError as e: sys.exit(f"config.json tiene un error de escritura (línea {getattr(e, 'lineno', '?')}): revisa comillas y comas.")
@@ -43,7 +44,7 @@ class Voz:
         return f"/voz/{self.n}.wav", d / tono, tono
 
 
-VERSION = "26-dic-3"
+VERSION = "26-dic-4"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1 puesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -83,7 +84,7 @@ class Directo:
     def __init__(self):
         self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.ws = set()
         self.pausa = False; self.salta = asyncio.Event(); self.con = "demo" if DEMO else "desconectado"; self.log = []
-        self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan, self.saludar = {}, []; self.rapido = False; self.sin_saludar = 0; self.hambre = self.alerta = False
+        self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan, self.saludar = {}, []; self.lector = Lector(self); self.rapido = False; self.sin_saludar = 0; self.hambre = self.alerta = False
 
     async def manda(self, m):
         s = json.dumps(m, ensure_ascii=False)
@@ -271,9 +272,17 @@ class Directo:
         from TikTokLive.client.errors import AgeRestrictedError, SignatureRateLimitError, UserNotFoundError, UserOfflineError
         espera = 15; yo = CFG["usuario_tiktok"]
         while True:
-            fijo = 0; c = TikTokLiveClient(unique_id=CFG["usuario_tiktok"]); escuchar(c, self); t0 = time.time()
+            fijo = 0; c = TikTokLiveClient(unique_id=yo); escuchar(c, self); t0 = time.time(); lec = self.lector
             try:
-                self.con = "buscando el directo"; await self.estado(); t = await c.start(process_connect_events=False); d_sala(self, c.room_id); await self.estado(); await t
+                self.con = "buscando el directo"; await self.estado(); t = await c.start(); lec.empieza(); d_sala(self, c.room_id); await self.estado(); cambio, pausa = time.time(), 60
+                while not (await asyncio.wait([t], timeout=5))[0]:
+                    lec.previos = True
+                    if not (lec.muerto() or lec.mudo()) or time.time() - cambio < pausa: continue
+                    # conexión colgada o sin comentarios: se abre otra y, cuando funciona, se cierra la vieja (así no se pierde ningún regalo)
+                    print("[tiktok] TikTok no manda", "nada" if lec.muerto() else "comentarios", "desde hace un rato: abro otra conexión"); cambio = time.time(); pausa = min(900, pausa * 2); c2 = TikTokLiveClient(unique_id=yo); escuchar(c2, self)
+                    try: t2 = await asyncio.wait_for(c2.start(room_id=c.room_id, fetch_live_check=False), 25); await asyncio.sleep(2); vieja, c, t = c, c2, t2; lec.ultimo = time.monotonic(); await vieja.disconnect(); await vieja.web.close()
+                    except Exception as e: lec.fallo("No he podido abrir otra conexión", e); await c2.web.close() if c is not c2 else None
+                await t
                 motivo = "se cortó la conexión"
             except UserOfflineError: motivo = f"{yo} no está en directo todavía. Me conecto solo cuando empieces"; fijo = 20
             except UserNotFoundError: motivo = f"TikTok no encuentra ningún directo de {yo}. Revisa que el usuario esté bien escrito (se cambia en config.json)"; fijo = 20
@@ -307,6 +316,7 @@ def escuchar(c, d):
         if e.user: await d.sigue(*quien(e.user))
     async def sha(e):
         if e.user: await d.comparte(*quien(e.user))
+    d.lector.engancha(c)      # los comentarios los lee lector.py; «com» queda de reserva
     for ev, f in ((CommentEvent, com), (GiftEvent, reg), (LikeEvent, lik), (FollowEvent, seg), (ShareEvent, sha)): c.add_listener(ev, f)
 
 
@@ -354,7 +364,7 @@ def app(d):
                 elif k == "gustos": d.gustan.pop("panel", 0); await d.like(100, "panel", c["user"])
                 elif k == "noche": d.j.turnos = 999
                 if k != "ver": await d.estado()
-                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "menu": CFG.get("menu_tiktok", False), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
+                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "tk": None if DEMO else d.lector.resumen(), "menu": CFG.get("menu_tiktok", False), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
         finally: d.ws.discard(w)
         return w
 
