@@ -58,7 +58,7 @@ class Lector:
 
     def fallo(self, que, e):
         t = f"⚠ {que}: {type(e).__name__} {str(e)[:90]}"
-        if t not in self.fallos and len(self.fallos) < 30: self.fallos.add(t); print("[tiktok]", t); self.d.log = self.d.log[-40:] + [t]
+        if t not in self.fallos and len(self.fallos) < 30: self.fallos.add(t); self.d.nota("[tiktok] " + t); self.d.log = self.d.log[-40:] + [t]
 
     def engancha(self, c):
         leer = c._parse_webcast_response_message

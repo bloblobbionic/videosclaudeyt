@@ -17,7 +17,7 @@ Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
    - La fuente *Link* con `http://127.0.0.1:8024/` puede no admitirse: hay versiones que rechazan direcciones locales.
 2. **OBS:** abre `iniciar.bat` y añade una fuente *Navegador* con `http://127.0.0.1:8024/`, 1080 × 1920, 30 fps y «Controlar audio mediante OBS».
 3. Empieza el directo. El programa se conecta solo y reintenta si se corta. Quédate delante: TikTok puede retirar los regalos a directos automáticos sin participación del creador.
-4. Ten abierto el panel (`/panel.html`): pausar, expulsar, probar regalos y avisos, y *Cortar ya* solo para emergencias.
+4. Ten abierto el panel (`/panel.html`): arriba dice si TikTok, los comentarios, la escena, el sonido y el juego van bien (verde), regular (naranja) o mal (rojo), con el botón que lo arregla al lado.
 
 Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin sonido y al momento. Los regalos de menos de 100 monedas salen igual, pero el portero los dice con una frase corta al acabar la conversación. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
 
@@ -54,6 +54,22 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1`
 - `arte/`: escena 3D original. `node arte/render.js <three> <capas>` y `python arte/empaquetar.py <capas> web/arte`.
+
+## Arreglar fallos desde el panel
+| Qué pasa | Botón |
+|---|---|
+| No entran comentarios o regalos | *Reconectar* |
+| La imagen está congelada o rara | *Recargar*, en Escena |
+| Has cerrado la ventana de la escena | *Abrir*, en Escena |
+| No se oye al portero | *Probar* y, si no, *Recargar voces* |
+| El portero se queda atascado | *Cortar ya* (a los 40 segundos parado, pasa solo al siguiente) |
+| Alguien escribió y no salió | Su @ y *Meter en la cola* o *Poner el primero* |
+| Un regalo no contó | Su @, el regalo y *Dárselo* |
+| El jefe no contesta | *Quitar al jefe* |
+| Nada funciona | *Reiniciar el programa*: conserva la cola, los pases, el jefe y los likes |
+| No sabes qué pasa | *Copiar informe* y pégalo en el chat con Claude |
+
+Los botones rojos delicados piden una segunda pulsación. La cola se guarda sola cada 5 segundos: si el programa se cierra y lo abres antes de media hora en el mismo directo, sigue donde estaba. Lo que va pasando por dentro queda en `registro.txt`.
 
 ## Si no entran los comentarios
 El panel dice cuántos comentarios, regalos y likes ha mandado TikTok y hace cuánto llegó el último comentario. Si TikTok deja de mandar comentarios, el programa abre otra conexión solo. Prueba también en LIVE Studio: rueda del chat → desactiva «Ocultar comentarios que puedan ser spam u ofensivos» (el nombre puede variar).

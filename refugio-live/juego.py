@@ -1,10 +1,11 @@
 """Reglas del refugio: cola, filtro, decisiones del portero, regalos y noches. Sin red ni voz (fácil de probar)."""
-import json, random, re, unicodedata, zlib
+import json, random, re, time, unicodedata, zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 AQUI = Path(__file__).parent
 SPRITES = 12
+GUARDA = ("uid", "user", "foto", "texto", "motivo", "para", "sprite", "vip")
 
 
 def plano(t):
@@ -52,12 +53,13 @@ GIRO = {"tengo": "tienes", "soy": "eres", "estoy": "estás", "puedo": "puedes", 
 RARAS = re.compile("[\U0001D400-\U0001D7FF\uFF01-\uFF5E\u24B6-\u24E9\U0001F130-\U0001F149]+")      # letras decoradas
 CRISIS = re.compile(r"\bsuicid|\b(?:matarme|cortarme|ahorcarme|quitarme la vida)\b|(?<!no )quiero morir(?:me)?\b(?! de)")      # con esto no se bromea: no pasa por el portero
 SANO = re.compile(r"\b(?:quieren?|van? a|viene a|vienen a|intentan?|pueden?|podrian?|sin|antes de|para|iban?a?) (?:matarme|cortarme)\b|\b(?:morirme|matarme) de \w+")      # «los zombis quieren matarme», «morirme de hambre»
+CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]")      # caracteres invisibles: rompen la voz o le dan la vuelta al texto
 EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2190-\u2BFF\uFE0F\u200D\u20E3]")
 
 
 def limpiar(t, maximo):
     """texto para mostrar y para leer"""
-    t = EMOJI.sub("", RARAS.sub(lambda m: unicodedata.normalize("NFKC", m[0]), unicodedata.normalize("NFC", t))).replace("\n", " ")
+    t = CONTROL.sub(" ", t); t = EMOJI.sub("", RARAS.sub(lambda m: unicodedata.normalize("NFKC", m[0]), unicodedata.normalize("NFC", t))).replace("\n", " ")
     t = re.sub(r"^\W*(?:@[\w.]+\s*)+", "", re.sub(r"(\D)\1{2,}", r"\1\1", t)) or t
     if sum(c.isupper() for c in t) > 6: t = t.lower()
     t = " ".join(ABREV.get(p.lower(), p) for p in t.split())
@@ -81,7 +83,7 @@ def eco(motivo, para):
 @dataclass
 class Persona:
     id: str; uid: str; user: str; foto: str; texto: str; motivo: str; para: bool; sprite: int
-    vip: bool = False; vecino: bool = False; audio: object = None
+    vip: bool = False; vecino: bool = False; audio: object = None; intentos: int = 0
 
     def ver(self): return {"id": self.id, "user": self.user, "sprite": self.sprite, "vip": self.vip}
 
@@ -114,7 +116,8 @@ class Juego:
         self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": "", "victorias": 0}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
         if archivo and archivo.exists():
             try: self.r.update(json.loads(archivo.read_text("utf-8")))
-            except ValueError: pass
+            except (ValueError, OSError): pass
+        self.recupera(self.r.pop("espera", None))
         self.rellenar()
 
     # ---------- entrada del chat ----------
@@ -125,7 +128,7 @@ class Juego:
         return any(f.search(x) for f in self.filtro for x in (p, leet, sueltas)) or len(p.split()) == 1 and any(f.search(pega) for f in self.filtro)
 
     def nombre(self, user):
-        return "superviviente" if not user or self.sucio(user) or self.sucio(re.sub(r"[\W_\d]+", " ", user)) else user[:22]
+        user = CONTROL.sub("", user or "").strip(); return "superviviente" if not user or self.sucio(user) or self.sucio(re.sub(r"[\W_\d]+", " ", user)) else user[:22]
 
     def hablado(self, user):
         """el @ como lo diría una persona: lucia_89 -> lucia"""
@@ -173,7 +176,7 @@ class Juego:
 
     def nueva_sala(self, sala):
         """al empezar otro directo se acaban los mandatos; si solo se ha cortado la conexión, siguen"""
-        if str(sala) != self.r["sala"]: self.r.update(sala=str(sala), jefes=[]); self.guardar()
+        if str(sala) != self.r["sala"]: self.cola = [x for x in self.cola if x.id not in self.recuperados]; self.recuperados = set(); self.r.update(sala=str(sala), jefes=[]); self.guardar()
 
     def puestos(self, monedas):
         """1 moneda = 1 puesto; cada 10 (una Rosa grande) = 20 puestos"""
@@ -306,4 +309,28 @@ class Juego:
                 "jefe": {"user": j["user"], "turnos": j.get("turnos", 1), "foto": j.get("foto", ""), "sprite": j.get("sprite", 0), "mas": len(r["jefes"]) - 1} if (j := self.manda()) else None, "victorias": r.get("victorias", 0), "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
 
     def guardar(self):
-        if self.archivo: t = self.archivo.with_suffix(".tmp"); t.write_text(json.dumps(self.r, ensure_ascii=False), "utf-8"); t.replace(self.archivo)
+        """estado del refugio y cola, por si hay que reiniciar en pleno directo. Si el disco está ocupado (antivirus) no pasa nada: se guarda en la siguiente"""
+        if not self.archivo: return True
+        e = {"hora": time.time(), "cola": [[getattr(x, k) for k in GUARDA] for x in self.cola], "saldo": self.saldo, "likes": self.likes, "turnos": self.turnos}
+        try: t = self.archivo.with_suffix(".tmp"); t.write_text(json.dumps({**self.r, "espera": e}, ensure_ascii=False), "utf-8"); t.replace(self.archivo); return True
+        except OSError: return False
+
+    def recupera(self, e):
+        """quien estaba esperando hace menos de media hora sigue en su sitio, con sus pases"""
+        self.recuperados = set()
+        if not isinstance(e, dict) or time.time() - e.get("hora", 0) > 1800: return
+        try: C = [Persona(id=self.nuevo_id(), **dict(zip(GUARDA, q))) for q in e["cola"]]; s = {str(k): int(v) for k, v in e["saldo"].items()}
+        except (KeyError, TypeError, ValueError, AttributeError): return
+        self.cola, self.saldo, self.recuperados = C, s, {x.id for x in C}; self.likes = int(e.get("likes", 0)); self.turnos = int(e.get("turnos", 0))
+
+    # ---------- arreglos a mano desde el panel ----------
+    def busca(self, uid, user): return next((x for x in self.cola if x.uid == uid), None) or next((x for x in self.cola if x.user.lower() == user.lower()), None)
+
+    def adopta(self, uid, user):
+        """alguien metido a mano por su nombre («m:nombre») escribe o regala de verdad: es la misma persona"""
+        k = "m:" + user.lower()
+        if k == uid: return
+        for x in self.cola: x.uid = uid if x.uid == k else x.uid
+        for q in self.r["jefes"]: q["uid"] = uid if q["uid"] == k else q["uid"]
+        if self.actual == k: self.actual = uid
+        if k in self.saldo: self.saldo[uid] = self.saldo.get(uid, 0) + self.saldo.pop(k)

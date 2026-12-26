@@ -106,4 +106,17 @@ u_ = F(1, 7203509848101127211) + F(3, "Lucía 🌸".encode()) + F(9, F(1, b"http
 ok(comentario(F(2, u_) + F(3, t_.encode())) == ("7203509848101127211", "lucia_89", "https://p16.example/a.webp", t_), "comentario normal")
 for x in (b"\xff\xfe", F(18, b"\x0a\xff\xfe"), F(5, b"\xff\xff\xff"), F(99, 2**64 - 1), b"\x07"): ok(comentario(F(2, u_) + F(3, t_.encode()) + x)[3] == t_, "campo roto")
 ok(comentario(F(3, t_.encode()) + e_) == ("55", "espectador", "", t_) and comentario(F(2, u_)) is None, "sin usuario o sin texto")
+# reiniciar en pleno directo: la cola, los pases, el jefe y los likes siguen; en otro directo o pasada media hora, no
+import re, tempfile; from pathlib import Path
+with tempfile.TemporaryDirectory() as t_:
+    f_ = Path(t_) / "estado.json"; g1 = Juego(C, f_); g1.nueva_sala("1")
+    for i in range(5): g1.comentario(f"u{i}", f"ana{i}", "", "quiero entrar porque sé cocinar")
+    g1.regalo("u3", "ana3", "", "x", 100); g1.regalo("z", "zoe", "", "x", 100); g1.regalo("u1", "ana1", "", "x", 299); g1.like(700); ok(g1.guardar(), "guarda")
+    g2 = Juego(C, f_); ok([(x.user, x.vip, x.motivo) for x in g2.cola] == [(x.user, x.vip, x.motivo) for x in g1.cola] and g2.cola[0].user == "ana3" and g2.saldo == {"z": 100} and g2.likes == 700 and g2.r["jefes"][0]["user"] == "ana1", "recupera")
+    g2.nueva_sala("1"); ok(len(g2.cola) == 5, "mismo directo"); g2.nueva_sala("2"); ok(not g2.cola and not g2.r["jefes"], "otro directo")
+    d_ = json.loads(f_.read_text("utf-8")); d_["espera"]["hora"] -= 1900; f_.write_text(json.dumps(d_), "utf-8"); ok(not Juego(C, f_).cola, "cola vieja")
+    for mala in ("", "{", '{"espera": 3}', '{"espera": {"hora": 9e12, "cola": [[1]], "saldo": 2}}', '{"dia": 4}'): f_.write_text(mala, "utf-8"); ok(Juego(C, f_).siguiente(), "estado roto")
+# alguien metido a mano desde el panel es la misma persona cuando escribe o regala de verdad
+g1 = j(); g1.saldo["m:pepe"] = 30; g1.comentario("m:leo", "Leo", "", "quiero pan"); g1.adopta("77", "Leo"); g1.adopta("88", "Pepe"); ok(g1.busca("77", "").user == "Leo" and g1.saldo == {"88": 30} and g1.comentario("77", "Leo", "", "quiero más") == "ya en cola", "a mano")
+g3 = j(); ok(g3.comentario("a", "pe\u202epe", "", "quiero \x00\u202epan") == "cola" and not re.search(r"[\x00-\x1f\u202e]", g3.cola[0].texto + g3.cola[0].user), "invisibles")
 print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")

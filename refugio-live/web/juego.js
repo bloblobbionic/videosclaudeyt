@@ -132,6 +132,7 @@ const MSG = {
       if (!a) return; si ? entra(a, m.v === 'T') : echa(a, m.v === 'M');
     });
   },
+  recarga() { location.reload(); },      // botón «Recargar» del panel
   corta() {                              // «Cortar ya»: silencio, carteles fuera y la persona se marcha
     calla(); nuevoFx(); tiempos = []; v('sello', false); v('carta', false); v('aviso', false); boca.className = ''; $('noche').className = $('rayos').className = $('velo').className = ''; esc.classList.remove('n', 'gal', 'fin'); horda = asalto = null; escan = brazoFin = tiembla = puertaO = 0; plano(GEN, 3); if (jefe && jefe.modo === 'garita') jefe.gestoFin = 0; suelta();
     const a = frentePers; frentePers = null; if (!a || !gente.has(a.id) || (a.modo === 'vuela' || a.trasPuerta) && a.an) return;
@@ -207,7 +208,7 @@ function rotulos(L) {      // precios: dibujo del regalo de TikTok, monedas, nom
 const som = new OffscreenCanvas(128, 40); { const x = som.getContext('2d'), h = x.createRadialGradient(64, 64, 4, 64, 64, 62); h.addColorStop(0, 'rgba(12,6,24,.62)'); h.addColorStop(1, 'rgba(12,6,24,0)'); x.scale(1, .3125); x.fillStyle = h; x.fillRect(0, 0, 128, 128); }
 const lla = new OffscreenCanvas(64, 64); { const x = lla.getContext('2d'), h = x.createRadialGradient(32, 36, 2, 32, 32, 30); h.addColorStop(0, '#fff3b0'); h.addColorStop(.35, '#ffb02ecc'); h.addColorStop(1, '#ff4d1a00'); x.fillStyle = h; x.fillRect(0, 0, 64, 64); }
 function rec(n, x, y, alto, o = {}) {      // recorte con los pies en (x,y); alto es el de la celda original, sin recortar
-  const f = F[n], s = alto / f[7]; g.save(); g.translate(x, y - TOP); g.globalAlpha = Math.max(0, o.alfa ?? 1);
+  const f = F[n]; if (!f) { fallos = 'falta el dibujo ' + n; return; } const s = alto / f[7]; g.save(); g.translate(x, y - TOP); g.globalAlpha = Math.max(0, o.alfa ?? 1);
   if (o.vuela) { g.translate(0, -alto * .45); g.rotate(o.giro); g.translate(0, alto * .45); } else { if (o.giro) g.rotate(o.giro); g.scale((o.esp ? -1 : 1) * (2 - (o.sy || 1)), o.sy || 1); }
   g.drawImage(atlas, f[0], f[1], f[2], f[3], (f[4] - f[6] / 2) * s, f[5] * s - alto * .955, f[2] * s, f[3] * s); g.restore();
 }
@@ -215,7 +216,7 @@ const labios = () => Math.sin(T * 23) + Math.sin(T * 37) > -.3;
 function pose(a) {      // qué hace cada persona en este instante
   if (a.anda) { const k = Math.sin(T * 13 + a.fase) > 0; return a.espalda ? k ? 'x' : 'y' : k ? 'a' : 'b'; }
   if (T < a.gestoFin) return a.gesto;
-  if (a.modo === 'marca' && habla.quien === 'gente' && T < habla.fin) { const q = a.guion ? a.guion[Math.floor((T - a.desde) / .62) % 12] : 'h'; return q === 'h' ? labios() ? 'h' : 'n' : q; }
+  if (a.modo === 'marca' && habla.quien === 'gente' && T < habla.fin) { const q = a.guion ? a.guion[Math.max(0, Math.floor((T - a.desde) / .62)) % 12] : 'h'; return q === 'h' ? labios() ? 'h' : 'n' : q; }
   if (a.modo === 'cola' && T > a.tic) { a.tic = T + R(4, 13); if (Math.random() < .6) { pon(a, elige(['g', 'k', 'r', 'h', 'k']), R(.6, 1.5)); return a.gesto; } }
   return (T + a.parp) % 3.7 < .13 ? 'c' : 'n';
 }
@@ -237,7 +238,7 @@ function dibujaJefe() {
 }
 function dibujaPortero(dt) {      // con jefe en la garita, el portero se aparta a un lado
   aparta += ((jefe && jefe.modo === 'garita' ? 1 : 0) - aparta) * Math.min(1, dt * 5);
-  const hb = habla.quien === 'portero' && T < habla.fin, s = Math.sin(T * 21) + Math.sin(T * 33), ph = M.portero.e * 2.42 * .82 * (1 - .2 * aparta), np = T < brazoFin ? brazo : hb ? (s > .4 ? 'h' : s > -.7 ? 'i' : 'n') : T % 4.3 < .13 ? 'c' : 'n', f = F['p' + np], e = ph / f[7], x = M.porteroBase[0] + 118 * aparta, y = M.porteroBase[1] - TOP - 12 * aparta + (hb ? Math.abs(Math.sin(T * 9)) * -7 : Math.sin(T * 2) * 2) - (np === 'l' ? Math.abs(Math.sin(T * 15)) * 6 : 0);
+  const hb = habla.quien === 'portero' && T < habla.fin, s = Math.sin(T * 21) + Math.sin(T * 33), ph = M.portero.e * 2.42 * .82 * (1 - .2 * aparta), np = T < brazoFin ? brazo : hb ? (s > .4 ? 'h' : s > -.7 ? 'i' : 'n') : T % 4.3 < .13 ? 'c' : 'n', f = F['p' + np] || F.pn, e = ph / f[7], x = M.porteroBase[0] + 118 * aparta, y = M.porteroBase[1] - TOP - 12 * aparta + (hb ? Math.abs(Math.sin(T * 9)) * -7 : Math.sin(T * 2) * 2) - (np === 'l' ? Math.abs(Math.sin(T * 15)) * 6 : 0);
   if (!hb && T > brazoFin && T > ticP) { ticP = T + R(5, 11); gestoP(elige(['t', 'r', 'l', 't']), R(.8, 1.5)); }
   g.save(); g.translate(x, y); g.rotate(hb ? Math.sin(T * 3.7) * .035 : np === 'x' ? Math.sin(T * 17) * .03 : Math.sin(T * .9) * .012); g.drawImage(atlas, f[0], f[1], f[2], f[3], (f[4] - f[6] / 2) * e, f[5] * e - ph * .84, f[2] * e, f[3] * e); g.restore();
 }
@@ -251,7 +252,7 @@ function dibujaEjercito() {      // helicóptero, tanque y soldados, todos por l
   if (u < .16) { g.globalCompositeOperation = 'lighter'; const r = 280 * (1 - u / .2); g.drawImage(lla, tx - 380 - r / 2, 1420 - TOP - 262 - r / 2, r, r); g.globalCompositeOperation = 'source-over'; }
 }
 const frenteXY = M.frente, cercaXY = M.cerca; let cercaA = 1;
-let ant = performance.now(), prox = 0, nf = 0, coste = 0; window.medir = () => { const r = { nf, ms: coste / Math.max(1, nf) }; nf = coste = 0; return r; };
+let ant = performance.now(), prox = 0, nf = 0, nl = 0, tl = ant, fallos = '', coste = 0; addEventListener('error', e => fallos = String(e.message).slice(0, 200)); window.medir = () => { const r = { nf, ms: coste / Math.max(1, nf) }; nf = coste = 0; return r; };
 function cuadro(now) {
   requestAnimationFrame(cuadro); if (now < prox - 2) return; prox = Math.max(prox + 1000 / FPS, now); const t0 = performance.now(), dt = Math.min(.1, (now - ant) / 1000); T += Math.min(2, (now - ant) / 1000); ant = now;
   if (tiempos.length) { const L = tiempos.filter(x => x[0] <= T); if (L.length) { tiempos = tiempos.filter(x => x[0] > T); L.forEach(x => x[1]()); } }
@@ -283,12 +284,13 @@ function cuadro(now) {
   part = part.filter(p => T - p.t < p.d); for (const p of part) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = Math.max(0, 1 - (T - p.t) / p.d); g.fillStyle = p.c; g.fillRect(p.x - p.r, p.y - TOP - p.r, p.r * 2, p.r * 2); } g.globalAlpha = 1;
   // la punta del bocadillo señala a quien habla, esté donde esté en la pantalla
   if (boca.classList.contains('v') && boca.ancho) { const x = jefe && boca.classList.contains('j') ? jefe.pos.x : M.porteroBase[0] + 118 * aparta, s = (x - ver.X) * ver.Z + 540; boca.style.setProperty('--p', Math.round(Math.max(40, Math.min(boca.ancho - 80, s - boca.izq - 20))) + 'px'); }
-  nf++; coste += performance.now() - t0;
+  nf++; nl++; coste += performance.now() - t0;
 }
 rotulos(await fetch('/config-publica').then(r => r.json()));
 requestAnimationFrame(cuadro);
 let caido = false;
-(function une() { const w = new WebSocket(`ws://${location.host}/ws${location.search === '?ventana' ? '?ventana' : ''}`); w.onopen = () => { if (caido) location.reload(); };      // el programa se ha reiniciado: página limpia en la misma ventana
-  w.onmessage = e => { const m = JSON.parse(e.data); try { MSG[m.t] && MSG[m.t](m); } catch (x) { console.error(m.t, x); } }; w.onclose = () => { caido = true; calla(); setTimeout(une, 1000); }; })();
+(function une() { const w = new WebSocket(`ws://${location.host}/ws${location.search === '?ventana' ? '?ventana' : ''}`); let pulso; w.onopen = () => { if (caido) return location.reload(); nl = 0; tl = performance.now();
+    pulso = setInterval(() => { const t = performance.now(); if (w.readyState === 1) w.send(JSON.stringify({ c: 'latido', fps: nl / (t - tl) * 1000, audio: AC.state, oculta: document.hidden, fallos })); nl = 0; tl = t; }, 2000); };      // el programa se ha reiniciado: página limpia en la misma ventana
+  w.onmessage = e => { const m = JSON.parse(e.data); try { MSG[m.t] && MSG[m.t](m); } catch (x) { console.error(m.t, x); } }; w.onclose = () => { clearInterval(pulso); caido = true; calla(); setTimeout(une, 1000); }; })();
 window.listo = 1;
 })();

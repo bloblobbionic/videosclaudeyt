@@ -1,14 +1,77 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Panel · Refugio 24</title>
-<style>*{box-sizing:border-box}body{font:16px system-ui;background:#1d1a2b;color:#f4eee0;margin:0;padding:18px;max-width:760px;margin:auto}h1{font-size:20px;margin:0 0 10px}.f{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}button,input{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid #ffffff2a;background:#2f2a45;color:inherit}button{cursor:pointer;background:#4a3f78}button.r{background:#a02c3a}input{flex:1;min-width:120px}pre{background:#0004;padding:12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:120px}#con{padding:8px 12px;border-radius:10px;background:#0004}</style>
-<h1>Refugio 24 · panel (solo lo ves tú)</h1><div id="con">…</div><div id="tk" style="padding:8px 12px"></div><div id="d"></div>
-<div class="f"><button id="p">Pausar</button><button id="n">Lanzar horda</button><button class="r" id="s" title="Solo para emergencias: silencia y quita a quien está hablando">Cortar ya (emergencia)</button></div>
-<div class="f"><input id="v" placeholder="@usuario a expulsar de la cola"><button class="r" id="vb">Expulsar</button></div>
-<div class="f"><input id="u" value="prueba"><input id="t" value="quiero entrar porque sé cocinar"><button id="cb">Probar comentario</button></div>
-<div class="f"><span>Probar regalo:</span><button data-m="1">1</button><button data-m="10">10</button><button data-m="100">100</button><button data-m="200">200</button><button data-m="299">299</button><button data-m="1000">1000 (ejército)</button></div>
-<div class="f"><span>Precios:</span><button id="mt"></button></div>
-<div class="f"><span>Probar aviso:</span><button data-c="sigue">Seguidor</button><button data-c="comparte">Compartido</button><button data-c="gustos">100 likes de una persona</button><button data-c="likes">Caja de likes</button></div>
-<p>Los avisos salen cuando termina la conversación en curso. <span id="av"></span></p>
-<b>En cola</b><pre id="q"></pre><b>Últimos mensajes</b><pre id="l"></pre>
-<script>const $=i=>document.getElementById(i);let w;const m=o=>w&&w.readyState==1&&w.send(JSON.stringify(o));
-$('p').onclick=()=>m({c:'pausa'});$('s').onclick=()=>m({c:'saltar'});$('n').onclick=()=>m({c:'noche'});$('mt').onclick=()=>m({c:'menu'});$('vb').onclick=()=>{m({c:'vetar',user:$('v').value});$('v').value=''};$('cb').onclick=()=>m({c:'comentario',user:$('u').value,texto:$('t').value});document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>m({c:'regalo',user:$('u').value,texto:$('t').value,monedas:b.dataset.m}));document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>m({c:b.dataset.c,user:$('u').value}));
-function une(){w=new WebSocket(`ws://${location.host}/ws?panel`);w.onmessage=e=>{const s=JSON.parse(e.data);$('con').textContent='TikTok: '+s.con+(s.pausa?' · EN PAUSA':'');const k=s.tk;$('tk').textContent=!k?'DEMO: todo el chat es inventado. Para el directo abre iniciar-con-ventana.bat':s.con!='conectado'?'':k.mudo?`⚠ TikTok manda likes o regalos, pero ningún comentario desde hace ${k.hace} s. Estoy probando otra conexión. En LIVE Studio, en la rueda del chat, desactiva «Ocultar comentarios que puedan ser spam u ofensivos».`:`Recibido de TikTok: ${k.n.comentarios} comentarios · ${k.n.regalos} regalos · ${k.n.likes} likes · ${k.n.entradas} entradas · último comentario hace ${k.hace} s`;$('tk').style.background=!k||k.mudo?'#a02c3a':'';$('p').textContent=s.pausa?'Reanudar':'Pausar';$('d').textContent=`Día ${s.dia} (récord ${s.record}) · ${s.gente} dentro · comida ${s.comida} · defensa ${s.defensa} · horda en ${s.noche} turnos · victorias ${s.victorias} · voz ${s.ms} ms · pantallas ${s.pantallas} · versión ${s.version}`;$('mt').textContent=s.menu?'Los pone TikTok (Favorito del público) · volver a los del juego':'Los pone el juego · cambiar a los de TikTok';$('av').textContent=s.avisos?`Esperando: ${s.avisos}`:'';$('q').textContent=s.lista.map((x,i)=>i+1+'. @'+x).join('\n')||'nadie';$('l').textContent=s.log.slice().reverse().join('\n')};w.onclose=()=>setTimeout(une,1500)}une();setInterval(()=>m({c:'ver'}),1000)</script></html>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.4 system-ui;background:#1d1a2b;color:#f4eee0;margin:0 auto;padding:18px;max-width:860px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}
+p{margin:6px 0;color:#cfc8dd;font-size:14px}
+button,input,select{font:inherit;padding:9px 13px;border-radius:10px;border:1px solid #ffffff2a;background:#2f2a45;color:inherit}
+button{cursor:pointer;background:#4a3f78}button:hover{background:#5b4e93}button.r{background:#a02c3a}button.r:hover{background:#bb3445}button.seguro{background:#ffd23f;color:#1d1a2b}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.f{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}input{flex:1;min-width:140px}
+.s{display:grid;grid-template-columns:14px 104px 1fr auto;gap:4px 12px;align-items:center;padding:8px 12px;border-radius:10px;background:#0004;margin:5px 0}
+.s i{width:14px;height:14px;border-radius:50%;background:#45c98a}.s.n1 i{background:#ffb02e}.s.n2 i{background:#ff5d5d}.s.n1{background:#ffb02e1c}.s.n2{background:#ff5d5d2e}
+.s b{font-weight:600}.s span{overflow-wrap:anywhere;font-size:15px}.s div{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.s button{padding:6px 10px;font-size:14px}
+#dice{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 36px);z-index:2;background:#ffd23f;color:#1d1a2b;border-radius:10px;padding:12px 18px;font-weight:600;box-shadow:0 6px 24px #000a}#dice:empty{display:none}
+pre{background:#0004;padding:12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;min-height:60px;max-height:340px;overflow:auto;font-size:14px}
+#q button{display:block;width:100%;text-align:left;background:none;border:0;padding:3px 6px;font-size:14px}#q button:hover{background:#ffffff1c}
+.dos{display:grid;grid-template-columns:1fr 2fr;gap:14px}@media(max-width:640px){.dos{grid-template-columns:1fr}.s{grid-template-columns:14px 1fr}.s span,.s div{grid-column:2;justify-content:flex-start}}
+textarea{width:100%;height:200px;font:13px monospace;background:#0004;color:inherit;border-radius:10px;border:1px solid #ffffff2a;padding:10px}
+</style>
+<h1>Refugio 24 · panel (solo lo ves tú)</h1><p id="d">Conectando…</p><div id="dice" role="status"></div>
+<div id="salud"></div>
+<div class="f"><button id="p">Pausar</button><button data-k="saltar" class="r" title="Silencia y quita a quien está hablando">Cortar ya (emergencia)</button><button data-k="noche">Lanzar horda</button><span id="av"></span></div>
+
+<h2>Arreglar a una persona</h2>
+<div class="f"><input id="quien" placeholder="@usuario (o pulsa un nombre de la cola)" aria-label="Usuario"><input id="motivo" placeholder="Su motivo (opcional)" aria-label="Motivo"></div>
+<div class="f"><button data-k="meter">Meter en la cola</button><button data-k="primero">Poner el primero</button><button data-k="sacar">Sacar de la cola</button><button data-k="vetar" class="r" data-seguro>Expulsar</button></div>
+<div class="f"><span>Regalo que no ha contado:</span><select id="monedas" aria-label="Monedas"><option value="1">1 · Rosa</option><option value="10">10 · Rosa grande</option><option value="100">100 · el primero</option><option value="200">200 · caja y primero</option><option value="299">299 · jefe</option><option value="1000">1000 · ejército</option></select><button data-k="dar">Dárselo</button></div>
+
+<h2>Arreglar el juego</h2>
+<div class="f"><button data-k="quitar_jefe" id="qj">Quitar al jefe</button><button data-k="despensa">Llenar comida y defensa</button><button data-k="callar_avisos">Borrar avisos pendientes</button><button data-k="perdonar" id="pe">Perdonar expulsados</button><button data-k="vaciar" class="r" data-seguro>Vaciar la cola</button></div>
+<div class="f"><button data-k="reiniciar" class="r" data-seguro>Reiniciar el programa</button><button id="inf">Copiar informe para pedir ayuda</button></div>
+<p>Reiniciar tarda unos segundos y conserva la cola, los pases y al jefe.</p><div id="caja"></div>
+
+<div class="dos"><div><h2>En cola</h2><pre id="q"></pre></div><div><h2>Últimos mensajes</h2><pre id="l"></pre></div></div>
+
+<h2>Precios</h2><div class="f"><button data-k="menu" id="mt"></button></div>
+<h2>Pruebas (salen en el directo)</h2>
+<div class="f"><input id="u" value="prueba" aria-label="Usuario de prueba"><input id="t" value="quiero entrar porque sé cocinar" aria-label="Comentario de prueba"><button id="cb">Probar comentario</button></div>
+<div class="f"><span>Regalo:</span><button data-m="1">1</button><button data-m="10">10</button><button data-m="100">100</button><button data-m="200">200</button><button data-m="299">299</button><button data-m="1000">1000 (ejército)</button></div>
+<div class="f"><span>Aviso:</span><button data-c="sigue">Seguidor</button><button data-c="comparte">Compartido</button><button data-c="gustos">100 likes de una persona</button><button data-c="likes">Caja de likes</button></div>
+<script>
+const $ = i => document.getElementById(i), todos = (q, f) => document.querySelectorAll(q).forEach(f); let w, ultimo = 0, firma = '';
+const m = o => { if (w && w.readyState === 1) w.send(JSON.stringify(o)); };
+const FILAS = { tiktok: ['TikTok', [['reconectar', 'Reconectar']]], chat: ['Comentarios', [['reconectar', 'Reconectar']]], escena: ['Escena', [['recargar', 'Recargar'], ['abrir', 'Abrir']]], voz: ['Sonido', [['probar_voz', 'Probar'], ['voces', 'Recargar voces']]], juego: ['Juego', []] };
+function pide(b) {      // los botones delicados piden una segunda pulsación
+  if ('seguro' in b.dataset && !b.classList.contains('seguro')) { const t = b.textContent; b.classList.add('seguro'); b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(() => { b.classList.remove('seguro'); b.textContent = t; }, 3500); return; }
+  m({ c: b.dataset.k, user: $('quien').value, texto: $('motivo').value, monedas: $('monedas').value });
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pide(b); const n = e.target.closest('[data-n]'); if (n) { $('quien').value = '@' + n.dataset.n; $('quien').focus(); } });
+$('p').onclick = () => m({ c: 'pausa' });
+$('cb').onclick = () => m({ c: 'comentario', user: $('u').value, texto: $('t').value });
+todos('[data-m]', b => b.onclick = () => m({ c: 'regalo', user: $('u').value, texto: $('t').value, monedas: b.dataset.m }));
+todos('[data-c]', b => b.onclick = () => m({ c: b.dataset.c, user: $('u').value }));
+$('inf').onclick = async () => {
+  let t; try { t = await (await fetch('/informe')).text(); } catch (e) { t = 'El programa no responde. Mira si la ventana negra sigue abierta.'; }
+  let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {}
+  const a = document.createElement('textarea'); a.readOnly = true; a.value = t; const p = document.createElement('p'); p.textContent = ok ? 'Copiado. Pégalo en el chat con Claude. Lleva nombres de usuario de los últimos mensajes.' : 'Selecciona todo el texto y cópialo.'; $('caja').replaceChildren(p, a); if (!ok) a.select();
+};
+function salud(S) {
+  const f = JSON.stringify(S); if (f === firma) return; firma = f; const caja = $('salud');
+  if (caja.children.length !== S.length) caja.replaceChildren(...S.map(([k]) => { const d = document.createElement('div'), [n, B] = FILAS[k]; d.innerHTML = `<i></i><b>${n}</b><span></span><div>${B.map(([a, t]) => `<button data-k="${a}">${t}</button>`).join('')}</div>`; return d; }));
+  S.forEach(([k, n, t], i) => { const d = caja.children[i]; d.className = 's n' + n; d.children[2].textContent = (n ? '⚠ ' : '') + t; });
+}
+function une() {
+  w = new WebSocket(`ws://${location.host}/ws?panel`);
+  w.onmessage = e => {
+    const s = JSON.parse(e.data); ultimo = Date.now(); salud(s.salud); $('dice').textContent = s.dice; $('p').textContent = s.pausa ? 'Reanudar' : 'Pausar';
+    $('d').textContent = `Día ${s.dia} (récord ${s.record}) · ${s.gente} dentro · comida ${s.comida} · defensa ${s.defensa} · horda en ${s.noche} turnos · victorias ${s.victorias} · versión ${s.version}`;
+    $('mt').textContent = s.menu ? 'Los pone TikTok (Favorito del público) · volver a los del juego' : 'Los pone el juego · cambiar a los de TikTok'; $('av').textContent = s.avisos ? `Avisos esperando: ${s.avisos}` : '';
+    $('qj').textContent = s.jefes.length ? `Quitar al jefe (@${s.jefes[0]})` : 'Quitar al jefe'; $('pe').textContent = `Perdonar expulsados (${s.vetados})`;
+    const c = s.lista.join('\n'); if ($('q').dataset.v !== c) { $('q').dataset.v = c; $('q').replaceChildren(...(s.lista.length ? s.lista.map((x, i) => { const b = document.createElement('button'); b.dataset.n = x; b.textContent = `${i + 1}. @${x}`; return b; }) : ['nadie'])); }
+    $('l').textContent = s.log.slice().reverse().join('\n');
+  };
+  w.onclose = () => setTimeout(une, 1500);
+}
+une(); setInterval(() => { m({ c: 'ver' }); if (Date.now() - ultimo > 5000) { firma = ''; $('salud').replaceChildren(); $('dice').textContent = ''; $('d').textContent = '⚠ El programa no responde. Si no vuelve en unos segundos, mira la ventana negra y abre otra vez iniciar-con-ventana.bat.'; } }, 1000);
+</script></html>
