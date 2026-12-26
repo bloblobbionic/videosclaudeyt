@@ -41,7 +41,7 @@ def hace(n, monta, ry, W, H, alto, caras, partes, detras=False):
     if os.environ.get("SOLO") == "cuerpo": return
     if detras: foto(f"{n}_cab", ["cab"], [q for q in PARTES if q != "cab"])
     else:
-        for k, c in caras.items(): v = ["cab", *cara(c)]; foto(f"{n}_{k}", [p for p in v if p in PARTES], [p for p in rasgos if p not in v] + [p for p in manos if p != "brazoF:n"])
+        for k, c in caras.items(): v = ["cab", *cara(c)]; foto(f"{n}_{k}", [p for p in v if p in PARTES], [p for p in rasgos if p not in v] + [p for p in manos if p != "brazoF:n"] + (["brazoF", "brazoB"] if n[:2] == "g6" else []))      # sus trenzas caen por dentro de los hombros
     if not detras or True:
         J = {}; loc = g.matrix_world
         H_ = {"F": (-PH, PHY, .02), "B": (PH, PHY, .02), "cu": (0, 1.06, .02)} if n == "p" else {"F": hombro(-1), "B": hombro(1), "lF": cadera(-1), "lB": cadera(1), "cu": CUELLO}
