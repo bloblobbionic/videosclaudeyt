@@ -272,8 +272,8 @@ class Juego:
         if k == "defensa" and quedan <= 2 and r[k] < 70: return "noche", (1, 1.6, .3)
         return ("sobra_" + k, (1, .7, 1.6)) if r[k] > 82 else ("", (1, 1, 1))
 
-    def decidir(self, x, orden=None, calla=False, avisa=False):
-        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo. Quien ha pagado entra siempre (E o T).
+    def decidir(self, x, orden=None, calla=False, avisa=False, breve=False):
+        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo; breve: modo exprés, frase corta y al grano. Quien ha pagado entra siempre (E o T).
         Pesa lo que ofrece esa persona, lo que le falta al refugio, lo que contó la última vez y lo que ha dicho la anterior"""
         pago = self.ha_pagado(x); orden = None if pago and orden == "F" else orden
         rg, F, r = self.rg, self.F, self.r; m = plano(x.motivo); c, cosa = self.entiende(x.motivo); u = self.hablado(x.user); u = u[:1].upper() + u[1:]
@@ -295,14 +295,15 @@ class Juego:
             if v == "F" and m in dicho and rg.random() < .6: k, L = "misma", F["misma"]
             elif v == "F" and r["comida"] < 12 and rg.random() < .6: k, L = "sin_comida", F["sin_comida"]
             elif not L or not c.get("p") and rg.random() < .08: k, L = "generico." + v, g[v]
+        if breve: L = sorted(L, key=lambda o: len(o.split("|")[0]))[:max(3, len(L) // 2)]      # las más cortas de ese tema
         dicho.add(m); f = self.elige(k, L).replace("{x}|", cosa[:26] + "|"); suyo = "{x}" in f
         if "|" in f: f, of, ef = f.split("|")              # frase con puesto propio
         f = f.replace("{o}", of).replace("{x}", cosa).replace("{u}", u); f = re.sub(r"\ba el\b", "al", f); f = re.sub(r"^(\W*)(\w)", lambda a: a[1] + a[2].upper(), f)
         if v != "M" and not orden:                          # apertura + broma + cierre
-            fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, F["cierra"][v]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = suyo or f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para); largo = 108
-            if avisa or pago and not calla and rg.random() < .4: ini = self.elige("pagado", F["pagado"])
+            fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, [q for q in F["cierra"][v] if not breve or len(q) < 13]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = suyo or f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para); largo = 108
+            if avisa or pago and not calla and not breve and rg.random() < .4: ini = self.elige("pagado", F["pagado"])
             elif calla: ini = self.elige("calla", F["jefe_calla"])
-            elif k == "misma" or c.get("id") in ("duelo", "respeto"): pass      # con una pérdida o con cómo es alguien no se bromea
+            elif breve or k == "misma" or c.get("id") in ("duelo", "respeto"): pass      # con una pérdida o con cómo es alguien no se bromea
             elif memo and rg.random() < .75: ini = self.recuerda(memo, c, v); largo = 135
             elif c.get("id") == self.previo[0] and self.previo[1] not in ("", "alguien", self.hablado(x.user)) and c["id"] not in ("deseo", "censura") and rg.random() < .5: a = self.previo[1]; ini = self.elige("previo", F["previo"]).replace("{a}", a[:1].upper() + a[1:]); largo = 125
             elif ctx and (v == "F") == (ctx in ("poca_comida_F", "lleno") or ctx.startswith("sobra_")) and rg.random() < .6: ini = self.elige("ctx." + ctx, F["contexto"][ctx]); largo = 125

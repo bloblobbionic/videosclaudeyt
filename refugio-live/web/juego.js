@@ -15,7 +15,7 @@ let T = 0;
 
 // ---------- sonido (Web Audio; los efectos se sintetizan) ----------
 const AC = new AudioContext(), sal = AC.createDynamicsCompressor(), vMus = AC.createGain(), vVoz = AC.createGain();
-sal.connect(AC.destination); vMus.connect(sal); vVoz.connect(sal); const oido = AC.createAnalyser(), onda = new Uint8Array(512); oido.fftSize = 512; vVoz.connect(oido); vMus.gain.value = +(Q.get('musica') || .22); vVoz.gain.value = 1.25;
+sal.connect(AC.destination); vMus.connect(sal); vVoz.connect(sal); const oido = AC.createAnalyser(), onda = new Uint8Array(512); oido.fftSize = 512; vVoz.connect(oido); const MUS = +(Q.get('musica') ?? .16); vMus.gain.value = MUS; vVoz.gain.value = 1.25;
 const boton = $('ini'); setTimeout(() => { if (AC.state !== 'running') boton.style.display = 'block'; }, 600); setTimeout(() => boton.remove(), 9000); addEventListener('pointerdown', () => AC.resume()); setInterval(() => AC.state !== 'running' && AC.resume(), 3000);      // el botón nunca se queda en pantalla en pleno directo
   boton.onclick = () => { AC.resume(); boton.remove(); };
 fetch('arte/musica.ogg').then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(b => { const s = AC.createBufferSource(); s.buffer = b; s.loop = true; s.connect(vMus); s.start(); });
@@ -31,11 +31,12 @@ const FX = {
   sirena() { for (let i = 0; i < 3; i++) { tono(330, 700, .55, .28, 'sawtooth', i * 1.1); tono(700, 330, .55, .28, 'sawtooth', i * 1.1 + .55); } }, grunyido() { const p = R(70, 110); tono(p, p * .7, .8, .22, 'sawtooth'); soplo(400, .7, .25); }, paso() { soplo(180, .05, .25); },
   helice(d) { for (let i = 0; i < d * 11; i++) soplo(170, .07, .28, i / 11); }, canon() { soplo(140, .6, 1.4, 0, .6); tono(110, 32, .5, .8); soplo(1800, .12, .5); }, cohete() { tono(500, 1700, .3, .07, 'sine'); soplo(2600, .4, .18, .3); } };
 let vFx; const nuevoFx = () => { if (vFx) vFx.disconnect(); vFx = AC.createGain(); vFx.gain.value = .5; vFx.connect(sal); }; nuevoFx();
+function musica(k) { vMus.gain.setTargetAtTime(MUS * k, AC.currentTime, k < 1 ? .06 : .3); }      // baja un poco mientras alguien habla
 let habla = { quien: '', fin: 0 }, sonando = null, nVoz = 0;
-function calla() { nVoz++; habla = { quien: '', fin: 0 }; if (sonando) { try { sonando.stop(); } catch (e) {} sonando = null; } }
+function calla() { nVoz++; habla = { quien: '', fin: 0 }; if (sonando) { try { sonando.stop(); } catch (e) {} sonando = null; } musica(1); }
 async function di(v, quien) {      // una sola voz a la vez: la nueva corta la anterior
   calla(); const yo = nVoz; habla = { quien, fin: T + v.dur }; if (!v.audio || AC.state !== 'running') return;
-  try { const b = await AC.decodeAudioData(await (await fetch(v.audio)).arrayBuffer()), s = AC.createBufferSource(); if (yo !== nVoz) return; sonando = s; s.buffer = b; s.playbackRate.value = v.tono; s.connect(vVoz); s.start(); habla = { quien, fin: T + b.duration / v.tono }; } catch (e) { console.warn('voz', e); }
+  try { const b = await AC.decodeAudioData(await (await fetch(v.audio)).arrayBuffer()), s = AC.createBufferSource(); if (yo !== nVoz) return; sonando = s; s.buffer = b; s.playbackRate.value = v.tono; s.connect(vVoz); s.onended = () => { if (sonando === s) musica(1); }; musica(.5); s.start(); habla = { quien, fin: T + b.duration / v.tono }; } catch (e) { console.warn('voz', e); }
 }
 
 // ---------- cámara: planos con movimiento suave, balanceo de cámara en mano y profundidad ----------
@@ -111,11 +112,11 @@ const MSG = {
   },
   turno(m) {
     let a = gente.get(m.p.id); if (!a) gente.set(m.p.id, a = nuevo(m.p, 0)); a.modo = 'marca'; a.et.style.display = 'none'; frentePers = a; const de = { ...a.pos }, D = m.voz.dur;
-    a.guion = Array.from({ length: 12 }, (_, i) => i % 2 ? 'h' : elige(['g', 'k', 'g', 'k', 'r', 'v', 'h'])); a.desde = T + .75; anima(a, .75, k => { a.pos = mez(de, M.marca, k); a.anda = k < 1; });
+    a.guion = Array.from({ length: 12 }, (_, i) => i % 2 ? 'h' : elige(['g', 'k', 'g', 'k', 'r', 'v', 'h'])); const P = m.llega || .75; a.desde = T + P; anima(a, P, k => { a.pos = mez(de, M.marca, k); a.anda = k < 1; });
     if (jefe?.modo !== 'llega') plano({ s: () => ({ x: a.pos.x + 130, y: 1130 }), z: 1.16 }, 4);
-    dentroDe(.45, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; $('carta').classList.toggle('l', m.voz.texto.length > (m.p.sube ? 40 : 60)); cuenta(m.p.sube || 0); foto($('foto'), m.p.foto, m.p.sprite); $('carta').classList.toggle('vip', !!m.p.vip); v('carta', true); }); dentroDe(.75, () => { di(m.voz, 'gente'); plano(visita(), 5); });
-    if (D > 2.6) dentroDe(.75 + D * .55, () => { if (Math.random() < .3) { reacciona('g', 1, .5); plano(COLA, 6); } else { gestoP('t', D * .45); if (jefe) pon(jefe, 'T', D * .45); plano({ ...GARITA, e: .02 }, 6); } });
-    if (D > 4.4) dentroDe(.75 + D * .8, () => plano(visita(), 6));
+    dentroDe(P * .6, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; $('carta').classList.toggle('l', m.voz.texto.length > (m.p.sube ? 40 : 60)); cuenta(m.p.sube || 0); foto($('foto'), m.p.foto, m.p.sprite); $('carta').classList.toggle('vip', !!m.p.vip); v('carta', true); }); dentroDe(P, () => { di(m.voz, 'gente'); plano(visita(), 5); });
+    if (D > 2.6) dentroDe(P + D * .55, () => { if (Math.random() < .3) { reacciona('g', 1, .5); plano(COLA, 6); } else { gestoP('t', D * .45); if (jefe) pon(jefe, 'T', D * .45); plano({ ...GARITA, e: .02 }, 6); } });
+    if (D > 4.4) dentroDe(P + D * .8, () => plano(visita(), 6));
   },
   espera_jefe(m) {      // cuenta atrás hasta que el jefe conteste en el chat
     const n = ++nJefe; di(m.voz, 'portero'); gestoP('p', 1); if (jefe) pon(jefe, 'T', m.seg); plano({ x: 790, y: 950, z: 1.36, e: .025 }, 4);

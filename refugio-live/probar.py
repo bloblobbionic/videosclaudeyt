@@ -159,4 +159,14 @@ with tempfile.TemporaryDirectory() as t_:
 # alguien metido a mano desde el panel es la misma persona cuando escribe o regala de verdad
 g1 = j(); g1.saldo["m:pepe"] = 30; g1.paga("m:leo"); g1.comentario("m:leo", "Leo", "", "quiero pan"); g1.adopta("77", "Leo"); g1.adopta("88", "Pepe"); ok(g1.busca("77", "").user == "Leo" and g1.saldo == {"88": 30} and g1.pagados == {"77"} and g1.comentario("77", "Leo", "", "quiero más") == "ya en cola", "a mano")
 g3 = j(); ok(g3.comentario("a", "pe\u202epe", "", "quiero \x00\u202epan") == "cola" and not re.search(r"[\x00-\x1f\u202e]", g3.cola[0].texto + g3.cola[0].user), "invisibles")
+# modo exprés: frases más cortas, y quien paga sigue entrando
+Q_ = {}
+for br in (False, True):
+    k = Juego(C, semilla=5); L = []
+    for i in range(400):
+        k.r.update(comida=55, defensa=55, gente=9); k.turnos = 0; k.comentario(f"u{i % 60}", "lucia_89", "", "quiero entrar porque " + ["sé cocinar", "soy bombero", "tengo un perro", "llueve", "me aburro"][i % 5])
+        if i % 4 == 0: k.regalo(f"u{i % 60}", "lucia_89", "", "Rosa", 1)
+        x_ = k.siguiente(); p = k.ha_pagado(x_); d = k.decidir(x_, breve=br); ok(not p or d["v"] in "ET", "exprés: paga y entra"); ok("{" not in d["frase"] and "|" not in d["frase"], d["frase"]); L.append(len(d["frase"])); k.atendido()
+    Q_[br] = sum(L) / len(L)
+ok(Q_[True] < Q_[False] * .75, Q_)
 print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")

@@ -24,7 +24,8 @@ FICHEROS = {      # nombre: tamaño, sha256
     "voice_styles/M5.json": (291469, "dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2"),
 }
 # cada personaje tiene su voz: mezcla de estilos y velocidad. F2 es la que pronuncia la ce y la zeta como en España
-VOCES = {"portero": ({"M2": .5, "F2": .3, "M1": .2}, 1.06)}
+VOCES = {"portero": ({"M2": .7, "F2": .3}, 1.04)}
+GRAVE, GRUNE = .92, .2      # portero: cuánto se baja la voz (1 = nada) y cuánto raspa (0 = nada)
 GENTE = [({"M1": .7, "F2": .3}, 1.04),                 # 0 mochilero
          ({"F3": .5, "F2": .5}, 0.93),                 # 1 abuela
          ({"M3": .5, "F2": .3, "M1": .2}, 1.08),      # 2 punki
@@ -87,12 +88,19 @@ class Supertonic:
         self.voces = {k: ([sum(E[n][i] * np.float32(p) for n, p in m.items()) for i in (0, 1)], v) for k, (m, v) in [*VOCES.items(), *enumerate(GENTE)]}
 
     def di(self, t, voz, pasos, prisa=False):
-        (ttl, dp), vel = self.voces[voz]; t = normalize("NFKD", t); t += "" if re.search(r"[.!?;:,]$", t) else "."
+        (ttl, dp), vel = self.voces[voz]; por = voz == "portero"; vel /= GRAVE if por else 1; t = normalize("NFKD", t); t += "" if re.search(r"[.!?;:,]$", t) else "."
         ids = [i for c in f"<es>{t}</es>" if ord(c) < len(self.idx) and (i := self.idx[ord(c)]) >= 0]; ids = np.array([ids], np.int64); tm = np.ones((1, 1, ids.shape[1]), np.float32)
         d = float(self.dp.run(None, {"text_ids": ids, "style_dp": dp, "text_mask": tm})[0].reshape(-1)[0]) / (vel * (1.1 if prisa else 1)); emb = self.te.run(None, {"text_ids": ids, "style_ttl": ttl, "text_mask": tm})[0]
         n = int(d * self.hz); L = -(-n // self.trozo); x = np.random.default_rng(zlib.crc32(t.encode())).standard_normal((1, self.dim, L)).astype(np.float32); lm = np.ones((1, 1, L), np.float32); tot = np.array([pasos], np.float32)
         for k in range(pasos): x = self.ve.run(None, {"noisy_latent": x, "text_emb": emb, "style_ttl": ttl, "text_mask": tm, "latent_mask": lm, "current_step": np.array([k], np.float32), "total_step": tot})[0]
-        return self.pule(self.vo.run(None, {"latent": x})[0].reshape(-1)[:n])
+        w = self.vo.run(None, {"latent": x})[0].reshape(-1)[:n]; return self.pule(self.grune(w) if por else w)
+
+    def grune(self, w):
+        """voz más grande y con carraspera: baja el tono y la garganta a la vez, y le añade un temblor ronco y algo de cuerpo"""
+        w = np.interp(np.arange(int(len(w) / GRAVE)) * GRAVE, np.arange(len(w)), w); N = len(w); f = np.fft.rfftfreq(N, 1 / self.hz)
+        r = np.fft.rfft(np.random.default_rng(24).standard_normal(N)); r[(f < 28) | (f > 70)] = 0; r = np.fft.irfft(r, N); r /= r.std() + 1e-9
+        w = np.tanh(w / (np.sqrt((w ** 2).mean()) + 1e-9) * .11 * (1 + GRUNE * np.clip(r, -2, 2)) * (2.2 + 4 * GRUNE) + .12) - np.tanh(.12)
+        return np.fft.irfft(np.fft.rfft(w) * (f > 55) * (1 + .55 * np.exp(-((f - 190) / 120) ** 2)) / (1 + (f / 8500) ** 4), N).astype(np.float32)
 
     def pule(self, w):
         """quita los silencios de los lados y deja todas las voces igual de altas"""
@@ -139,7 +147,7 @@ class Voz:
             if d > 2: self.mide((time.perf_counter() - t0) / d)      # las muy cortas no dicen nada del PC
         else:
             from piper_tts import SynthesisConfig
-            tono = .9 if por else (.94, 1.0, 1.06, 1.12)[g % 4]; c = SynthesisConfig(speaker_id=None if por else int(g in (1, 5, 6, 11)), length_scale=(.84 if por else .95) * (.9 if prisa else 1))
+            tono = .86 if por else (.94, 1.0, 1.06, 1.12)[g % 4]; c = SynthesisConfig(speaker_id=None if por else int(g in (1, 5, 6, 11)), length_scale=(.84 if por else .95) * (.9 if prisa else 1))
             with wave.open(b, "wb") as f: v[quien].synthesize_wav(t, f, syn_config=c); d = f.getnframes() / f.getframerate()
         self.ms = self.ms[-99:] + [(time.perf_counter() - t0) * 1000]
         self.n += 1; n = self.n; self.audios[n] = b.getvalue(); self.audios.pop(n - 24, None)

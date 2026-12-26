@@ -63,7 +63,7 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 - `frases.json`: lo que dice el portero. Cada tema tiene en `si` las palabras que lo activan y sus bromas para `E` (entra), `T` (a currar) y `F` (fuera). `abre`, `vuelve` y `cierra` son los principios y finales que se combinan con ellas. `frase|oficio|comida` fija el puesto.
 - `filtro.txt`: palabras que nunca se muestran ni se leen; ese comentario entra en la cola como «Quiero… ¡piii!». Revísalo y amplíalo.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
-- Volumen de la música: `http://127.0.0.1:8024/?musica=0.1`
+- Volumen de la música: `http://127.0.0.1:8024/?musica=0.1` (lo normal es 0.16; 0 la quita). Baja sola mientras alguien habla
 - Si el PC va justo, la escena se aligera sola (quita reflejos y luces por persona). Para forzarlo: `http://127.0.0.1:8024/?ligero`
 - `arte/`: decorado y personajes originales, hechos con Blender (gratis; `pip install bpy`). Orden: `pintura.py` (carteles y cielo), `decorado.py` (capas y luces), `personajes.py` (piezas de cada muñeco; `gente.py` dice cómo es cada uno y `piezas.py` tiene las telas, costuras y peinados), `fuego.py` y `empaquetar.py` (lo deja todo en `web/arte`). Cada archivo explica arriba cómo se usa. No hacen falta para emitir.
 
@@ -89,6 +89,8 @@ El panel dice cuántos comentarios, regalos y likes ha mandado TikTok y hace cu�
 ## Ten en cuenta
 - La lectura del chat usa [TikTokLive](https://github.com/isaackogan/TikTokLive), no oficial: gratis, con límite de conexiones por hora, y puede fallar si TikTok cambia algo. No pide tu contraseña; no se la des a nadie.
 - Las voces son sintéticas: activa la etiqueta de contenido generado con IA si TikTok te la ofrece.
+- **Modo exprés** (botón ⚡ del panel): turnos de unos 5 segundos en vez de 8. Las voces van algo más ágiles, el portero contesta más corto, no se lee «quiero entrar porque» (en pantalla sale entero) y hay menos saludos. Solo se activa y se quita a mano, y se recuerda al cerrar el programa.
+- La voz del portero se ajusta en `voz.py`: `GRAVE` (más bajo = más grave) y `GRUNE` (más alto = más ronca).
 - La primera vez que se abre esta versión descarga sola las voces nuevas (unos 400 MB, gratis y sin cuenta). Mientras tanto hablan las de antes y, al acabar, cambian solas. Si el PC va justo, vuelve sola a las de antes; para darles otra oportunidad, *Recargar voces* en el panel.
 - Quédate delante del directo. TikTok puede limitar los que considere desatendidos o de baja calidad.
 
