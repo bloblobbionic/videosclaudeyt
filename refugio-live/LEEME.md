@@ -45,7 +45,9 @@ El portero pregunta al jefe en cada turno y espera hasta 15 segundos (`espera_je
 
 **Menú de regalos de TikTok:** en LIVE Studio, *Herramientas → Favorito del público* pone en pantalla los regalos que se pueden tocar. Al usarlo, pulsa en el panel *Precios: cambiar a los de TikTok*: el juego quita los suyos y deja vacío su hueco, justo debajo de «quiero entrar porque…».
 
-Los regalos compran sitio y mando, **nunca que el portero te diga que sí por azar**: así no se parece a una apuesta.
+**Quien ha regalado algo, aunque sea una Rosa, entra seguro** en su siguiente turno: o pasa o entra a currar, nunca fuera ni mordido. Vale también si regala mientras está hablando. Al jefe no se le pregunta por quien ha pagado, ni se le gasta el turno. Cada entrada segura se usa una vez: para la siguiente hace falta otro regalo. Si la horda del Corgi le echa de la cola, la conserva.
+
+Al lado del mensaje sale un contador con los puestos que esa persona ha adelantado con regalos (si no ha adelantado ninguno, no sale).
 Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 
 ## Cambiar cosas

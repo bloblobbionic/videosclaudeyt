@@ -5,7 +5,7 @@ from pathlib import Path
 
 AQUI = Path(__file__).parent
 SPRITES = 12
-GUARDA = ("uid", "user", "foto", "texto", "motivo", "para", "sprite", "vip")
+GUARDA = ("uid", "user", "foto", "texto", "motivo", "para", "sprite", "vip", "sube")
 
 
 def plano(t):
@@ -84,8 +84,9 @@ def eco(motivo, para):
 class Persona:
     id: str; uid: str; user: str; foto: str; texto: str; motivo: str; para: bool; sprite: int
     vip: bool = False; vecino: bool = False; audio: object = None; intentos: int = 0
+    sube: int = 0                                                # puestos que ha adelantado con regalos
 
-    def ver(self): return {"id": self.id, "user": self.user, "sprite": self.sprite, "vip": self.vip}
+    def ver(self): return {"id": self.id, "user": self.user, "sprite": self.sprite, "vip": self.vip, "sube": self.sube}
 
 
 ORDENES = (("E", "👍✅", r"si+|entra|entre|adentro|dentro|pasa|pase|vale|ok|okey|adelante"), ("F", "👎❌🚫", r"no+|nop|nope|fuera|largo|vete"), ("T", "🔨🛠", r"curr[aeo]|currar|trabaj[aeo]|trabajar|cocina|cocinar"))
@@ -112,6 +113,7 @@ class Juego:
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.actual = ""                                         # a quién está atendiendo el portero
         self.cola, self.vecinos, self.saldo, self.usadas, self.visitas, self.dicho = [], [], {}, {}, {}, {}      # visitas y dicho: cuántas veces ha venido cada uno y con qué excusas
+        self.pagados = set()                                     # quién ha regalado algo y todavía no ha usado su entrada segura
         self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
         self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": "", "victorias": 0}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
         if archivo and archivo.exists():
@@ -161,7 +163,7 @@ class Juego:
         if self.sucio(texto) or self.sucio(t): t, motivo, para = "Quiero… ¡piii!", "piii", False      # palabrotas, enlaces y teléfonos: entra en la cola, pero ni se muestra ni se lee
         x = Persona(self.nuevo_id(), uid, self.nombre(user), foto if self.cfg["mostrar_fotos"] else "", t, motivo, para, zlib.crc32(uid.encode()) % SPRITES)
         self.visitas[uid] = self.visitas.get(uid, 0) + 1; self.cola.append(x); s = self.saldo.pop(uid, 0)
-        if s: self.adelantar(x, s); return "pase"
+        if s: self.pagados.add(uid); self.adelantar(x, s); return "pase"
         return "cola"
 
     def manda(self):
@@ -186,12 +188,19 @@ class Juego:
         C = self.cola; i = C.index(x); vip = monedas >= self.cfg["regalos"]["primero"]
         tope = self.cfg["regalos"].get("tope", 4) - 1      # los regalos de menos de 100 no pasan del puesto 4: los tres primeros son para el VIP o para quien llega esperando
         j = max(0 if vip else max(tope, i - self.puestos(monedas)), sum(q.vip for q in C[:i]))      # quien pagó por ser el primero conserva su sitio
-        C.insert(min(i, j), C.pop(i)); x.vip |= vip; return i - C.index(x)
+        C.insert(min(i, j), C.pop(i)); x.vip |= vip; n = i - C.index(x); x.sube += n; return n
+
+    def paga(self, uid):
+        """cualquier regalo asegura la entrada en su próximo turno (o en este, si el portero aún no ha contestado): ni fuera ni mordido"""
+        if uid and uid not in self.r["vetados"]: self.pagados.add(uid)
+
+    def ha_pagado(self, x): return x.vip or x.uid in self.pagados
 
     def regalo(self, uid, user, foto, regalo, monedas, unidad=None):
         """aplica el regalo y devuelve el aviso para pantalla. Nunca cambia la decisión del portero."""
         R = self.cfg["regalos"]; n = self.nombre(user); a = {"user": n, "foto": foto if self.cfg["mostrar_fotos"] else "", "regalo": regalo, "monedas": monedas}
         if uid in self.r["vetados"] or monedas < 1: return None
+        self.paga(uid)
         x = next((q for q in self.cola if q.uid == uid), None)
         real, monedas = monedas, vale(monedas); jefe = next((q for q in self.r["jefes"] if q["uid"] == uid), None)
         if vale(monedas if unidad is None else unidad) >= R["horda"]:      # un solo regalo de 1000 o más (Galaxia); una racha de regalos pequeños no llama al ejército
@@ -236,8 +245,9 @@ class Juego:
         else: x = self.vecinos.pop(0); self.rellenar()
         self.actual = x.uid; self.turnos += 1; return x
 
-    def atendido(self):
-        """el portero ya ha contestado: esa persona, entre o no, puede volver a escribir al instante"""
+    def atendido(self, contestado=True):
+        """el portero ya ha contestado: esa persona, entre o no, puede volver a escribir al instante. Si no llegó a contestarle, conserva su entrada segura"""
+        if contestado: self.pagados.discard(self.actual)
         self.actual = ""
 
     def elige(self, clave, ops):
@@ -245,18 +255,20 @@ class Juego:
         u = self.usadas.setdefault(clave, []); f = self.rg.choice([o for o in ops if o not in u] or ops); u.append(f); del u[:-max(1, len(ops) * 3 // 4)]
         return f
 
-    def decidir(self, x, orden=None, calla=False):
-        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado"""
+    def decidir(self, x, orden=None, calla=False, avisa=False):
+        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo. Quien ha pagado entra siempre (E o T)"""
+        pago = self.ha_pagado(x); orden = None if pago and orden == "F" else orden
         rg, F, r = self.rg, self.F, self.r; m = plano(x.motivo); cat = next((q for q in F["categorias"] if q["re"].search(m)), None) if m else None      # las más concretas van primero en frases.json
         c = cat or {}; of, ef = c.get("oficio"), c.get("efecto"); g = F["generico"]; dicho = self.dicho.setdefault(x.uid, set()) if x.uid else set()
         if not of: of, ef = self.elige("oficios", g["oficios"])
         if orden: v, k, L = orden, "jefe." + orden, F["jefe"][orden]
-        elif c.get("id") != "mordisco" and rg.random() < self.cfg["probabilidad_mordido"]: v, k, L = "M", "mordido", F["mordido"]
-        elif not m: v = rg.choice("ETFF"); k, L = "sin." + v, F["sin_motivo"][v]
+        elif not pago and c.get("id") != "mordisco" and rg.random() < self.cfg["probabilidad_mordido"]: v, k, L = "M", "mordido", F["mordido"]
+        elif not m: v = rg.choice("ET" if pago else "ETFF"); k, L = "sin." + v, F["sin_motivo"][v]
         else:
             pesos = [15, 65, 20] if c.get("oficio") else [40, 25, 35]
             if r["comida"] < 12 and not c.get("efecto"): pesos = [10, 15, 75]
             if c.get("id") == "censura": pesos = [0, 35, 65]
+            if pago: pesos[2] = 0
             v = rg.choices("ETF", pesos)[0]; k, L = f"{c.get('id')}.{v}", c.get(v)
             if v == "F" and m in dicho and rg.random() < .6: k, L = "misma", F["misma"]
             elif v == "F" and r["comida"] < 12 and rg.random() < .6: k, L = "sin_comida", F["sin_comida"]
@@ -266,7 +278,8 @@ class Juego:
         f = f.replace("{o}", of); f = re.sub(r"\ba el\b", "al", f)
         if v != "M" and not orden:                          # apertura + broma + cierre
             fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, F["cierra"][v]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para)
-            if calla: ini = self.elige("calla", F["jefe_calla"])
+            if avisa or pago and not calla and rg.random() < .4: ini = self.elige("pagado", F["pagado"])
+            elif calla: ini = self.elige("calla", F["jefe_calla"])
             elif k == "misma": pass
             elif n > 1 and x.uid and rg.random() < .5: ini = self.elige("vuelve", F["vuelve"])
             elif nom and not preg and rg.random() < .5: ini = f"¿{nom[0][:1].upper() + nom[0][1:]}?"
@@ -274,14 +287,14 @@ class Juego:
             elif rg.random() < .2: ini = self.elige("abre", F["abre"])
             elif x.uid and rg.random() < .2: ini = self.elige("abre_nombre", F["abre_nombre"])
             ini = ini.replace("{u}", self.hablado(x.user)).replace("{n}", str(n))
-            if len(ini) + len(f) + len(fin) > 108 and not calla: ini = ""
+            if len(ini) + len(f) + len(fin) > 108 and not calla and not avisa: ini = ""
             f = f"{ini} {f}{fin}".strip()
         f = re.sub(r"^(\W*)(\w)", lambda a: a[1] + a[2].upper(), f)
         # efecto en el refugio
         if v in "ET": r["gente"] += 1
         if v == "T": self.sumar(**{"comida": {"comida": 9}, "defensa": {"defensa": 8}, "ambos": {"comida": 5, "defensa": 4}}[ef])
         self.orden = None
-        return {"v": v, "frase": f, "oficio": of if v == "T" else ""}
+        return {"v": v, "frase": f, "oficio": of if v == "T" else "", "pago": pago}
 
     def toca_noche(self): return self.turnos >= self.cfg["turnos_por_noche"]
 
@@ -313,7 +326,7 @@ class Juego:
     def guardar(self):
         """estado del refugio y cola, por si hay que reiniciar en pleno directo. Si el disco está ocupado (antivirus) no pasa nada: se guarda en la siguiente"""
         if not self.archivo: return True
-        e = {"hora": time.time(), "cola": [[getattr(x, k) for k in GUARDA] for x in self.cola], "saldo": self.saldo, "likes": self.likes, "turnos": self.turnos}
+        e = {"hora": time.time(), "cola": [[getattr(x, k) for k in GUARDA] for x in self.cola], "saldo": self.saldo, "pagados": list(self.pagados), "likes": self.likes, "turnos": self.turnos}
         try: t = self.archivo.with_suffix(".tmp"); t.write_text(json.dumps({**self.r, "espera": e}, ensure_ascii=False), "utf-8"); t.replace(self.archivo); return True
         except OSError: return False
 
@@ -321,9 +334,9 @@ class Juego:
         """quien estaba esperando hace menos de media hora sigue en su sitio, con sus pases"""
         self.recuperados = set()
         if not isinstance(e, dict) or time.time() - e.get("hora", 0) > 1800: return
-        try: C = [Persona(id=self.nuevo_id(), **dict(zip(GUARDA, q))) for q in e["cola"]]; s = {str(k): int(v) for k, v in e["saldo"].items()}
+        try: C = [Persona(id=self.nuevo_id(), **dict(zip(GUARDA, q))) for q in e["cola"]]; s = {str(k): int(v) for k, v in e["saldo"].items()}; pagados = {str(k) for k in e.get("pagados", [])}
         except (KeyError, TypeError, ValueError, AttributeError): return
-        self.cola, self.saldo, self.recuperados = C, s, {x.id for x in C}; self.likes = int(e.get("likes", 0)); self.turnos = int(e.get("turnos", 0))
+        self.cola, self.saldo, self.pagados, self.recuperados = C, s, pagados, {x.id for x in C}; self.likes = int(e.get("likes", 0)); self.turnos = int(e.get("turnos", 0))
 
     # ---------- arreglos a mano desde el panel ----------
     def busca(self, uid, user): return next((x for x in self.cola if x.uid == uid), None) or next((x for x in self.cola if x.user.lower() == user.lower()), None)
@@ -335,4 +348,5 @@ class Juego:
         for x in self.cola: x.uid = uid if x.uid == k else x.uid
         for q in self.r["jefes"]: q["uid"] = uid if q["uid"] == k else q["uid"]
         if self.actual == k: self.actual = uid
+        if k in self.pagados: self.pagados.discard(k); self.pagados.add(uid)
         if k in self.saldo: self.saldo[uid] = self.saldo.get(uid, 0) + self.saldo.pop(k)

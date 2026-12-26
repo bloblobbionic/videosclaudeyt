@@ -45,7 +45,8 @@
   "oficios": [["contar zombis", "defensa"], ["fregar letrinas", "ambos"], ["probar latas", "comida"], ["espantar zombis", "defensa"], ["cuidar gallinas", "comida"], ["vigilar la verja", "defensa"], ["buscar atún", "comida"], ["pelar patatas", "comida"], ["barrer el patio", "ambos"], ["tapar goteras", "defensa"], ["remover la sopa", "comida"], ["hacer nudos", "defensa"], ["ordenar latas", "comida"], ["afilar palos", "defensa"], ["tender la ropa", "ambos"]]
  },
  "abre": ["A ver…", "Mmm.", "Uf.", "Madre mía.", "Ojo.", "Anda.", "Vaya, vaya.", "Hombre…", "Bueno, bueno.", "Pues mira.", "Escucha."],
- "abre_nombre": ["A ver, {u}.", "Mira, {u}.", "{u}, {u}, {u}…", "Hola, {u}.", "Ay, {u}.", "Te escucho, {u}."],
+   "pagado": ["Quien ayuda al refugio, entra.", "Con ese regalo, puerta abierta.", "A ti no te cierro la puerta.", "Estás en mi lista de oro.", "Tú tienes la entrada pagada.", "Con regalo no hay escáner que valga."],
+"abre_nombre": ["A ver, {u}.", "Mira, {u}.", "{u}, {u}, {u}…", "Hola, {u}.", "Ay, {u}.", "Te escucho, {u}."],
  "vuelve": ["¿Otra vez tú, {u}?", "Tú ya has estado aquí.", "Esa cara me suena.", "Vuelves más que la publicidad.", "Intento número {n}.", "{u}, segunda parte.", "Mira quién ha vuelto.", "Ya van {n} veces."],
  "misma": ["Eso ya me lo has contado. Trae otra excusa.", "La misma frase no cuela dos veces.", "Repetido. Cámbiame al menos una palabra.", "Ese disco ya lo he oído. Dale la vuelta."],
  "cierra": {

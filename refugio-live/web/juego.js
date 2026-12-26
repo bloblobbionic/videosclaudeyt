@@ -113,7 +113,7 @@ const MSG = {
     let a = gente.get(m.p.id); if (!a) gente.set(m.p.id, a = nuevo(m.p, 0)); a.modo = 'marca'; a.et.style.display = 'none'; frentePers = a; const de = { ...a.pos }, D = m.voz.dur;
     a.guion = Array.from({ length: 12 }, (_, i) => i % 2 ? 'h' : elige(['g', 'k', 'g', 'k', 'r', 'v', 'h'])); a.desde = T + .75; anima(a, .75, k => { a.pos = mez(de, M.marca, k); a.anda = k < 1; });
     if (jefe?.modo !== 'llega') plano({ s: () => ({ x: a.pos.x + 130, y: 1130 }), z: 1.16 }, 4);
-    dentroDe(.45, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; $('carta').classList.toggle('l', m.voz.texto.length > 60); foto($('foto'), m.p.foto, m.p.sprite); v('carta', true); }); dentroDe(.75, () => { di(m.voz, 'gente'); plano(visita(), 5); });
+    dentroDe(.45, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; $('carta').classList.toggle('l', m.voz.texto.length > (m.p.sube ? 40 : 60)); cuenta(m.p.sube || 0); foto($('foto'), m.p.foto, m.p.sprite); v('carta', true); }); dentroDe(.75, () => { di(m.voz, 'gente'); plano(visita(), 5); });
     if (D > 2.6) dentroDe(.75 + D * .55, () => { if (Math.random() < .3) { reacciona('g', 1, .5); plano(COLA, 6); } else { gestoP('t', D * .45); if (jefe) pon(jefe, 'T', D * .45); plano({ ...GARITA, e: .02 }, 6); } });
     if (D > 4.4) dentroDe(.75 + D * .8, () => plano(visita(), 6));
   },
@@ -210,6 +210,12 @@ function echa(a, mordido) {
 }
 const MALOS = ['horda', 'comida', 'zombis'];
 const ICO = { likes: '❤️', horda: '🧟', comida: '🥫', record: '🏆', varios: '🎁' };
+function cuenta(n) {      // puestos adelantados: suben de 0 al total junto al mensaje. Sin regalos no sale
+  const e = $('sube'), b = e.firstElementChild, t0 = T + .3, d = Math.min(1.1, .25 + n * .05), yo = ++nCuenta; $('carta').classList.toggle('s', n > 0); if (!n) return;
+  e.lastElementChild.textContent = n === 1 ? 'puesto' : 'puestos'; b.textContent = '+0'; e.classList.remove('v'); let antes = 0;
+  const paso = () => { if (yo !== nCuenta) return; const k = tope((T - t0) / d), x = Math.round(n * (1 - (1 - k) ** 2)); if (x !== antes) { antes = x; b.textContent = '+' + x; } if (k < 1) dentroDe(.04, paso); else e.classList.add('v'); }; paso();
+}
+let nCuenta = 0;
 function muestraAviso(m) {      // el servidor lo manda cuando nadie está hablando
   const e = $('aviso'), f = $('afoto'), n = ++nAviso; e.className = 'v ' + m.tipo; $('atit').textContent = m.titulo; $('ausr').textContent = m.user ? '@' + m.user : ''; $('asub').textContent = m.sub || '';
   f.className = ''; if (ICO[m.tipo]) { f.style.background = '#fff6e0'; f.textContent = ICO[m.tipo]; } else { const a = [...gente.values()].find(a => a.user === m.user); foto(f, m.foto, a ? a.sprite : [...m.user || 'a'].reduce((x, c) => x + c.charCodeAt(0), 0) % 12); }

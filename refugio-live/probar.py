@@ -39,7 +39,8 @@ ok([g.gasta_turno(q) for _ in range(5)] == [False] * 4 + [True] and g.manda()["u
 g.regalo("b0", "b0", "", "x", 200); ok(g.manda()["turnos"] == 10, "pagar otra vez suma"); g.nueva_sala("1"); ok(g.r["jefes"], "un corte no quita al jefe"); g.nueva_sala("2"); ok(not g.r["jefes"] and g.manda() is None and g.estado()["jefe"] is None, "directo nuevo")
 k = j(); k.regalo("a", "a", "", "x", 200); k.regalo("b", "b", "", "x", 200); k.pide = "a"; k.orden = None
 ok(k.comentario("b", "b", "", "sí") != "orden" and k.orden is None, "no le toca a b"); ok(k.comentario("a", "a", "", "no") == "orden" and k.orden == "F", "le toca a a")
-for _ in range(200): ok(g.decidir(g.siguiente(), "F")["v"] == "F", "orden")
+h = j()
+for _ in range(200): ok(h.decidir(h.siguiente(), "F")["v"] == "F", "orden")
 k = j(); [k.comentario(u, u, "", "quiero entrar porque sí") for u in "abc"]; ok(k.regalo("a", "a", "", "x", 100)["tipo"] == "vip", "vip aunque ya fuera el primero")
 v = k.regalo("c", "c", "", "x", 99); ok(v["tipo"] == "vip" and [q.uid for q in k.cola] == ["a", "c", "b"] and "puesto 2" in v["sub"], v)
 ok(k.hablado("marta_la_del_quinto") == "marta" and k.hablado("ana_rosa") == "ana rosa", k.hablado("marta_la_del_quinto"))
@@ -60,7 +61,7 @@ for i in range(3000):
     u = g.rg.choice(U()); n0 = U().index(u); vip = [x.uid for x in g.cola if x.vip]; g.regalo(u, u, "", "x", g.rg.choice((1, 3, 10, 29, 30, 60)) if i % 40 else 100)
     ok(len(set(U())) == 40 and U().index(u) <= n0 and U()[:len(vip)] == vip, "nadie se pierde, nadie baja al pagar y los primeros siguen delante")
     if i % 10 == 9: x = g.siguiente(); g.atendido(); g.comentario(x.uid, x.uid, "", "quiero entrar porque sí")
-# los regalos no compran el veredicto: misma proporción con y sin VIP
+# quien ha pagado entra siempre; los demás, según el portero
 def tasa(m):
     k = j(); s = 0
     for i in range(3000):
@@ -68,7 +69,17 @@ def tasa(m):
         if m: k.regalo(f"u{i}", "u", "", "x", m)
         s += k.decidir(k.siguiente())["v"] in "ET"
     return s / 3000
-a, b = tasa(0), tasa(100); ok(abs(a - b) < .04, (a, b))
+a = tasa(0); ok(.45 < a < .75, a); [ok(tasa(m) == 1, f"con {m} monedas entra siempre") for m in (1, 10, 100, 200)]
+k = j(probabilidad_mordido=1)
+for t in ("quiero", "quiero entrar porque me han mordido", "quiero entrar porque soy puto", "no quiero entrar", "quiero entrar porque llueve"):
+    for i in range(60): k.r["comida"] = 5; k.comentario("p", "p", "", t); k.regalo("p", "p", "", "Rosa", 1); d = k.decidir(x := k.siguiente(), "F" if i % 2 else None, avisa=i % 3 == 0); ok(d["v"] in "ET" and "{" not in d["frase"] and len(d["frase"]) < 190, (t, d)); k.atendido()
+ok(not k.pagados and k.comentario("p", "p", "", "quiero pan") == "cola" and not k.ha_pagado(k.cola[0]), "la entrada segura se usa una vez")
+x = k.siguiente(); k.paga("p"); ok(k.decidir(x)["v"] in "ET", "vale si paga mientras habla"); k.atendido(False); ok("p" in k.pagados, "si no se le contesta, la conserva")
+k.comentario("p", "p", "", "quiero"); k.arrasa("c"); k.comentario("p", "p", "", "quiero"); ok(k.ha_pagado(k.cola[0]), "la horda no la quita")
+k = j(); k.r["vetados"] = ["v"]; k.paga("v"); ok(not k.pagados, "vetado")
+# contador de puestos adelantados
+k = j(); [k.comentario(f"c{i}", f"c{i}", "", "quiero") for i in range(40)]; k.regalo("c30", "c30", "", "x", 10); k.regalo("c30", "c30", "", "x", 1); x = k.busca("c30", ""); ok(x.sube == 21 and x.ver()["sube"] == 21, x.sube); k.regalo("c30", "c30", "", "x", 100); ok(x.sube == 30, x.sube)
+k.regalo("n", "n", "", "x", 10); k.comentario("n", "n", "", "quiero"); ok(k.busca("n", "").sube == 20 and k.cola[1].sube == 0, "con pase también cuenta, y a quien adelantan no")
 for k, L in g.F["avisos"].items():
     for _ in L: f = g.frase_aviso(k, "lucia_89", 2); ok("{" not in f and "89" not in f, f)
 ok("lucia, marcos y ana" in " ".join(g.frase_aviso("saluda_varios", ["lucia_89", "marcos.7", "ana"]) for _ in range(9)), "saludo a varios")
@@ -116,11 +127,11 @@ with tempfile.TemporaryDirectory() as t_:
     f_ = Path(t_) / "estado.json"; g1 = Juego(C, f_); g1.nueva_sala("1")
     for i in range(5): g1.comentario(f"u{i}", f"ana{i}", "", "quiero entrar porque sé cocinar")
     g1.regalo("u3", "ana3", "", "x", 100); g1.regalo("z", "zoe", "", "x", 100); g1.regalo("u1", "ana1", "", "x", 200); g1.like(700); ok(g1.guardar(), "guarda")
-    g2 = Juego(C, f_); ok([(x.user, x.vip, x.motivo) for x in g2.cola] == [(x.user, x.vip, x.motivo) for x in g1.cola] and g2.cola[0].user == "ana3" and g2.saldo == {"z": 100} and g2.likes == 700 and g2.r["jefes"][0]["user"] == "ana1", "recupera")
+    g2 = Juego(C, f_); ok([(x.user, x.vip, x.motivo) for x in g2.cola] == [(x.user, x.vip, x.motivo) for x in g1.cola] and g2.cola[0].user == "ana3" and g2.saldo == {"z": 100} and g2.pagados == g1.pagados == {"u3", "z", "u1"} and g2.cola[0].sube == 3 and g2.likes == 700 and g2.r["jefes"][0]["user"] == "ana1", "recupera")
     g2.nueva_sala("1"); ok(len(g2.cola) == 5, "mismo directo"); g2.nueva_sala("2"); ok(not g2.cola and not g2.r["jefes"], "otro directo")
     d_ = json.loads(f_.read_text("utf-8")); d_["espera"]["hora"] -= 1900; f_.write_text(json.dumps(d_), "utf-8"); ok(not Juego(C, f_).cola, "cola vieja")
     for mala in ("", "{", '{"espera": 3}', '{"espera": {"hora": 9e12, "cola": [[1]], "saldo": 2}}', '{"dia": 4}'): f_.write_text(mala, "utf-8"); ok(Juego(C, f_).siguiente(), "estado roto")
 # alguien metido a mano desde el panel es la misma persona cuando escribe o regala de verdad
-g1 = j(); g1.saldo["m:pepe"] = 30; g1.comentario("m:leo", "Leo", "", "quiero pan"); g1.adopta("77", "Leo"); g1.adopta("88", "Pepe"); ok(g1.busca("77", "").user == "Leo" and g1.saldo == {"88": 30} and g1.comentario("77", "Leo", "", "quiero más") == "ya en cola", "a mano")
+g1 = j(); g1.saldo["m:pepe"] = 30; g1.paga("m:leo"); g1.comentario("m:leo", "Leo", "", "quiero pan"); g1.adopta("77", "Leo"); g1.adopta("88", "Pepe"); ok(g1.busca("77", "").user == "Leo" and g1.saldo == {"88": 30} and g1.pagados == {"77"} and g1.comentario("77", "Leo", "", "quiero más") == "ya en cola", "a mano")
 g3 = j(); ok(g3.comentario("a", "pe\u202epe", "", "quiero \x00\u202epan") == "cola" and not re.search(r"[\x00-\x1f\u202e]", g3.cola[0].texto + g3.cola[0].user), "invisibles")
 print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")
