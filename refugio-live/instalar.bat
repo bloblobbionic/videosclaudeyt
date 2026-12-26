@@ -31,12 +31,14 @@ echo [2/4] Programas necesarios (unos 70 MB, puede tardar unos minutos)
 "%PY%" -m pip install --no-compile --disable-pip-version-check --no-warn-script-location --only-binary=:all: --find-links ruedas -r requisitos.txt >> "%REG%" 2>&1
 if not "%errorlevel%"=="0" set "PASO=instalar los programas" & goto :fallo
 
-echo [3/4] Voces (unos 140 MB)
+echo [3/4] Voces (unos 550 MB, puede tardar unos minutos)
 if not exist voces mkdir voces
 call :voz davefx es_ES-davefx-medium
 if not "%errorlevel%"=="0" set "PASO=descargar las voces" & goto :fallo
 call :voz sharvard es_ES-sharvard-medium
 if not "%errorlevel%"=="0" set "PASO=descargar las voces" & goto :fallo
+
+"%PY%" voz.py
 
 echo [4/4] Comprobando
 "%PY%" comprobar.py >> "%REG%" 2>&1

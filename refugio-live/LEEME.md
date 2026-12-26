@@ -89,8 +89,9 @@ El panel dice cuántos comentarios, regalos y likes ha mandado TikTok y hace cu�
 ## Ten en cuenta
 - La lectura del chat usa [TikTokLive](https://github.com/isaackogan/TikTokLive), no oficial: gratis, con límite de conexiones por hora, y puede fallar si TikTok cambia algo. No pide tu contraseña; no se la des a nadie.
 - Las voces son sintéticas: activa la etiqueta de contenido generado con IA si TikTok te la ofrece.
+- La primera vez que se abre esta versión descarga sola las voces nuevas (unos 400 MB, gratis y sin cuenta). Mientras tanto hablan las de antes y, al acabar, cambian solas. Si el PC va justo, vuelve sola a las de antes; para darles otra oportunidad, *Recargar voces* en el panel.
 - Quédate delante del directo. TikTok puede limitar los que considere desatendidos o de baja calidad.
 
-Créditos: voces [Piper](https://huggingface.co/rhasspy/piper-voices) *davefx* (CC0) y *sharvard* (CC BY 3.0, Universidad de Edimburgo); letras Lilita One y Nunito (OFL); música y arte propios.
+Créditos: voces [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) de Supertone (licencia OpenRAIL-M: hay que avisar de que son de IA; por eso sale «Voces hechas con IA» en pantalla) y, de reserva, [Piper](https://huggingface.co/rhasspy/piper-voices) *davefx* (CC0) y *sharvard* (CC BY 3.0, Universidad de Edimburgo); letras Lilita One y Nunito (OFL); música y arte propios.
 
 Si abres el programa cuando ya estaba abierto (por ejemplo la demo), la copia nueva cierra la anterior y aprovecha la ventana del juego. Si otro programa usa el puerto 8024, coge el siguiente libre.

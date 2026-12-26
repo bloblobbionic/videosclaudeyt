@@ -1,11 +1,12 @@
 """Directo «Refugio 24»: lee el chat de TikTok, pone las voces en local y manda la escena al navegador / OBS.
    python refugio.py          directo real (usuario en config.json)
    python refugio.py --demo   chat y regalos simulados"""
-import asyncio, http.client, io, json, os, random, re, socket, subprocess, sys, time, traceback, urllib.request, wave, webbrowser, zlib
+import asyncio, http.client, json, os, random, re, socket, subprocess, sys, time, traceback, urllib.request, webbrowser
 from pathlib import Path
 from aiohttp import web, WSMsgType
-from juego import Juego, AQUI, vale, CONTROL
+from juego import Juego, AQUI, vale
 from lector import Lector
+from voz import Voz, descarga, faltan
 
 try: CFG = json.loads((AQUI / "config.json").read_text("utf-8-sig"))
 except ValueError as e: sys.exit(f"config.json tiene un error de escritura (línea {getattr(e, 'lineno', '?')}): revisa comillas y comas.")
@@ -22,35 +23,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-class Voz:
-    """Piper: voces neuronales en la CPU, sin internet ni coste."""
-    def __init__(self):
-        self.v = {}; self.audios = {}; self.n = 0; self.ms = []; self.mal = 0; self.carga()      # mal: fallos seguidos
-
-    def carga(self):
-        try:
-            from piper_tts import PiperVoice
-            self.v = {k: PiperVoice.load(str(AQUI / "voces" / f"{n}.onnx")) for k, n in CFG["voz"].items()}; self.mal = 0; return True
-        except Exception as e: print(f"[voz] Sin voz ({e}). Ejecuta instalar.bat."); return False
-
-    @staticmethod
-    def muda(texto): return "", max(1.2, len(texto) / 15), 1                  # sin sonido, pero con el tiempo justo para leerlo en pantalla
-
-    def crear(self, texto, quien, uid="", prisa=False):
-        """-> (url, segundos, tono)"""
-        t = CONTROL.sub(" ", re.sub(r"[«»\"*_#]", "", texto).replace("…", "."))
-        if not self.v or not re.search(r"\w", t): return self.muda(t)
-        from piper_tts import SynthesisConfig
-        h = zlib.crc32(uid.encode()); por = quien == "portero"; tono = .9 if por else (.94, 1.0, 1.06, 1.12)[h // 7 % 4]
-        c = SynthesisConfig(speaker_id=None if por else h % 2, length_scale=(.84 if por else .95) * (.9 if prisa else 1))
-        t0 = time.perf_counter(); b = io.BytesIO()
-        with wave.open(b, "wb") as f: self.v[quien].synthesize_wav(t, f, syn_config=c); d = f.getnframes() / f.getframerate()
-        self.ms = self.ms[-99:] + [(time.perf_counter() - t0) * 1000]
-        self.n += 1; self.audios[self.n] = b.getvalue(); self.audios.pop(self.n - 24, None)
-        return f"/voz/{self.n}.wav", d / tono, tono
-
-
-VERSION = "26-dic-12"
+VERSION = "26-dic-13"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -86,16 +59,27 @@ async def lee_rotulos(d):
     finally: await w.close()
 
 
+async def voces_nuevas(d):
+    """la primera vez baja la voz nueva mientras el directo sigue con la de antes, y la cambia sola"""
+    while faltan():
+        d.voz.baja = True
+        try: await descarga(d.nota)
+        except Exception as e: d.nota(f"[voz] No se han podido bajar las voces nuevas ({type(e).__name__} {str(e)[:80]}). Lo intento otra vez en 2 minutos; el directo sigue igual."); await asyncio.sleep(120); continue
+        d.nota("[voz] Voces nuevas listas: ya hablan ellas." if await asyncio.to_thread(d.voz.carga) and d.voz.st else "[voz] Las voces nuevas están bajadas pero no arrancan; siguen las de antes.")
+    d.voz.baja = False
+
+
 DICE = {"cola": "a la cola", "pase": "a la cola, con pase", "orden": "orden del jefe", "otro": "no dice «quiero»", "filtrado": "no pasa: habla de hacerse daño", "llena": "la cola está llena", "vetado": "expulsado por ti"}      # lo que sale en el panel
 
 
 class Directo:
     def __init__(self):
-        self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.ws = set()
+        self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.voz.conf = CFG.get("voz") or self.voz.conf; self.ws = set()
         self.pausa = False; self.salta = asyncio.Event(); self.con = "demo" if DEMO else "desconectado"; self.log = []
         self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan, self.saludar = {}, []; self.lector = Lector(self); self.hambre = self.alerta = False
         self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False
         if DEMO: self.j.cola, self.j.saldo, self.j.likes, self.j.turnos = [], {}, 0, 0; self.j.pagados = set()
+        self.voz.aviso = self.nota; self.voz.carga()
 
     def nota(self, t):
         """lo que pasa por dentro (fallos, reconexiones): ventana negra, informe del panel y registro.txt"""
@@ -117,7 +101,7 @@ class Directo:
     async def estado(self): await self.manda({**self.j.estado(), "con": self.con, "pausa": self.pausa, "menu": CFG.get("menu_tiktok", False)})
 
     async def di(self, texto, quien="portero", uid="", prisa=False):
-        try: u, d, tono = await asyncio.wait_for(asyncio.to_thread(self.voz.crear, texto, quien, uid, prisa), 6); self.voz.mal = 0
+        try: u, d, tono = await asyncio.wait_for(asyncio.to_thread(self.voz.crear, texto, quien, uid, prisa), 9); self.voz.mal = 0
         except Exception as e:                                         # si la voz falla o se cuelga, el turno sigue con el texto en pantalla
             u, d, tono = self.voz.muda(texto); self.voz.mal += 1; self.nota(f"[voz] ha fallado ({type(e).__name__} {str(e)[:80]}): sigo sin sonido")
             if self.voz.mal >= 3 and time.time() - self.t_voz > 120: self.t_voz = time.time(); self.nota("[voz] vuelvo a cargar las voces"); asyncio.ensure_future(asyncio.to_thread(self.voz.carga))
@@ -234,7 +218,7 @@ class Directo:
 
     # ---------- bucle del juego ----------
     async def prepara(self, x):
-        if x.audio is None: x.audio = await self.di(x.texto, "gente", x.uid or x.id)
+        if x.audio is None: x.audio = await self.di(x.texto, "gente", x.sprite)
         return x.audio
 
     async def turno(self):
@@ -380,7 +364,7 @@ class Directo:
         if not DEMO: S.append(["chat", 2 if con and L["mudo"] else 0, "Sin conexión todavía" if not con else f"TikTok manda likes o regalos, pero ningún comentario desde hace {L['hace']} s. Pruebo otra conexión yo solo. En LIVE Studio, en la rueda del chat, desactiva «Ocultar comentarios que puedan ser spam u ofensivos»" if L["mudo"] else f"{n['comentarios']} comentarios · el último hace {L['hace']} s" if n["comentarios"] else "Aún no ha llegado ninguno"])
         S.append(["escena", 2, "Cerrada: en el directo no se mueve nada"] if not self.ws else ["escena", 2, f"No responde desde hace {viejo:.0f} s: la imagen puede estar congelada"] if p and viejo > 12 else ["escena", 1, f"Abierta {len(self.ws)} veces: se oye doble. Cierra las que sobren"] if len(self.ws) > 1 else ["escena", 2, "Minimizada o tapada: en el directo se ve congelada. Vuelve a ponerla en pantalla"] if p and (p["oculta"] or p["fps"] < 3) else ["escena", 1, f"Va lenta ({p['fps']:.0f} imágenes por segundo). Cierra programas que no uses"] if p and p["fps"] < 15 else ["escena", 0, f"Bien · {p['fps']:.0f} imágenes por segundo" if p else "Abierta"])
         ms = sum(self.voz.ms) / len(self.voz.ms) if self.voz.ms else 0
-        S.append(["voz", 2, "Las voces no cargan"] if not self.voz.v else ["voz", 2, "Bloqueado por el navegador: haz un clic dentro de la ventana de la escena"] if self.ws and p and viejo <= 12 and p["audio"] != "running" else ["voz", 1, "La voz está fallando"] if self.voz.mal else ["voz", 1, f"Voces lentas ({ms:.0f} ms)"] if ms > 2500 else ["voz", 0, f"Bien · {ms:.0f} ms por frase"])
+        S.append(["voz", 2, "Las voces no cargan" if not self.voz.baja else "Descargando las voces"] if not self.voz.lista else ["voz", 2, "Bloqueado por el navegador: haz un clic dentro de la ventana de la escena"] if self.ws and p and viejo <= 12 and p["audio"] != "running" else ["voz", 1, "La voz está fallando"] if self.voz.mal else ["voz", 1, f"Voces lentas ({ms:.0f} ms)"] if ms > 2500 else ["voz", 0, f"Bien · {ms:.0f} ms por frase"])
         q = ahora - self.vivo; S.append(["juego", 1, "En pausa"] if self.pausa else ["juego", 1, "Esperando a que se abra la escena"] if not self.ws else ["juego", 2 if q > 40 else 1, f"Parado desde hace {q:.0f} s"] if q > 25 else ["juego", 0, f"Bien · turno {self.j.turnos} de esta noche"])
         return S
 
@@ -404,7 +388,7 @@ class Directo:
         if k == "abrir":
             if self.ws and self.pulso and time.time() - self.pulso["hora"] < 12: return "La escena ya está abierta y responde"
             abre_escena(); return "Abriendo la escena. Si LIVE Studio no la coge, vuelve a elegir la ventana «Refugio 24»"
-        if k == "voces": ok = await asyncio.to_thread(self.voz.carga); return "Voces cargadas de nuevo" if ok else "Las voces no cargan: ejecuta instalar.bat"
+        if k == "voces": self.voz.sin = False; ok = await asyncio.to_thread(self.voz.carga); return "Voces cargadas de nuevo" if ok else "Las voces no cargan: ejecuta instalar.bat"
         if k == "probar_voz": self.otros.insert(0, {"tipo": "prueba"}); return "El portero lo dirá al acabar la conversación. Se oye en el directo"
         if k == "vaciar": n = len(j.cola); j.cola.clear(); j.guardar(); return f"Cola vaciada ({n}). Quien tenía pase lo conserva"
         if k == "quitar_jefe":
@@ -623,7 +607,7 @@ async def main():
     print(f"\n  Refugio 24, versión {VERSION}\n  Escena:  http://127.0.0.1:{CFG['puerto']}/\n  Panel:   http://127.0.0.1:{CFG['puerto']}/panel.html\n\n  No cierres esta ventana negra mientras emites. Para apagar el programa, ciérrala.\n")
     if "--abrir" in sys.argv: await abrir(d)
     if d.j.cola: d.nota(f"[programa] Recuperada la cola: {len(d.j.cola)} personas")
-    d.arranca_juego(); await asyncio.gather(lee_rotulos(d), d.siempre(d.vigila), d.siempre(demo if DEMO else d.tiktok))
+    d.arranca_juego(); await asyncio.gather(lee_rotulos(d), voces_nuevas(d), d.siempre(d.vigila), d.siempre(demo if DEMO else d.tiktok))
 
 if __name__ == "__main__":
     nace = time.time()
