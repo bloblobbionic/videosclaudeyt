@@ -24,7 +24,7 @@ FICHEROS = {      # nombre: tamaño, sha256
     "voice_styles/M5.json": (291469, "dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2"),
 }
 # cada personaje tiene su voz: mezcla de estilos y velocidad. F2 es la que pronuncia la ce y la zeta como en España
-VOCES = {"portero": ({"M2": .7, "F2": .3}, 1.04)}
+VOCES = {"portero": ({"M2": .7, "F2": .3}, 1.0)}
 GRAVE, GRUNE = .92, .2      # portero: cuánto se baja la voz (1 = nada) y cuánto raspa (0 = nada)
 GENTE = [({"M1": .7, "F2": .3}, 1.04),                 # 0 mochilero
          ({"F3": .5, "F2": .5}, 0.93),                 # 1 abuela
@@ -96,11 +96,11 @@ class Supertonic:
         w = self.vo.run(None, {"latent": x})[0].reshape(-1)[:n]; return self.pule(self.grune(w) if por else w)
 
     def grune(self, w):
-        """voz más grande y con carraspera: baja el tono y la garganta a la vez, y le añade un temblor ronco y algo de cuerpo"""
+        """voz más grande y con carraspera: baja el tono y la garganta a la vez, y le añade un temblor ronco algo de cuerpo y brillo para que se entienda"""
         w = np.interp(np.arange(int(len(w) / GRAVE)) * GRAVE, np.arange(len(w)), w); N = len(w); f = np.fft.rfftfreq(N, 1 / self.hz)
         r = np.fft.rfft(np.random.default_rng(24).standard_normal(N)); r[(f < 28) | (f > 70)] = 0; r = np.fft.irfft(r, N); r /= r.std() + 1e-9
-        w = np.tanh(w / (np.sqrt((w ** 2).mean()) + 1e-9) * .11 * (1 + GRUNE * np.clip(r, -2, 2)) * (2.2 + 4 * GRUNE) + .12) - np.tanh(.12)
-        return np.fft.irfft(np.fft.rfft(w) * (f > 55) * (1 + .55 * np.exp(-((f - 190) / 120) ** 2)) / (1 + (f / 8500) ** 4), N).astype(np.float32)
+        w = np.tanh(w / (np.sqrt((w ** 2).mean()) + 1e-9) * .11 * (1 + GRUNE * np.clip(r, -2, 2)) * (.5 + 4 * GRUNE) + .08) - np.tanh(.08)
+        return np.fft.irfft(np.fft.rfft(w) * (f > 55) * (1 + .4 * np.exp(-((f - 190) / 120) ** 2) + .5 * np.exp(-((f - 3200) / 1500) ** 2)) / (1 + (f / 14000) ** 4), N).astype(np.float32)
 
     def pule(self, w):
         """quita los silencios de los lados y deja todas las voces igual de altas"""
