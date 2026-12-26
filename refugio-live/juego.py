@@ -9,14 +9,37 @@ SPRITES = 12
 
 def plano(t):
     """minúsculas sin acentos (conserva la ñ)"""
-    t = t.lower().replace("ñ", "\0")
+    t = unicodedata.normalize("NFKC", t).lower().replace("ñ", "\0")      # NFKC: las letras decoradas (𝐪𝐮𝐢𝐞𝐫𝐨) pasan a normales
     t = "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
     return t.replace("\0", "ñ")
 
 
-ENTRAR = re.compile(
-    r"^\W*(?:hola\W+)?(?:(?:yo )?(?:quiero|kiero|qiero|kero|quisiera|necesito) (?:entrar|pasar)|(?:dejame|dejadme|me dejas) (?:entrar|pasar))\b\W*"
-    r"(?:(?:por ?que|porq|porke|xq|xk|pq|pk|x q|ya que|para|pa|pues|por)\b\W*)?")
+def llano(t):
+    """como plano, pero letra a letra: las posiciones coinciden con las del texto original"""
+    o = []
+    for c in t:
+        d = "ñ" if c in "ñÑ" else "".join(x for x in unicodedata.normalize("NFKD", c.lower()) if not unicodedata.combining(x)); o.append(d if len(d) == 1 else c)
+    return "".join(o)
+
+
+Q = r"(?:qu+i+e+r+o+|quiro|quieo|quieri|qyiero|wuiero|k+i+e+r+o+|q+i+e+r+o+|qu+e+r+o+|k+e+r+o+)"      # quiero, QUIEROOO, kiero, qiero, quero, kero
+QUIERO = re.compile(r"[qk]u*i+e+r+o+|\b" + Q + r"\b")                       # basta con que aparezca en cualquier parte del comentario
+ENTRADA = (rf"(?:(?:yo )?(?:{Q}|quisiera|necesito)\W*(?:e+n+t+r+a+r+|pa+sa+r+)|(?:dejame|dejadme|me dejas) (?:entrar|pasar))\b\W*"
+    r"(?:(?:al? refugio|ahi|aqui|dentro|ya|tio|portero|señor|por favor)\W+(?=(?:por ?que|porq|xq|pq|ya que)\b))*"
+    r"(?:(?:por ?que|porq|porke|xq|xk|pq|pk|x q|ya que|para|pa|pues|por(?! favor))\b\W*)?")
+PIDE = re.compile(ENTRADA); ENTRAR = re.compile(r"^\W*(?:hola\W+)?" + ENTRADA)
+
+
+def motivo_de(t):
+    """-> (motivo, si es «para…»). «quiero entrar porque llueve» -> llueve; «tengo hambre quiero entrar» -> tengo hambre; «quiero croquetas» -> entero"""
+    p = llano(t); m = PIDE.search(p)
+    if not m or re.search(r"\b(?:no|ni|nunca)\W*$", p[:m.start()]): return t, False
+    d = m.end() + re.match(r"(?:\W*(?:ya|yaa|ahora|ahora mismo|aqui|ahi|al? refugio|dentro|tio|bro|portero|señor|jaja\w*|y|que|pues)\b(?! (?:se|me|te|no) )\W*)*", p[m.end():]).end()      # relleno: «quiero entrar ya»
+    if re.search(r"\w", p[d:]): return motivo_de(t[d:].strip()) if ENTRAR.match(p[d:]) else (t[d:].strip(), bool(re.search(r"\bpara?\W*$", m[0])))
+    a = p[:m.start()]; i = re.match(r"(?:\W*(?:hola|holi|buenas|hey|oye|ey|portero|señor)\b\W*)*", a).end(); f = re.search(r"(?:\W*\b(?:y|porque|pues|asi que|por eso|entonces|pero)\b)*\W*$", a).start()
+    return t[i:f].strip() if f > i else "", False
+
+
 ABREV = {"xq": "porque", "pq": "porque", "xk": "porque", "pk": "porque", "porq": "porque", "porke": "porque", "q": "que", "k": "que",
          "tb": "también", "tmb": "también", "d": "de", "kiero": "quiero", "qiero": "quiero", "kero": "quiero", "toy": "estoy", "tngo": "tengo", "x": "por", "xfa": "por favor", "porfa": "por favor", "pa": "para", "muxo": "mucho", "mxo": "mucho"}
 # el portero repite la frase cambiando de persona: "tengo hambre" -> "¿Que tienes hambre?"
@@ -26,13 +49,16 @@ GIRO = {"tengo": "tienes", "soy": "eres", "estoy": "estás", "puedo": "puedes", 
         "fui": "fuiste", "juego": "juegas", "corro": "corres", "canto": "cantas", "arreglo": "arreglas", "cultivo": "cultivas", "huyo": "huyes", "debo": "debes",
         "te": "me", "tu": "mi", "tus": "mis", "ti": "mí", "eres": "soy", "tienes": "tengo", "contigo": "conmigo", "estas": "estoy", "nos": "os", "nuestro": "vuestro", "nuestra": "vuestra",
         "somos": "sois", "tenemos": "tenéis", "estamos": "estáis", "podemos": "podéis", "hemos": "habéis", "vamos": "vais", "queremos": "queréis"}
+RARAS = re.compile("[\U0001D400-\U0001D7FF\uFF01-\uFF5E\u24B6-\u24E9\U0001F130-\U0001F149]+")      # letras decoradas
+CRISIS = re.compile(r"\bsuicid|\b(?:matarme|cortarme|ahorcarme|quitarme la vida)\b|(?<!no )quiero morir(?:me)?\b(?! de)")      # con esto no se bromea: no pasa por el portero
+SANO = re.compile(r"\b(?:quieren?|van? a|viene a|vienen a|intentan?|pueden?|podrian?|sin|antes de|para|iban?a?) (?:matarme|cortarme)\b|\b(?:morirme|matarme) de \w+")      # «los zombis quieren matarme», «morirme de hambre»
 EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2190-\u2BFF\uFE0F\u200D\u20E3]")
 
 
 def limpiar(t, maximo):
     """texto para mostrar y para leer"""
-    t = EMOJI.sub("", t).replace("\n", " ")
-    t = re.sub(r"(.)\1{2,}", r"\1\1", t)
+    t = EMOJI.sub("", RARAS.sub(lambda m: unicodedata.normalize("NFKC", m[0]), unicodedata.normalize("NFC", t))).replace("\n", " ")
+    t = re.sub(r"^\W*(?:@[\w.]+\s*)+", "", re.sub(r"(\D)\1{2,}", r"\1\1", t)) or t
     if sum(c.isupper() for c in t) > 6: t = t.lower()
     t = " ".join(ABREV.get(p.lower(), p) for p in t.split())
     t = re.sub(r"\s+", " ", t).strip()
@@ -48,6 +74,7 @@ def eco(motivo, para):
         k = plano(w)
         if k in ("se", "sé") or i and k not in GIRO and plano(p[i - 1]) in ("y", "que", "no", "pero", "porque", "si", "cuando", "me") and re.search(r"[oéí]$|[aei]do$", w): return ""      # un verbo que no sé conjugar
         s.append(GIRO.get(k, w))
+    if plano(p[0]) == "quiero" and (re.search(r"\bque\b", plano(m)) or re.search(r"[aei]r(?:te|me|se|nos|os|te\w+|me\w+)\b", plano(m))): return ""      # «quiero que me abras», «quiero verte»
     f = " ".join(s); return f"¿Que {f[:1].lower() + f[1:]}?"
 
 
@@ -92,8 +119,8 @@ class Juego:
 
     # ---------- entrada del chat ----------
     def sucio(self, t):
-        p = plano(t); pega = re.sub(r"[\s._\-*]+", "", p); leet = p.translate(str.maketrans("013457@$", "oieastas"))
-        if len(re.sub(r"\D", "", t)) >= 7: return True
+        p = SANO.sub(" ", plano(t)); pega = re.sub(r"[\s._\-*]+", "", p); leet = p.translate(str.maketrans("013457@$", "oieastas"))
+        if len(re.sub(r"\D", "", re.sub(r"\b\d{1,3}(?:[.,]?000)+\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", "", t))) >= 7: return True
         sueltas = re.sub(r"\b(\w)[\s._\-*]+(?=\w\b)", r"\1", p)          # "p u t a"
         return any(f.search(x) for f in self.filtro for x in (p, leet, sueltas)) or len(p.split()) == 1 and any(f.search(pega) for f in self.filtro)
 
@@ -118,17 +145,18 @@ class Juego:
         """devuelve 'cola', 'orden' o el motivo por el que se ignora"""
         if uid in self.r["vetados"]: return "vetado"
         p = plano(texto).strip()
-        jefe = next((q for q in self.r["jefes"] if q["uid"] == uid or q.get("arroba") == user.lower()), None); m = ENTRAR.match(p)
+        jefe = next((q for q in self.r["jefes"] if q["uid"] == uid or q.get("arroba") == user.lower()), None); m = PIDE.search(p) or QUIERO.search(p)
         if jefe:
-            jefe["callado"] = 0; o = None if m else orden_de(texto)
+            jefe["callado"] = 0; o = None if ENTRAR.match(p) else orden_de(texto)
             if o and self.pide not in (None, jefe["uid"]): return "manda otro jefe"
             if o: self.orden = o; return "orden"
         if not m: return "otro"
-        if self.sucio(texto): return "filtrado"
+        if CRISIS.search(SANO.sub(" ", p)): return "filtrado"
         if uid == self.actual or any(x.uid == uid for x in self.cola): return "ya en cola"
         if len(self.cola) >= self.cfg["max_cola"]: return "llena"
-        t = limpiar(texto, self.cfg["max_letras"]); m2 = ENTRAR.match(plano(t)); motivo = t[m2.end():] if m2 else ""
-        x = Persona(self.nuevo_id(), uid, self.nombre(user), foto if self.cfg["mostrar_fotos"] else "", t, motivo.strip(), bool(m2 and re.search(r"\bpara\W*$", m2[0])), zlib.crc32(uid.encode()) % SPRITES)
+        t = limpiar(texto, self.cfg["max_letras"]); motivo, para = motivo_de(t)
+        if self.sucio(texto) or self.sucio(t): t, motivo, para = "Quiero… ¡piii!", "piii", False      # palabrotas, enlaces y teléfonos: entra en la cola, pero ni se muestra ni se lee
+        x = Persona(self.nuevo_id(), uid, self.nombre(user), foto if self.cfg["mostrar_fotos"] else "", t, motivo, para, zlib.crc32(uid.encode()) % SPRITES)
         self.visitas[uid] = self.visitas.get(uid, 0) + 1; self.cola.append(x); s = self.saldo.pop(uid, 0)
         if s: self.adelantar(x, s); return "pase"
         return "cola"
@@ -196,8 +224,8 @@ class Juego:
     def rellenar(self):
         """gente anónima (sin @) para que la cola nunca se vea vacía"""
         while len(self.vecinos) < 9:
-            t = self.elige("vecinos", self.F["vecinos"]); m = ENTRAR.match(plano(t)); self.r["vecino"] = self.r.get("vecino", 100) + 1
-            self.vecinos.append(Persona(self.nuevo_id(), "", f"Superviviente nº {self.r['vecino']}", "", t, t[m.end():], False, self.rg.randrange(SPRITES), vecino=True))
+            t = self.elige("vecinos", self.F["vecinos"]); self.r["vecino"] = self.r.get("vecino", 100) + 1
+            self.vecinos.append(Persona(self.nuevo_id(), "", f"Superviviente nº {self.r['vecino']}", "", t, motivo_de(t)[0], False, self.rg.randrange(SPRITES), vecino=True))
 
     def visibles(self): return [x.ver() if not x.vecino else {**x.ver(), "user": ""} for x in (self.cola + self.vecinos)[:9]]
 
@@ -228,6 +256,7 @@ class Juego:
         else:
             pesos = [15, 65, 20] if c.get("oficio") else [40, 25, 35]
             if r["comida"] < 12 and not c.get("efecto"): pesos = [10, 15, 75]
+            if c.get("id") == "censura": pesos = [0, 35, 65]
             v = rg.choices("ETF", pesos)[0]; k, L = f"{c.get('id')}.{v}", c.get(v)
             if v == "F" and m in dicho and rg.random() < .6: k, L = "misma", F["misma"]
             elif v == "F" and r["comida"] < 12 and rg.random() < .6: k, L = "sin_comida", F["sin_comida"]

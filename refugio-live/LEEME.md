@@ -1,6 +1,6 @@
 # Refugio 24 · directo interactivo para TikTok
 
-El chat escribe «quiero entrar porque…», una voz lo lee y el portero decide: entra, a currar, fuera o mordido.
+Cualquier comentario que tenga «quiero» en cualquier parte va a la cola («quiero entrar porque…», «quiero croquetas», «te quiero»…); una voz lo lee y el portero decide: entra, a currar, fuera o mordido.
 Todo corre en tu PC: sin IA de pago, sin ElevenLabs y sin claves.
 
 ## Probarlo (sin TikTok)
@@ -52,7 +52,7 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 
 ## Cambiar cosas
 - `frases.json`: lo que dice el portero. Cada tema tiene en `si` las palabras que lo activan y sus bromas para `E` (entra), `T` (a currar) y `F` (fuera). `abre`, `vuelve` y `cierra` son los principios y finales que se combinan con ellas. `frase|oficio|comida` fija el puesto.
-- `filtro.txt`: palabras bloqueadas. Revísalo y amplíalo.
+- `filtro.txt`: palabras que nunca se muestran ni se leen; ese comentario entra en la cola como «Quiero… ¡piii!». Revísalo y amplíalo.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1`
 - `arte/`: escena 3D original. `node arte/render.js <three> <capas>` y `python arte/empaquetar.py <capas> web/arte`.

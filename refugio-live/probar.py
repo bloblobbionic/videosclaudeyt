@@ -7,8 +7,12 @@ def ok(c, m):
 def j(**k): return Juego({**C, **k}, semilla=1)
 g = j(); R0 = C["regalos"]; ok((R0["grande"], R0["puestos_grande"], R0["turnos_de_jefe"]) == (10, 20, 5) and "top10" not in R0, "precios")
 for t in ("quiero entrar porque tengo hambre", "Quiero entrar xq sí", "hola, quiero entrar pq me aburro", "déjame entrar porque llueve", "QUIERO ENTRAR", "kiero entrar porque si 😭"): ok(j().comentario("a", "a", "", t) == "cola", t)
-for t in ("hola", "yo no quiero entrar porque huele", "quien quiere entrar", "porque quiero entrar"): ok(j().comentario("a", "a", "", t) == "otro", t)
-for t in ("soy puto", "soy p.u.t.a", "soy h1jo de put4", "llamame al 612 345 678", "mira www.x.com", "me quiero suicidar", "sois unos nazis", "hay porn"): ok(j().comentario("a", "a", "", "quiero entrar porque " + t) == "filtrado", t)
+for t in ("hola", "quien quiere entrar", "que pasa con los vaqueros", "jajaja"): ok(j().comentario("a", "a", "", t) == "otro", t)
+for t in ("soy puto", "soy p.u.t.a", "soy h1jo de put4", "llamame al 612 345 678", "mira www.x.com", "sois unos nazis", "hay porn"):
+    q = j(); ok(q.comentario("a", "a", "", "quiero entrar porque " + t) == "cola" and next(x for x in q.cola if x.uid == "a").texto == "Quiero… ¡piii!", t)      # entra, pero no se lee
+for t in ("quiero entrar porque me quiero suicidar", "quiero matarme", "quiero morirme"): ok(j().comentario("a", "a", "", t) == "filtrado", t)
+for t in ("quiero croquetas", "te quiero portero", "yo no quiero entrar porque huele", "QUIEROOOO", "@lucia yo también quiero", "𝐐𝐮𝐢𝐞𝐫𝐨 𝐞𝐧𝐭𝐫𝐚𝐫", "ｑｕｉｅｒｏ pan", "porfa,quiero", "Quiéro pasar", "tengo hambre y quiero entrar", "quiero entrar porque quieren matarme los zombis", "no quiero morirme aquí", "🧟quiero🧟", "quiro entrar"):
+    q = j(); ok(q.comentario("a", "a", "", t) == "cola" and "piii" not in next(x for x in q.cola if x.uid == "a").texto, t)
 for t in ("disputa con mi vecino", "calculo integrales", "soy computadora", "vengo de Moscú", "me gusta el cine", "tengo 30 años"): ok(j().comentario("a", "a", "", "quiero entrar porque " + t) == "cola", t)
 ok(g.nombre("puta_123") == "superviviente" and g.nombre("lucia.89") == "lucia.89", "nombre")
 ok(eco("tengo mi perro", 0) == "¿Que tienes tu perro?", "eco"); ok(eco("tengo mucha hambre", 0) == "¿Que tienes mucha hambre?", "eco"); [ok(eco(t, 0) == "", (t, eco(t, 0))) for t in ("se me rompió la casa", "sé cocinar", "llueve", "mi perro ladra", "quiero ver si puedo y salgo de aquí un rato largo", "soy así. Y punto")]

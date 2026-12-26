@@ -44,7 +44,7 @@ class Voz:
         return f"/voz/{self.n}.wav", d / tono, tono
 
 
-VERSION = "26-dic-4"
+VERSION = "26-dic-5"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1 puesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -80,6 +80,9 @@ async def lee_rotulos(d):
     finally: await w.close()
 
 
+DICE = {"cola": "a la cola", "pase": "a la cola, con pase", "orden": "orden del jefe", "otro": "no dice «quiero»", "filtrado": "no pasa: habla de hacerse daño", "llena": "la cola está llena", "vetado": "expulsado por ti"}      # lo que sale en el panel
+
+
 class Directo:
     def __init__(self):
         self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.ws = set()
@@ -99,7 +102,7 @@ class Directo:
 
     # ---------- entradas (TikTok, demo o panel) ----------
     async def comentario(self, uid, user, foto, texto):
-        s = self.j.saldo.get(uid, 0); r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {r}"]
+        s = self.j.saldo.get(uid, 0); r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {DICE.get(r, r)}"]
         if r == "pase" and s < CFG["regalos"]["primero"]: self.avance(uid, user, foto, tipo="usa_pase", sub="Usa su pase y adelanta")
         elif r == "pase": self.apunta("vip_entra", "¡VIP!", "¡Ya está aquí! Pasa el primero", self.j.nombre(user), foto)
         if r in ("cola", "pase"): await self.estado()
