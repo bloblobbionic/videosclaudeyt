@@ -54,7 +54,7 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1`
 - Si el PC va justo, la escena se aligera sola (quita reflejos y luces por persona). Para forzarlo: `http://127.0.0.1:8024/?ligero`
-- `arte/`: decorado y personajes originales, hechos con Blender (gratis; `pip install bpy`). Orden: `pintura.py` (carteles y cielo), `decorado.py` (capas y luces), `personajes.py` (piezas de cada muñeco), `fuego.py` y `empaquetar.py` (lo deja todo en `web/arte`). Cada archivo explica arriba cómo se usa. No hacen falta para emitir.
+- `arte/`: decorado y personajes originales, hechos con Blender (gratis; `pip install bpy`). Orden: `pintura.py` (carteles y cielo), `decorado.py` (capas y luces), `personajes.py` (piezas de cada muñeco; `gente.py` dice cómo es cada uno y `piezas.py` tiene las telas, costuras y peinados), `fuego.py` y `empaquetar.py` (lo deja todo en `web/arte`). Cada archivo explica arriba cómo se usa. No hacen falta para emitir.
 
 ## Arreglar fallos desde el panel
 | Qué pasa | Botón |

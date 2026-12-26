@@ -323,7 +323,7 @@ function dibujaPortero(dt) {      // con jefe en la garita, el portero se aparta
   aparta += ((jefe && jefe.modo === 'garita' ? 1 : 0) - aparta) * Math.min(1, dt * 5);
   const hb = habla.quien === 'portero' && T < habla.fin; if (!hb && T > brazoFin && T > ticP) { ticP = T + R(5, 11); gestoP(elige(['t', 'r', 'l', 't']), R(1.1, 1.9)); }
   const c = T < brazoFin ? brazo : hb ? 'h' : 'n', m = (POSP[c] || POSP.n)(); if (hb && c !== 'l') { const e = c === 'x'; m.cara = bocaCara === 'n' ? e ? 'e' : 'n' : e ? 'E' : bocaCara; m.hy = (m.hy || 0) - (bocaCara === 'H' ? 8 : bocaCara === 'n' ? 0 : 4); } else if (!m.cara && T % 4.3 < .13) m.cara = 'c';
-  const P = hacia(por, m, 13), ph = M.portero.e * 2.42 * .82 * (1 - .2 * aparta), e = ph / 600; g.save(); g.translate(M.porteroBase[0] + 118 * aparta, M.porteroBase[1] - TOP - 12 * aparta + ph * .115); g.scale(e, e); muneco(g, 'p', P, { mano: m.mano || 'n' }); g.restore();
+  const P = hacia(por, m, 13), ph = M.portero.e * 2.42 * .82 * (1 - .2 * aparta), e = ph / 600; g.save(); g.beginPath(); g.rect(-160, 0, 1168, 1720); g.clip(); g.translate(M.porteroBase[0] + 112 * aparta, M.porteroBase[1] - TOP - 12 * aparta + ph * .115); g.scale(e, e); muneco(g, 'p', P, { mano: m.mano || 'n' }); g.restore();
 }
 let ticP = 6;
 function dibujaEjercito() {      // helicóptero, tanque y soldados, todos por la derecha

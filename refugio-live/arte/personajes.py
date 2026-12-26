@@ -19,7 +19,7 @@ def hace(n, monta, ry, W, H, alto, caras, partes, detras=False):
     for o in list(bpy.context.scene.objects):
         if o not in raiz_antes and o.parent is not None and o.parent.name.startswith("raiz"): o.parent = g
     g.rotation_euler = (0, ry, 0)
-    cam = camara((0, 1.05, 10), (0, 0, 0), alto); cam.data.shift_y = .455; todos = [o for L in PARTES.values() for o in L]; bpy.context.view_layer.update()
+    junta(g); cam = camara((0, 1.05, 10), (0, 0, 0), alto); cam.data.shift_y = .455; todos = [o for L in PARTES.values() for o in L]; bpy.context.view_layer.update()
 
     def foto(nombre, ver, fuera=(), mu=MU):      # ver: piezas que salen; las demás solo dan sombra, salvo las de "fuera", que no están
         for p, L in PARTES.items():
@@ -44,12 +44,12 @@ def hace(n, monta, ry, W, H, alto, caras, partes, detras=False):
         for k, c in caras.items(): v = ["cab", *cara(c)]; foto(f"{n}_{k}", [p for p in v if p in PARTES], [p for p in rasgos if p not in v] + [p for p in manos if p != "brazoF:n"])
     if not detras or True:
         J = {}; loc = g.matrix_world
-        H_ = {"F": (-.56, .80, .02), "B": (.56, .80, .02), "cu": (0, .98, .02)} if n == "p" else {"F": hombro(-1), "B": hombro(1), "lF": cadera(-1), "lB": cadera(1), "cu": CUELLO}
+        H_ = {"F": (-PH, PHY, .02), "B": (PH, PHY, .02), "cu": (0, 1.06, .02)} if n == "p" else {"F": hombro(-1), "B": hombro(1), "lF": cadera(-1), "lB": cadera(1), "cu": CUELLO}
         for k, p in H_.items(): v = wv(s, cam, loc @ Vector(p)); J[k] = [round((v.x - .5) * W, 1), round((1 - v.y - .955) * H, 1)]
         json.dump(J, open(f"{SAL}/piv_{n}.json", "w"))
 
 
-CZ = dict(n="nne", h="nAe"); CJ = {k: CARAS[k] for k in "nchHef"}; CS = {k: CARAS[k] for k in ("n", "h", "f")}; CP = {k: CARAS[k] for k in "nchHoeEtfm"}
+CZ = dict(n="nne", h="nAe"); CJ = {k: CARAS[k] for k in "nchHef"}; CS = {k: CARAS[k] for k in ("n", "h", "f")}
 P5 = ["torso", "brazoF", "brazoB", "piernaF", "piernaB"]
 for q in Q:
     t0 = time.time(); k, i = q[0], int(q[1:] or 0); W, H = 440, 560
@@ -59,7 +59,7 @@ for q in Q:
         if os.environ.get("SOLO") != "nuca": hace(q, m, .5, W, H, 2.3, dict(g=CARAS, z=CZ, s=CS)[k], P5 + (["escudo"] if k == "s" else []))
         if k == "g" and (not PRUEBA or "x" in os.environ.get("VER", "")):
             hace(q + "x", lambda: m(True), 2.75, W, H, 2.3, {}, P5, True)
-            if not os.environ.get("SOLO"): hace(q + "J", lambda: (cuerpo(o), cabeza({**o, "calvo": 0 if o.get("gorro") != "capucha" else 1, "mascara": 0}, caras=CJ, boina=True)), .42, W, H, 2.3, CJ, [])
+            if not os.environ.get("SOLO"): hace(q + "J", lambda: (cuerpo(o), cabeza({**o, "vend": 0, "mascara": 0}, caras=CJ, boina=True)), .42, W, H, 2.3, CJ, [])
     elif k == "p": hace("p", portero, -.42, 560, 600, 2.42, CP, ["torso", "brazoB", "brazoF:n", "brazoF:p", "brazoF:m", "brazoF:t"])
     else:
         s = empieza(); g = grupo(None, 0, 0, 0, 0, -.25, 0); luces(0); a = set(bpy.context.scene.objects); maquina(dict(t="tanque", e="heli")[k], i)
