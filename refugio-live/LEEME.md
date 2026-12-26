@@ -53,7 +53,8 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 - `filtro.txt`: palabras que nunca se muestran ni se leen; ese comentario entra en la cola como «Quiero… ¡piii!». Revísalo y amplíalo.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1`
-- `arte/`: escena 3D original. `node arte/render.js <three> <capas>` y `python arte/empaquetar.py <capas> web/arte`.
+- Si el PC va justo, la escena se aligera sola (quita reflejos y luces por persona). Para forzarlo: `http://127.0.0.1:8024/?ligero`
+- `arte/`: decorado y personajes originales, hechos con Blender (gratis; `pip install bpy`). Orden: `pintura.py` (carteles y cielo), `decorado.py` (capas y luces), `personajes.py` (piezas de cada muñeco), `fuego.py` y `empaquetar.py` (lo deja todo en `web/arte`). Cada archivo explica arriba cómo se usa. No hacen falta para emitir.
 
 ## Arreglar fallos desde el panel
 | Qué pasa | Botón |
