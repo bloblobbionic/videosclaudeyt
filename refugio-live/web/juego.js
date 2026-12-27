@@ -165,6 +165,7 @@ const MSG = {
   tiempo(m) { bocadillo('v', m.voz.texto); di(m.voz, 'portero'); gestoP(elige(['r', 'p']), 1.4); plano({ x: 560, y: 1010, z: 1.02, e: .02 }, 2); dentroDe(m.voz.dur * .55, () => plano({ ...GARITA, e: .02 }, 3)); dentroDe(m.voz.dur + .3, () => boca.className = ''); },
   sorpresa: abreSorpresa,
   llamada(m) { bocadillo('v', m.voz.texto); di(m.voz, 'portero'); gestoP(elige(['w', 'p', 'r']), 1.4); plano({ ...GARITA, e: .02 }, 3); dentroDe(m.voz.dur * .6, () => plano(COLA, 2.2)); dentroDe(m.voz.dur + .4, () => boca.className = ''); },
+  puesto(m) { preguntan.push(m); if (preguntan.length > 30) preguntan.shift(); salePuesto(); },
   aviso: muestraAviso, rotulos(m) { rotulos(m.L); }, mini(m) {
     if (m.voz) { minis.unshift(m); saleMini(); di(m.voz, 'portero'); gestoP('p', 1); if (m.tipo === 'avanza') plano({ ...COLA, e: .02 }, 4); return; }
     if (minis.some(q => q.user === m.user && q.sub === m.sub)) return;
@@ -232,7 +233,7 @@ const MALOS = ['horda', 'comida', 'zombis'];
 const ICO = { likes: '❤️', horda: '🧟', comida: '🥫', record: '🏆', varios: '🎁' };
 // la cola con nombre y puesto, de cuatro en cuatro: así cada uno encuentra el suyo aunque vaya el décimo
 let laLista = { lista: [], total: 0 }, pagina = 0, paso_ = 0;
-function ponLista(m) { laLista = m; if (pagina * 4 >= m.lista.length) pagina = 0; pintaLista(); }
+function ponLista(m) { laLista = m; if (pagina * 4 >= m.lista.length) pagina = 0; pintaLista(); bajoLaCola(); }
 function pintaLista() {
   const { lista, total } = laLista; $('tot').textContent = total ? 'COLA · ' + total : 'COLA VACÍA'; const o = $('lista').lastElementChild, firma = JSON.stringify([pagina, lista.slice(pagina * 4, pagina * 4 + 4), total > 0]); if (o.dataset.f === firma) return; o.dataset.f = firma;
   o.replaceChildren(...(lista.length ? lista.slice(pagina * 4, pagina * 4 + 4) : [null]).map((q, i) => {
@@ -268,6 +269,15 @@ function saleMini() {
   relojMini.forEach(clearTimeout); const m = minis.shift(); hayMini = !!m; if (!m) return;
   const e = $('mini'), t = m.voz ? Math.max(2300, m.voz.dur * 1000 + 200) : minis.length > 3 ? 900 : 2600; e.className = 'v ' + m.tipo; $('musr').textContent = '@' + m.user; $('msub').textContent = m.sub; foto($('mfoto'), m.foto, [...m.user].reduce((x, c) => x + c.charCodeAt(0), 0) % 12);
   relojMini = [setTimeout(() => e.classList.remove('v'), t), setTimeout(saleMini, t + 350)];
+}
+// «¿en qué puesto voy?»: la respuesta sale un momento debajo de la cola. Dos a la vez, o tres si preguntan muchos, y entonces duran menos
+const preguntan = [];
+function bajoLaCola() { const L = $('lista'), hay = L.lastElementChild.childElementCount; $('puestos').style.top = L.offsetTop + L.offsetHeight + (Math.max(1, Math.min(4, laLista.total)) - hay) * 49 + 14 + 'px'; }
+function salePuesto() {
+  const P = $('puestos'); if (!preguntan.length || P.childElementCount >= (preguntan.length > 2 ? 3 : 2)) return; bajoLaCola();
+  const m = preguntan.shift(), d = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p'), u = document.createElement('span'), s = document.createElement('small');
+  b.textContent = m.n ? m.n + '.º' : '¡YA!'; u.textContent = '@' + m.user; s.textContent = !m.n ? '¡te toca ahora mismo!' : m.n === 1 ? '¡eres el siguiente!' : `tienes ${m.n - 1} delante`; p.append(u, s); d.append(b, p); P.append(d);
+  setTimeout(() => { d.classList.add('adios'); setTimeout(() => { d.remove(); salePuesto(); }, 260); }, preguntan.length > 8 ? 1700 : preguntan.length > 2 ? 2600 : 4200);
 }
 function rotulos(L) {      // precios: dibujo del regalo de TikTok, monedas, nombre y qué da
   $('regalos').replaceChildren(...L.map(r => {

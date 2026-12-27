@@ -176,6 +176,14 @@ with tempfile.TemporaryDirectory() as t_:
     for mala in ("", "{", '{"espera": 3}', '{"espera": {"hora": 9e12, "cola": [[1]], "saldo": 2}}', '{"dia": 4}'): f_.write_text(mala, "utf-8"); ok(Juego(C, f_).siguiente(), "estado roto")
 # alguien metido a mano desde el panel es la misma persona cuando escribe o regala de verdad
 g1 = j(); g1.saldo["m:pepe"] = 30; g1.paga("m:leo"); g1.comentario("m:leo", "Leo", "", "quiero pan"); g1.adopta("77", "Leo"); g1.adopta("88", "Pepe"); ok(g1.busca("77", "").user == "Leo" and g1.saldo == {"88": 30} and g1.pagados == {"77"} and g1.comentario("77", "Leo", "", "quiero más") == "cambia" and len(g1.cola) == 1, "a mano")
+# «¿en qué puesto voy?»
+g4 = j(); q4 = lambda u, t: (g4.comentario(u, u, "", t), g4.sitio(u)); q4("a", "quiero entrar porque sé cocinar"); q4("b", "tengo hambre")
+for t in ("en que puesto voy", "¿En qué puesto voy?", "q puesto soy", "EN Q POSICION ESTOY", "cuánto me falta?", "cuantos hay delante", "cuando me toca", "me toca ya?", "quiero saber mi puesto", "por donde voy", "puesto?", "falta mucho?", "quiero entrar, en que puesto voy?"): ok(q4("b", t)[1] == 2 and g4.pregunta(t) and g4.cola[1].motivo == "Tengo hambre", t)
+for t in ("quiero un puesto de cocinero", "en que puesto me pones a trabajar", "me falta un tornillo", "quiero entrar porque me falta comida", "cuanto falta para la horda", "cuantos zombis quedan", "soy el número uno", "quiero entrar porque cuando entro en casa me aburro", "me queda poco", "busco un puesto de trabajo", "que lugar es este", "cuanto me queda de vida", "hola"): ok(not g4.pregunta(t), t)
+ok(q4("c", "en qué puesto voy") == ("cola", 3) and (g4.cola[2].texto, g4.cola[2].motivo) == ("Quiero entrar", "") and q4("c", "soy bombera") == ("cambia", 3) and g4.cola[2].motivo == "Soy bombera", "quien pregunta sin estar también entra en la cola")
+ok(q4("d", "quiero entrar porque sé nadar, ¿en qué puesto voy?") == ("cola", 4) and g4.cola[3].motivo == "sé nadar" and g4.cola[3].texto == "Quiero entrar porque sé nadar", "la pregunta no se lee"); ok(q4("tu_cuenta", "en que puesto voy") == ("tuyo", None), "tu cuenta")
+x4 = g4.siguiente(); ok(q4("a", "me toca?") == ("puesto", 0) and g4.sitio("b") == 1, "le está tocando"); g4.atendido(); ok(g4.sitio("a") is None and g4.sitio("") is None, "ya no está")
+g4 = j(); g4.regalo("jj", "jj", "", "x", 200); g4.pide = "jj"; g4.orden = None; ok(q4("jj", "cuando me toca entrar?")[0] == "cola" and g4.orden is None and q4("jj", "sí")[0] == "orden", "que el jefe pregunte no es una orden")
 g3 = j(); ok(g3.comentario("a", "pe\u202epe", "", "quiero \x00\u202epan") == "cola" and not re.search(r"[\x00-\x1f\u202e]", g3.cola[0].texto + g3.cola[0].user), "invisibles")
 # modo exprés: frases más cortas, y quien paga sigue entrando
 Q_ = {}

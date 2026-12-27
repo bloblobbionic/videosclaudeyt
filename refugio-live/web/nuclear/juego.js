@@ -260,6 +260,7 @@ let nJefe = 0; const MSG = {
     if (a) { a.rot = { x: 0, z: 0 }; a.est = a.esca = 1; a.giro = 0; a.extra = null; a.grupo === E.gente && a.pos.y < .5 && a.pos.y > -.1 ? (a.quieto(), a.va({ x: 1.95, y: 0, z: .7 }, .5, () => a.fuera(), { ritmo: 18 })) : a.fuera(); }
   },
   tiempo(m) { habla_(m.voz); sarg?.pon(elige(['g', 'p']), m.voz.dur); plano({ ...SAR, e: .006 }, 2.4); dentroDe(m.voz.dur + .3, () => plano(GEN)); }, sorpresa: m => E && abreSorpresa(m), llamada(m) { habla_(m.voz); sarg?.pon(elige(['w', 'p', 'g']), min(2.4, m.voz.dur)); plano({ ...SAR, e: .006 }, 2.4); dentroDe(m.voz.dur + .4, () => plano(GEN, 2)); },
+  puesto(m) { minis.unshift({ tipo: 'puesto', user: m.user, sub: !m.n ? '¡Te toca ahora mismo!' : m.n === 1 ? '¡Eres el siguiente!' : `Vas el ${m.n}.º · ${m.n - 1} delante` }); if (!hayMini) saleMini(); },
   aviso: muestraAviso, rotulos(m) { rotulos(m.L); }, mini(m) {
     if (m.voz) { minis.unshift(m); saleMini(); di(m.voz, 'portero'); sarg?.pon('p', 1); return; } if (minis.some(q => q.user === m.user && q.sub === m.sub)) return; minis.push(m); if (minis.length > 25) minis.shift(); if (!hayMini) saleMini(); },
   noche(m) {      // tormenta radiactiva: salta la alarma y los mutantes cargan contra el puesto

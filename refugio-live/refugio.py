@@ -27,7 +27,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "27-dic-3"
+VERSION = "27-dic-4"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -73,7 +73,7 @@ async def voces_nuevas(d):
     d.voz.baja = False
 
 
-DICE = {"cola": "a la cola", "pase": "a la cola, con pase", "orden": "orden del jefe", "a destiempo": "orden del jefe, pero ahora no se le está preguntando", "otro": "orden de un jefe que ya ha acabado", "cambia": "ya en la cola: se queda con este mensaje", "tuyo": "es tu cuenta: no cuenta", "filtrado": "no pasa: habla de hacerse daño", "llena": "la cola está llena", "vetado": "expulsado por ti"}      # lo que sale en el panel
+DICE = {"puesto": "pregunta su puesto: sale en pantalla", "cola": "a la cola", "pase": "a la cola, con pase", "orden": "orden del jefe", "a destiempo": "orden del jefe, pero ahora no se le está preguntando", "otro": "orden de un jefe que ya ha acabado", "cambia": "ya en la cola: se queda con este mensaje", "tuyo": "es tu cuenta: no cuenta", "filtrado": "no pasa: habla de hacerse daño", "llena": "la cola está llena", "vetado": "expulsado por ti"}      # lo que sale en el panel
 
 
 class Directo:
@@ -83,7 +83,7 @@ class Directo:
         self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan = {}; self.lector = Lector(self); self.hambre = self.alerta = False
         self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False; self.t_sor = time.time() + random.uniform(80, 130); self.pide_sor = self.sor = None; self.dicho_clima = self.j.r.get("clima", "")
         if DEMO: self.j.cola, self.j.saldo, self.j.likes, self.j.turnos = [], {}, 0, 0; self.j.pagados = set()
-        self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.ia = Cerebro(self.nota, CFG["puerto"] + 100); self.ia.tema = self.j.tema; self.pide_tema = None; self.otra = ""
+        self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.preguntan = {}; self.ia = Cerebro(self.nota, CFG["puerto"] + 100); self.ia.tema = self.j.tema; self.pide_tema = None; self.otra = ""
 
     def nota(self, t):
         """lo que pasa por dentro (fallos, reconexiones): ventana negra, informe del panel y registro.txt"""
@@ -96,7 +96,7 @@ class Directo:
 
     async def manda(self, m):
         s = json.dumps(m, ensure_ascii=False)
-        if m["t"] not in ("estado", "rotulos", "mini"): self.vivo = time.time(); self.forzado = False
+        if m["t"] not in ("estado", "rotulos", "mini", "puesto"): self.vivo = time.time(); self.forzado = False
         async def una(w):
             try: await asyncio.wait_for(w.send_str(s), 2)
             except Exception: self.ws.discard(w); asyncio.ensure_future(cierra(w))      # al cerrarla, la página se vuelve a conectar sola; si no, se quedaría congelada
@@ -139,7 +139,16 @@ class Directo:
         if r in ("cola", "pase", "cambia"):
             for q in self.j.cola[:2]: self.piensa(q, self.expres)      # cuanto antes empiece, antes contesta
             if not self.pinta or self.pinta.done(): self.pinta = asyncio.create_task(self.pinta_luego())
+        if r not in ("vetado", "tuyo", "filtrado", "llena") and self.j.pregunta(texto): await self.di_puesto(uid, user)
         return r
+
+    async def di_puesto(self, uid, user):
+        """«¿en qué puesto voy?»: sale un momento en pantalla, sin voz y sin parar la conversación"""
+        n = self.j.sitio(uid); ahora = time.time()
+        if n is None or ahora - self.preguntan.get(uid, 0) < 6: return      # si insiste, no se amontona
+        self.preguntan[uid] = ahora
+        if len(self.preguntan) > 500: self.preguntan = {k: t for k, t in self.preguntan.items() if ahora - t < 6}
+        await self.manda({"t": "puesto", "user": self.j.nombre(user), "n": n})
 
     async def pinta_luego(self):
         """con muchos comentarios a la vez, la cola se pinta como mucho cinco veces por segundo, y leer el chat nunca espera a la pantalla"""
@@ -565,7 +574,7 @@ async def demo(d):
     """chat inventado para probar: todos los nombres empiezan por demo_"""
     M = ["quiero entrar porque sé cocinar paella", "Quiero entrar porque tengo mucha hambre", "quiero entrar xq mi perro tiene miedo", "Quiero entrar porque soy enfermera y tengo vendas", "quiero entrar pq juego al fortnite todo el dia",
          "quiero entrar porque arreglo motores", "QUIERO ENTRAR PORQUE ME PERSIGUE MI SUEGRA", "quiero entrar", "quiero entrar porque te quiero", "quiero entrar para usar el wifi", "quiero entrar porque me han mordido un poquito", "Quiero entrar porque necesito ir al baño",
-         "quiero entrar porque tengo un unicornio en casa", "quiero entrar porque he perdido el autobús", "Quiero entrar porque mañana tengo examen", "hola que tal", "jajajaja", "qué hay que hacer aquí?", "saludos desde Murcia", "quiero entrar porque puedo pelear con zombis", "quiero entrar porque llevo un tractor lleno de tomates"]
+         "quiero entrar porque tengo un unicornio en casa", "quiero entrar porque he perdido el autobús", "Quiero entrar porque mañana tengo examen", "en qué puesto voy?", "cuánto me falta", "hola que tal", "en que puesto voy", "jajajaja", "qué hay que hacer aquí?", "saludos desde Murcia", "quiero entrar porque puedo pelear con zombis", "quiero entrar porque llevo un tractor lleno de tomates"]
     N = ["demo_lucia", "demo_marcos7", "demo_vane", "demo_iker", "demo_abuela", "demo_pixel", "demo_noa", "demo_toni", "demo_kiwi", "demo_rayo", "demo_sara", "demo_leo"]
     G = [("Rosa", 1), ("Rosa", 5), ("Rosa grande", 10), ("Rosa grande", 10), ("Confeti", 100), ("Genio mágico", 200), ("Corgi", 299)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
     while True:

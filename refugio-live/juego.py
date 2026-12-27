@@ -58,6 +58,17 @@ ANUNCIO = re.compile(r"https?:|www\.|\w\.(?:com|net|org|ly)\b|\b(?:t|wa)\.me\b|t
 CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]")      # caracteres invisibles: rompen la voz o le dan la vuelta al texto
 EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2190-\u2BFF\uFE0F\u200D\u20E3]")
 
+# «¿en qué puesto voy?», «cuánto me falta», «cuándo me toca», «cuántos hay delante»… No es un motivo para entrar: se le enseña su puesto en pantalla
+_Q = r"(?:que|q|qe|k|ke|cual|enque|enq)"; _L = r"(?:pue?sto+s?|pueto|po[sc]i[sc]ion|posi|pos|lugar|sitio|numero|num|turno)"; _V = r"(?:vo+y+|boy|soy|estoy|toy|ando|sigo|quedo|quede|me quedo|me he quedado|he quedado|me encuentro|me toca|iba|estaba)"; _C = r"(?: (?:de|en) (?:la )?(?:cola|fila|lista))"
+_FIN = r"(?=\W*(?:$|[?!]|(?:yo|a mi|portero|señor|ya|en la (?:cola|fila|lista)|de la (?:cola|fila|lista)|por ?favor|porfa|xfa|tio|bro|jefe|entrar|pasar|gracias|pls|plis|jaja\w*)\b))"
+_MI = r"(?: (?:para|pa|a|hasta) (?:mi(?: turno)?|que me toque|que entre|entrar|que sea mi turno|llegar)\b| (?:por )?delante\b| de (?:cola|fila|espera)\b)"
+SITIO = re.compile(r"(?:\b(?:y|pero|oye|a ver|hola|dime|quiero saber|kiero saber|quisiera saber|me dices|sabes|alguien sabe) )*(?:" + "|".join((
+    rf"\b(?:(?:en|por|a|x|de) )?{_Q} {_L}{_C}? {_V}\b{_C}?", rf"\b{_Q} {_L} (?:tengo|ocupo|llevo|me queda){_C}?{_FIN}", rf"\b(?:en|por|x) {_Q} {_L}{_C}?{_FIN}", rf"\b{_L} (?:en|por) (?:el |la )?{_Q} {_V}\b",
+    rf"\bpor ?donde (?:voy|ando|vamos)\b", rf"\bdonde (?:voy|estoy|ando){_C}", rf"\ben (?:cual|cuanto) (?:voy|estoy)\b",
+    rf"\b(?:cual (?:es|era|sera) mi|(?:dime|di|saber|ver|decir|decirme|mirar|quiero) mi) {_L}\b{_C}?(?! de )", rf"^\W*(?:mi |el )?(?:puesto+|pueto|po[sc]i[sc]ion){_C}?\W*$", rf"^\W*mi {_L}{_C}?\W*$",
+    rf"\bcuant[oa]s? (?:me |nos )?(?:falta|queda)n?(?:{_MI}|{_FIN})", rf"\bcuant[oa]s? (?:personas?|gente|puestos?|turnos?|numeros?|tiempo|rato) (?:me |nos )?(?:falta|queda|va|hay|tengo)n?(?:{_MI}|{_FIN})", r"\bcuant[oa]s?(?: \w+)? (?:hay|tengo|quedan?|van?|estan?)(?: \w+)? (?:por )?(?:delante|antes)(?: de mi| mia| mio)?\b",
+    rf"\bcuando (?:me toca(?:ra|ria)?|me va a tocar|me llega|entro|paso|es mi turno|sera mi turno|llega mi turno|voy yo){_FIN}", rf"^\W*(?:ya )?me (?:va a )?toca(?:r)?(?: ya)?(?: a mi)?\W*\?*\W*$", rf"^\W*(?:me )?(?:falta|queda) mucho(?:{_MI})?\W*$", rf"^\W*(?:ya )?soy (?:yo )?el siguiente\W*$", rf"^\W*{_Q} {_L}\W*$", r"^\W*(?:ya )?estoy (?:ya )?en (?:la )?(?:cola|fila|lista)\W*$")) + ")")
+
 
 def limpiar(t, maximo):
     """texto para mostrar y para leer"""
@@ -221,19 +232,21 @@ class Juego:
         if uid in self.r["vetados"]: return "vetado"
         if user.lower() == self.cfg.get("usuario_tiktok", "").strip().lstrip("@").lower(): return "tuyo"
         p = plano(texto).strip()
-        jefe = next((q for q in self.r["jefes"] if q["uid"] == uid or q.get("arroba") == user.lower()), None); m = PIDE.search(p) or QUIERO.search(p)
+        sitio = self.pregunta(texto); jefe = next((q for q in self.r["jefes"] if q["uid"] == uid or q.get("arroba") == user.lower()), None); m = PIDE.search(p) or QUIERO.search(p)
         if jefe:
-            o = None if ENTRAR.match(p) else orden_de(texto)
+            o = None if ENTRAR.match(p) or sitio else orden_de(texto)
             if o and self.pide not in (None, jefe["uid"]): return "manda otro jefe" if self.pide else "a destiempo"
             if o: self.orden = o; return "orden"
-        if not m and (self.r.get("ayudante") or {}).get("uid") == uid and orden_de(texto): return "otro"      # una orden del jefe que llega cuando ya ha acabado su mandato
+        if not m and not sitio and (self.r.get("ayudante") or {}).get("uid") == uid and orden_de(texto): return "otro"      # una orden del jefe que llega cuando ya ha acabado su mandato
         if CRISIS.search(SANO.sub(" ", p)): return "filtrado"
         anuncio = not m and ANUNCIO.search(re.sub(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{1,3}(?:[.,]000)+\b", "", texto.lower()))
         x = next((x for x in self.cola if x.uid == uid), None)
+        if sitio and not PIDE.search(p) and (x or uid == self.actual): return "puesto"      # ya está en la cola: se le contesta y conserva lo que había dicho
         if uid == self.actual or x and (x.fijo or not m and not x.libre): return "ya en cola"
         if not x and len(self.cola) >= self.cfg["max_cola"]: return "llena"
-        t = limpiar(texto, self.cfg["max_letras"]); motivo, para = motivo_de(t)
+        t = limpiar(self.sin_pregunta(texto) if sitio else texto, self.cfg["max_letras"]); motivo, para = motivo_de(t)
         if anuncio or self.sucio(texto) or self.sucio(t): t, motivo, para = "Quiero… ¡piii!" if m else "¡Piii!", "piii", False      # palabrotas, enlaces y teléfonos: entra en la cola, pero ni se muestra ni se lee
+        if sitio and not PIDE.search(p) and motivo != "piii": t, motivo, para, m = "Quiero entrar", "", False, None      # aún no estaba: se pone a la cola, y lo próximo que escriba será su motivo
         if not re.search(r"\w", t): t, motivo, para, m = "Quiero entrar", "", False, True      # solo emojis o signos
         if x:                                                    # ya espera: conserva su sitio y se queda con lo último que ha dicho
             if motivo in ("", "piii") or t == x.texto: return "ya en cola"
@@ -243,6 +256,17 @@ class Juego:
         self.visitas[uid] = self.visitas.get(uid, 0) + 1; self.cola.append(x); s = self.saldo.pop(uid, 0)
         if s: self.pagados.add(uid); self.adelantar(x, s); return "pase"
         return "cola"
+
+    def pregunta(self, texto): return bool(SITIO.search(llano(texto)))
+
+    def sin_pregunta(self, texto):
+        """«quiero entrar porque sé cocinar, ¿en qué puesto voy?» -> «quiero entrar porque sé cocinar»"""
+        for a in reversed([*SITIO.finditer(llano(texto))]): texto = texto[:a.start()] + "\0" + texto[a.end():]
+        return re.sub(r"^[\s,;:.¿?]+|[\s,;:.¿?]+$", "", re.sub(r"[\s¿,;]*\0[\s?,;.]*", " ", texto))
+
+    def sitio(self, uid):
+        """en qué puesto va: 1 es el siguiente, 0 le está tocando ahora, None no está en la cola"""
+        return 0 if uid and uid == self.actual else next((i for i, x in enumerate(self.cola, 1) if x.uid == uid), None)
 
     def manda(self):
         """el jefe que está en la garita (None si no hay). Van por orden de llegada, y mientras haya uno se le pregunta por todo el mundo"""
