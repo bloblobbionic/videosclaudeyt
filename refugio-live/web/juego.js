@@ -196,7 +196,7 @@ const MSG = {
       anima(a, R(1.25, 1.6), k => { a.vuela = 1; a.pos = { x: de.x + vx * k, y: de.y + 900 * k * k - Math.sin(k * Math.PI) * alto, e: de.e * (1 + .55 * k) }; a.giro = -k * gi; }, () => borra(a)); });
     for (const t of [L - 2.1, L - 1.55, L - 1.05, L - .6]) dentroDe(t, () => { tiembla = T + .26; FX.plof(); FX.canon(); });      // las pisadas del coloso
     dentroDe(L - 2.5, () => n.className = 'larga');      // el título se aparta para que se vea al coloso
-    dentroDe(L, () => { estampida = null; ponLista({ lista: [], total: 0 }); esc.classList.remove('n'); esc.classList.add('fin'); n.className = 'v ok larga'; n.children[0].textContent = '¡COLA ARRASADA!'; n.children[1].textContent = (m.n > 1 ? `${m.n} fuera · ` : '') + 'Escribe «quiero» y entras'; humo(200, 1250, 14, 150); FX.mal(); plano({ x: 420, y: 1090, z: 1.14, e: .02 }, 3); bocadillo('v', m.voz2.texto); di(m.voz2, 'portero'); gestoP('r', 1.8); });
+    dentroDe(L, () => { estampida = null; ponLista({ lista: [], total: 0 }); esc.classList.remove('n'); esc.classList.add('fin'); n.className = 'v ok larga'; n.children[0].textContent = '¡COLA ARRASADA!'; n.children[1].textContent = (m.n > 1 ? `${m.n} fuera · ` : '') + 'Comenta y vuelves a la cola'; humo(200, 1250, 14, 150); FX.mal(); plano({ x: 420, y: 1090, z: 1.14, e: .02 }, 3); bocadillo('v', m.voz2.texto); di(m.voz2, 'portero'); gestoP('r', 1.8); });
     dentroDe(L + .85, () => { llegan = T + 1; suelta(); }); dentroDe(L + .9 + Math.max(2.4, m.voz2.dur), () => { n.className = ''; esc.classList.remove('fin'); boca.className = ''; plano(GEN); });
   } };
 // la estampida: decenas de zombis a partir de 24 dibujos hechos una sola vez, para que no le cueste al PC

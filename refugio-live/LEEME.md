@@ -1,6 +1,6 @@
 # Refugio 24 · directo interactivo para TikTok
 
-Cualquier comentario que tenga «quiero» en cualquier parte va a la cola («quiero entrar porque…», «quiero croquetas», «te quiero»…); una voz lo lee y el portero decide: entra, a currar, fuera o mordido.
+**Todos los comentarios van a la cola**, digan lo que digan, menos los de tu propia cuenta y los anuncios de cuentas de spam (enlaces y teléfonos). Cada persona ocupa un solo sitio: si escribe otra vez mientras espera, conserva el puesto y se lee lo último que ha dicho (un «hola» no pisa un «quiero entrar porque…»). El jefe que está mandando solo da órdenes. Una voz lo lee y el portero decide: entra, a currar, fuera o mordido.
 Todo corre en tu PC: sin IA de pago, sin ElevenLabs y sin claves.
 
 ## Probarlo (sin TikTok)
@@ -54,7 +54,7 @@ Mientras hay jefe, el portero le pregunta **en todos los turnos**, también cuan
 
 Al acabar sus turnos, el jefe **se queda de ayudante** al lado del portero, con su nombre y sin decidir nada. Sigue ahí aunque mande otro jefe, y lo releva el siguiente que acabe. En otro directo se empieza sin ayudante. Se quita con *Quitar al ayudante*.
 
-**Menú de regalos de TikTok:** en LIVE Studio, *Herramientas → Favorito del público* pone en pantalla los regalos que se pueden tocar. Al usarlo, pulsa en el panel *Precios: cambiar a los de TikTok*: el juego quita los suyos y deja vacío su hueco, justo debajo de «quiero entrar porque…».
+**Menú de regalos de TikTok:** en LIVE Studio, *Herramientas → Favorito del público* pone en pantalla los regalos que se pueden tocar. Al usarlo, pulsa en el panel *Precios: cambiar a los de TikTok*: el juego quita los suyos y deja vacío su hueco, justo debajo del título.
 
 **Quien ha regalado algo, aunque sea una Rosa, entra seguro** en su siguiente turno: o pasa o entra a currar, nunca fuera ni mordido. Vale también si regala mientras está hablando. Si hay jefe, elige si pasa o va a currar; si dice NO, el portero le explica que ha pagado y le da otra vez su tiempo. Cada entrada segura se usa una vez: para la siguiente hace falta otro regalo. Si la horda del Corgi le echa de la cola, la conserva.
 
@@ -63,7 +63,7 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 
 ## Cambiar cosas
 - `frases.json`: lo que dice el portero. Cada tema tiene en `si` las palabras que lo activan y sus bromas para `E` (entra), `T` (a currar) y `F` (fuera). `abre`, `vuelve` y `cierra` son los principios y finales que se combinan con ellas. `frase|oficio|comida` fija el puesto.
-- `filtro.txt`: palabras que nunca se muestran ni se leen; ese comentario entra en la cola como «Quiero… ¡piii!». Revísalo y amplíalo.
+- `filtro.txt`: palabras que nunca se muestran ni se leen; ese comentario entra en la cola como «¡Piii!». Revísalo y amplíalo.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1` (lo normal es 0.16; 0 la quita). Baja sola mientras alguien habla
 - Si el PC va justo, la escena se aligera sola (quita reflejos y luces por persona). Para forzarlo: `http://127.0.0.1:8024/?ligero`

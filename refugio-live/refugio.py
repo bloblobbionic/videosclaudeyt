@@ -16,6 +16,7 @@ if CFG.get("precios") != 8:                    # configuración anterior: pone l
     if CFG.get("precios") != 7: CFG["regalos"].pop("top10", None); CFG["regalos"].update(grande=10, puestos_grande=20, turnos_de_jefe=5, horda=1000)
     CFG["regalos"].pop("suministros", None); CFG["regalos"].update(jefe=200, zombis=300); CFG["precios"] = 8
     (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: 200 = ser el jefe 5 turnos, Corgi (299) = horda gigante que arrasa la cola.")
+CFG["max_cola"] = max(500, CFG.get("max_cola", 0))      # cuentan todos los comentarios: que no se llene
 DEMO = "--demo" in sys.argv
 MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".html": "text/html"}
 
@@ -24,7 +25,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "26-dic-18"
+VERSION = "26-dic-19"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -70,7 +71,7 @@ async def voces_nuevas(d):
     d.voz.baja = False
 
 
-DICE = {"cola": "a la cola", "pase": "a la cola, con pase", "orden": "orden del jefe", "a destiempo": "orden del jefe, pero ahora no se le está preguntando", "otro": "no dice «quiero»", "filtrado": "no pasa: habla de hacerse daño", "llena": "la cola está llena", "vetado": "expulsado por ti"}      # lo que sale en el panel
+DICE = {"cola": "a la cola", "pase": "a la cola, con pase", "orden": "orden del jefe", "a destiempo": "orden del jefe, pero ahora no se le está preguntando", "otro": "habla el jefe, pero no es una orden", "cambia": "ya en la cola: se queda con este mensaje", "tuyo": "es tu cuenta: no cuenta", "anuncio": "anuncio con enlace o teléfono: no cuenta", "filtrado": "no pasa: habla de hacerse daño", "llena": "la cola está llena", "vetado": "expulsado por ti"}      # lo que sale en el panel
 
 
 class Directo:
@@ -80,7 +81,7 @@ class Directo:
         self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan, self.saludar = {}, []; self.sin_saludar = 0; self.lector = Lector(self); self.hambre = self.alerta = False
         self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False
         if DEMO: self.j.cola, self.j.saldo, self.j.likes, self.j.turnos = [], {}, 0, 0; self.j.pagados = set()
-        self.voz.aviso = self.nota; self.voz.carga(); self.ia = Cerebro(self.nota, CFG["puerto"] + 100)
+        self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.ia = Cerebro(self.nota, CFG["puerto"] + 100)
 
     def nota(self, t):
         """lo que pasa por dentro (fallos, reconexiones): ventana negra, informe del panel y registro.txt"""
@@ -106,7 +107,7 @@ class Directo:
 
     def piensa(self, x, prisa=False):
         """pone al portero a pensar la respuesta mientras esa persona todavía espera en la cola"""
-        if x.idea is None and self.ia.lista and (n := self.j.notas(x, prisa)): x.idea = asyncio.create_task(self.ia.piensa(x.motivo if not x.para else "quiero " + x.motivo, *n, self.j.sucio))
+        if x.idea is None and self.ia.lista and (n := self.j.notas(x, prisa)): x.idea = asyncio.create_task(self.ia.piensa("Comenta: " + x.motivo if x.libre else x.motivo if not x.para else "quiero " + x.motivo, *n, self.j.sucio))
 
     async def resuelve(self, x, prisa, hecho, limite, **k):
         """decide y prepara la voz. Espera a la IA hasta «limite»; si no llega, contestan las frases de siempre"""
@@ -129,10 +130,14 @@ class Directo:
         self.conoce(uid, user, foto); s = self.j.saldo.get(uid, 0); r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {DICE.get(r, r)}"]
         if r == "pase" and s < CFG["regalos"]["primero"]: self.avance(uid, user, foto, tipo="usa_pase", sub="Usa su pase y adelanta")
         elif r == "pase": self.apunta("vip_entra", "¡VIP!", "¡Ya está aquí! Pasa el primero", self.j.nombre(user), foto)
-        if r in ("cola", "pase"):
+        if r in ("cola", "pase", "cambia"):
             for q in self.j.cola[:2]: self.piensa(q, self.expres)      # cuanto antes empiece, antes contesta
-            await self.estado()
+            if not self.pinta or self.pinta.done(): self.pinta = asyncio.create_task(self.pinta_luego())
         return r
+
+    async def pinta_luego(self):
+        """con muchos comentarios a la vez, la cola se pinta como mucho cinco veces por segundo, y leer el chat nunca espera a la pantalla"""
+        await asyncio.sleep(.2); await self.estado()
 
     def conoce(self, uid, user, foto):
         """recuerda quién es cada @ para poder arreglarle algo desde el panel"""
@@ -151,7 +156,7 @@ class Directo:
         if g: g["monedas"] += monedas; g["unidad"] = max(g["unidad"], monedas if unidad is None else unidad)
         elif vale(monedas) < CFG["regalos"]["primero"]:                      # regalo pequeño: avanza al momento; el portero lo dice al acabar la conversación
             a = self.j.regalo(uid, user, foto, nombre, monedas)
-            if a: self.avance(uid, user, foto, a.get("n", 0), a["tipo"], "Tiene pase: escribe tu motivo" if a["tipo"] == "pase" else "¡Gracias! " + a["sub"]); await self.estado()
+            if a: self.avance(uid, user, foto, a.get("n", 0), a["tipo"], "Tiene pase: escribe lo que quieras" if a["tipo"] == "pase" else "¡Gracias! " + a["sub"]); await self.estado()
         else: self.regalos.append({"uid": uid, "user": user, "foto": foto, "regalo": nombre, "monedas": monedas, "unidad": monedas if unidad is None else unidad})
 
     def avance(self, uid, user, foto, n=0, tipo="", sub=""):
@@ -244,6 +249,7 @@ class Directo:
 
     # ---------- bucle del juego ----------
     async def prepara(self, x):
+        x.fijo = True                                                  # ya se está preparando: si escribe otra cosa, no cambia
         if x.audio is None:
             t = "Para " * x.para + x.motivo if self.expres and len(x.motivo) > 3 else x.texto      # en exprés no se lee «quiero entrar porque»; en pantalla sale entero
             for q in (x, *self.j.cola[:2]): self.piensa(q, self.expres)
@@ -509,7 +515,7 @@ async def demo(d):
     """chat inventado para probar: todos los nombres empiezan por demo_"""
     M = ["quiero entrar porque sé cocinar paella", "Quiero entrar porque tengo mucha hambre", "quiero entrar xq mi perro tiene miedo", "Quiero entrar porque soy enfermera y tengo vendas", "quiero entrar pq juego al fortnite todo el dia",
          "quiero entrar porque arreglo motores", "QUIERO ENTRAR PORQUE ME PERSIGUE MI SUEGRA", "quiero entrar", "quiero entrar porque te quiero", "quiero entrar para usar el wifi", "quiero entrar porque me han mordido un poquito", "Quiero entrar porque necesito ir al baño",
-         "quiero entrar porque tengo un unicornio en casa", "quiero entrar porque he perdido el autobús", "Quiero entrar porque mañana tengo examen", "hola que tal", "quiero entrar porque puedo pelear con zombis", "quiero entrar porque llevo un tractor lleno de tomates"]
+         "quiero entrar porque tengo un unicornio en casa", "quiero entrar porque he perdido el autobús", "Quiero entrar porque mañana tengo examen", "hola que tal", "jajajaja", "qué hay que hacer aquí?", "saludos desde Murcia", "quiero entrar porque puedo pelear con zombis", "quiero entrar porque llevo un tractor lleno de tomates"]
     N = ["demo_lucia", "demo_marcos7", "demo_vane", "demo_iker", "demo_abuela", "demo_pixel", "demo_noa", "demo_toni", "demo_kiwi", "demo_rayo", "demo_sara", "demo_leo"]
     G = [("Rosa", 1), ("Rosa", 5), ("Rosa grande", 10), ("Rosa grande", 10), ("Confeti", 100), ("Genio mágico", 200), ("Corgi", 299)]; n = 0; d.j.nueva_sala(f"demo{time.time()}")
     while True:

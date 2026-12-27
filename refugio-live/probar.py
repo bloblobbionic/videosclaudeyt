@@ -1,5 +1,5 @@
 """python probar.py: comprueba reglas, filtro, regalos y equilibrio (sin red ni voz)"""
-import json, statistics
+import re, json, statistics
 from juego import Juego, AQUI, eco
 C = json.loads((AQUI / "config.json").read_text("utf-8")); n = 0
 def ok(c, m):
@@ -7,7 +7,17 @@ def ok(c, m):
 def j(**k): return Juego({**C, **k}, semilla=1)
 g = j(); R0 = C["regalos"]; ok((R0["grande"], R0["puestos_grande"], R0["turnos_de_jefe"]) == (10, 20, 5) and "top10" not in R0 and "suministros" not in R0 and (R0["primero"], R0["jefe"], R0["zombis"], R0["horda"]) == (100, 200, 300, 1000), "precios")
 for t in ("quiero entrar porque tengo hambre", "Quiero entrar xq sí", "hola, quiero entrar pq me aburro", "déjame entrar porque llueve", "QUIERO ENTRAR", "kiero entrar porque si 😭"): ok(j().comentario("a", "a", "", t) == "cola", t)
-for t in ("hola", "quien quiere entrar", "que pasa con los vaqueros", "jajaja"): ok(j().comentario("a", "a", "", t) == "otro", t)
+# todos los comentarios van a la cola, menos los de la propia cuenta
+for t in ("hola", "quien quiere entrar", "que pasa con los vaqueros", "jajaja", "😂😂", "❤️", "?", "1", "[laughcry][heart]", "qiuero entrar", "puedo entrar?", "привет", "مرحبا", "你好", "@pepe ven", "a" * 400): k_ = j(); ok(k_.comentario("a", "a", "", t) == "cola" and re.search(r"\w", k_.cola[0].texto) and "[" not in k_.cola[0].texto, (t, k_.cola))
+k_ = j(); k_.cfg = {**k_.cfg, "usuario_tiktok": "@MiCuenta"}; ok(k_.comentario("9", "micuenta", "", "quiero entrar") == "tuyo" and not k_.cola, "mi cuenta no cuenta"); ok(k_.comentario("8", "micuenta2", "", "hola") == "cola", "otra parecida sí")
+for t in ("WẠ: +1 236 663 7234", "entra en www.hola.com", "mi whatsapp 612 345 678", "https://x.y"): ok(j().comentario("a", "a", "", t) == "anuncio", t)
+for t in ("nací el 12/10/1998", "tengo 1.000.000 de euros", "vivo en el 24", "te sigo.me gusta", "el año 2026 y el 2027"): ok(j().comentario("a", "a", "", t) == "cola", t)
+# quien ya espera conserva su sitio: manda lo último que ha dicho, pero un «hola» no pisa un motivo de verdad
+for u in "xyz": k_.comentario(u, u, "", "hola")
+ok(k_.comentario("x", "x", "", "quiero entrar porque sé cocinar") == "cambia" and [q.uid for q in k_.cola] == ["8", "x", "y", "z"] and k_.cola[1].motivo == "sé cocinar" and not k_.cola[1].libre, "cambia sin perder el sitio"); ok(k_.comentario("x", "x", "", "jajaja") == "ya en cola" and k_.cola[1].motivo == "sé cocinar", "no lo pisa")
+ok(k_.comentario("y", "y", "", "qué tal va") == "cambia" and k_.cola[2].texto == "Qué tal va" and k_.comentario("y", "y", "", "😂") == "ya en cola", "lo último"); k_.cola[2].fijo = True; ok(k_.comentario("y", "y", "", "otra cosa") == "ya en cola", "ya le toca: no cambia"); ok(k_.comentario("z", "z", "", "me quiero suicidar") == "filtrado" and k_.cola[3].motivo == "Hola", "filtro al cambiar")
+k_ = j(); k_.regalo("a", "a", "", "x", 200); k_.pide = "a"; ok(k_.comentario("a", "a", "", "jajaja") == "otro" and not k_.cola and k_.comentario("a", "a", "", "dale") == "orden", "el jefe charlando no se pone en la cola"); [k_.gasta_turno(k_.manda()) for _ in range(5)]; k_.pide = ""; ok(k_.comentario("a", "a", "", "sí") == "otro" and k_.comentario("a", "a", "", "qué risa") == "cola", "orden que llega tarde")
+for t, c_ in (("jajaja", "risa"), ("xd", "risa"), ("que entre", "opinion"), ("echalo ya", "opinion"), ("como se juega", "pregunta"), ("donde es esto", "pregunta"), ("hola", "saludo")): ok(k_.entiende(t)[0].get("id") == c_, (t, k_.entiende(t)[0].get("id")))
 for t in ("soy puto", "soy p.u.t.a", "soy h1jo de put4", "llamame al 612 345 678", "mira www.x.com", "sois unos nazis", "hay porn"):
     q = j(); ok(q.comentario("a", "a", "", "quiero entrar porque " + t) == "cola" and next(x for x in q.cola if x.uid == "a").texto == "Quiero… ¡piii!", t)      # entra, pero no se lee
 for t in ("quiero entrar porque me quiero suicidar", "quiero matarme", "quiero morirme"): ok(j().comentario("a", "a", "", t) == "filtrado", t)
@@ -164,7 +174,7 @@ with tempfile.TemporaryDirectory() as t_:
     d_ = json.loads(f_.read_text("utf-8")); d_["espera"]["hora"] -= 1900; f_.write_text(json.dumps(d_), "utf-8"); ok(not Juego(C, f_).cola, "cola vieja")
     for mala in ("", "{", '{"espera": 3}', '{"espera": {"hora": 9e12, "cola": [[1]], "saldo": 2}}', '{"dia": 4}'): f_.write_text(mala, "utf-8"); ok(Juego(C, f_).siguiente(), "estado roto")
 # alguien metido a mano desde el panel es la misma persona cuando escribe o regala de verdad
-g1 = j(); g1.saldo["m:pepe"] = 30; g1.paga("m:leo"); g1.comentario("m:leo", "Leo", "", "quiero pan"); g1.adopta("77", "Leo"); g1.adopta("88", "Pepe"); ok(g1.busca("77", "").user == "Leo" and g1.saldo == {"88": 30} and g1.pagados == {"77"} and g1.comentario("77", "Leo", "", "quiero más") == "ya en cola", "a mano")
+g1 = j(); g1.saldo["m:pepe"] = 30; g1.paga("m:leo"); g1.comentario("m:leo", "Leo", "", "quiero pan"); g1.adopta("77", "Leo"); g1.adopta("88", "Pepe"); ok(g1.busca("77", "").user == "Leo" and g1.saldo == {"88": 30} and g1.pagados == {"77"} and g1.comentario("77", "Leo", "", "quiero más") == "cambia" and len(g1.cola) == 1, "a mano")
 g3 = j(); ok(g3.comentario("a", "pe\u202epe", "", "quiero \x00\u202epan") == "cola" and not re.search(r"[\x00-\x1f\u202e]", g3.cola[0].texto + g3.cola[0].user), "invisibles")
 # modo exprés: frases más cortas, y quien paga sigue entrando
 Q_ = {}

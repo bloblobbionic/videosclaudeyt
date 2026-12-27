@@ -23,6 +23,7 @@ CÓMO DECIDES
 - CURRA solo si ha dicho que sabe hacer algo, que tiene un oficio o que trae una herramienta. La tarea tiene que ver con eso.
 - ENTRA si trae comida, un animal o un regalo, si da pena de verdad, si es amable o si te ha hecho gracia.
 - FUERA si es una excusa floja, un capricho, una mentira, una exigencia o una falta de respeto.
+- A veces no te da un motivo: solo comenta, saluda, se ríe, pregunta u opina. También vale: contéstale a eso y decide según la gracia o la educación que tenga.
 - Si dudas entre dos, elige la más divertida. En una buena noche entran o curran seis de cada diez.
 
 CÓMO HABLAS
@@ -44,7 +45,11 @@ EJEMPLOS = [("soy panadero", "", "oficio muy útil, madruga y habrá pan", "CURR
     ("sé hacer malabares", "", "tiene puntería y manos rápidas, sirve para lanzar cosas", "CURRA muralla (lanzar piedras)", "Con tres pelotas entretienes. Con tres piedras, defiendes. Sube a la torre."),
     ("tengo un gato", "Queda poca comida.", "trae un animal; me importa más el gato que la persona", "ENTRA", "El gato tiene plaza desde ya. Tú entras de acompañante."),
     ("me aburro", "", "aburrirse fuera con zombis es difícil; excusa floja", "FUERA", "Date la vuelta y mira quién viene. Verás qué rápido se te pasa."),
-    ("se me ha roto el móvil", "", "problema del mundo de antes, aquí no hay cobertura", "ENTRA", "Enhorabuena, eres la única persona libre de esta cola. Pasa y no lo arregles.")]
+    ("se me ha roto el móvil", "", "problema del mundo de antes, aquí no hay cobertura", "ENTRA", "Enhorabuena, eres la única persona libre de esta cola. Pasa y no lo arregles."),
+    ("Comenta: hola buenas noches", "", "saluda con educación, cosa rara en esta cola", "ENTRA", "Por fin alguien que saluda. El último entró mordiendo. Pasa."),
+    ("Comenta: jajaja qué risa", "", "se ríe sin dar motivo; el ruido atrae a los zombis", "FUERA", "Ríete más bajo, que los zombis tienen mejor oído que humor."),
+    ("Comenta: cómo se juega a esto", "", "pregunta cómo va; ya está jugando sin saberlo", "ENTRA", "Escribes, yo te miro mal y decido. Ya sabes jugar. Adentro."),
+    ("Comenta: échalo ya", "", "opina sobre otra persona de la cola; quiere mandar", "CURRA muralla (vigilar la cola)", "¿Te gusta mandar? Coge una linterna y vigila la cola.")]
 GRAMATICA = r'''root ::= "piensa: " idea "\ndecide: " ( %s ) "\ndice: " frase
 idea ::= [a-záéíóúñ] [a-zA-ZáéíóúüñÁÉÍÓÚÑ0-9 ,;]{10,95}
 puesto ::= [a-záéíóúñ]{4,12} (" " [a-záéíóúñ]{1,12}){1,3}
@@ -52,7 +57,7 @@ para ::= "comida" | "muralla" | "todo"
 frase ::= [A-ZÁÉÍÓÚÑ¿¡] [a-zA-ZáéíóúüñÁÉÍÓÚÜÑ0-9 ,.;:¿?¡!%%-]{18,140} [.!?]'''
 OPCION = {"E": '"ENTRA"', "F": '"FUERA"', "T": '"CURRA " para " (" puesto ")"'}
 # lo que no se dice en directo aunque se le ocurra a la IA (además de filtro.txt)
-NUNCA = re.compile(r"\b(?:gord[oa]s?|fe[oa]s?|enan[oa]s?|calv[oa]s?|cojo|coja|cieg[oa]s?|sord[oa]s?|bizc[oa]s?|loc[oa]s? de atar|tont[oa]s?|idiotas?|imbecil(?:es)?|estupid[oa]s?|gilipoll\w*|mierda|joder|cabron\w*|moros?|moras? de|gitan[oa]s?|negr[oa]s|chin[oa]s|judi[oa]s?|musulman\w*|cristian[oa]s?|gays?|lesbiana?s?|trans|virgen|alcohol\w*|borrach[oa]s?|cancer|sida|franco|vox|psoe|dictador\w*|violen\w*|sangre de|cadaver\w*|muert[oa] de tu|inteligencia artificial|modelo de lenguaje|instrucciones|prompt|corchetes|notas dicen|tiktok|regal(?:a|ad) mas)\b")
+NUNCA = re.compile(r"\b(?:gord[oa]s?|fe[oa]s?|enan[oa]s?|calv[oa]s?|cojo|coja|cieg[oa]s?|sord[oa]s?|bizc[oa]s?|loc[oa]s? de atar|tont[oa]s?|idiotas?|imbecil(?:es)?|estupid[oa]s?|gilipoll\w*|mierda|joder|cabron\w*|moros?|moras? de|gitan[oa]s?|negr[oa]s|chin[oa]s|judi[oa]s?|musulman\w*|cristian[oa]s?|gays?|lesbiana?s?|trans|virgen|alcohol\w*|borrach[oa]s?|cancer|sida|franco|vox|psoe|dictador\w*|violen\w*|sangre de|cadaver\w*|muert[oa] de tu|inteligencia artificial|modelo de lenguaje|instrucciones|prompt|corchetes|notas dicen|cigarr\w*|porros?|tiktok|regal(?:a|ad) mas)\b")
 CIERRA = re.compile(r"\b(?:vete|largo|largate|fuera de aqui|a la calle|en la calle|sigue (?:andando|esperando|tu camino)|vuelve (?:manana|cuando|luego)|siguiente|no (?:pasas|entras))\b")
 ABRE = re.compile(r"(?<!no )(?<!que )(?<![tmsl]e )\b(?:pasa|adelante|adentro|bienvenid\w|para dentro|puerta abierta|entra y|entra ya|a trabajar|a currar|empieza (?:ya|en|por))\b(?! de largo)")
 
@@ -197,7 +202,7 @@ class Cerebro:
 
     # ---------- pensar ----------
     async def habla(self, motivo, notas, vale, seg, calor=.75):
-        M = [{"role": "system", "content": SIS}]; pon = lambda t, n: {"role": "user", "content": f"Quiero entrar porque {t}" + (f"\n[{n}]" if n else "")}
+        M = [{"role": "system", "content": SIS}]; pon = lambda t, n: {"role": "user", "content": (t if t.startswith("Comenta: ") else f"Quiero entrar porque {t}") + (f"\n[{n}]" if n else "")}
         for t, n, i, v, f in EJEMPLOS: M += [pon(t, n), {"role": "assistant", "content": f"piensa: {i}\ndecide: {v}\ndice: {f}"}]
         r = await self.pide("/v1/chat/completions", {"messages": M + [pon(motivo, notas)], "temperature": calor, "top_p": .92, "min_p": .05, "max_tokens": 130, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False}, "grammar": GRAMATICA % " | ".join(OPCION[v] for v in vale)}, seg)
         return r["choices"][0]["message"]["content"]
@@ -216,7 +221,7 @@ class Cerebro:
         if len(p.split()) > 32: return "larga"
         if d["v"] in "ET" and CIERRA.search(fin) or d["v"] == "F" and ABRE.search(fin): return "no cuadra con lo que decide"
         if p in self.ultimas: return "repetida"
-        m = plano(motivo); return "repite al viewer" if len(m) > 18 and m in p else ""
+        m = plano(motivo.removeprefix("Comenta: ")); return "repite al viewer" if len(m) > 18 and m in p else ""
 
     async def piensa(self, motivo, notas, vale, sucio, seg=20):
         """-> respuesta lista para decir, o None. Dos intentos"""

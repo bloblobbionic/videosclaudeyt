@@ -5,7 +5,7 @@ from pathlib import Path
 
 AQUI = Path(__file__).parent
 SPRITES = 12
-GUARDA = ("uid", "user", "foto", "texto", "motivo", "para", "sprite", "vip", "sube")
+GUARDA = ("uid", "user", "foto", "texto", "motivo", "para", "sprite", "vip", "sube", "libre")
 
 
 def plano(t):
@@ -54,13 +54,14 @@ GIRO = {"tengo": "tienes", "soy": "eres", "estoy": "estás", "puedo": "puedes", 
 RARAS = re.compile("[\U0001D400-\U0001D7FF\uFF01-\uFF5E\u24B6-\u24E9\U0001F130-\U0001F149]+")      # letras decoradas
 CRISIS = re.compile(r"\bsuicid|\b(?:matarme|cortarme|ahorcarme|quitarme la vida)\b|(?<!no )quiero morir(?:me)?\b(?! de)")      # con esto no se bromea: no pasa por el portero
 SANO = re.compile(r"\b(?:quieren?|van? a|viene a|vienen a|intentan?|pueden?|podrian?|sin|antes de|para|iban?a?) (?:matarme|cortarme)\b|\b(?:morirme|matarme) de \w+")      # «los zombis quieren matarme», «morirme de hambre»
+ANUNCIO = re.compile(r"https?:|www\.|\w\.(?:com|net|org|ly)\b|\b(?:t|wa)\.me\b|telegram|whats?app|onlyfans|(?:\d[\s().+-]*){7,}")      # cuentas de spam: enlaces y teléfonos. No gastan turnos
 CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]")      # caracteres invisibles: rompen la voz o le dan la vuelta al texto
 EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2190-\u2BFF\uFE0F\u200D\u20E3]")
 
 
 def limpiar(t, maximo):
     """texto para mostrar y para leer"""
-    t = CONTROL.sub(" ", t); t = EMOJI.sub("", RARAS.sub(lambda m: unicodedata.normalize("NFKC", m[0]), unicodedata.normalize("NFC", t))).replace("\n", " ")
+    t = re.sub(r"\[[A-Za-z_ ]{2,24}\]", " ", CONTROL.sub(" ", t)); t = EMOJI.sub("", RARAS.sub(lambda m: unicodedata.normalize("NFKC", m[0]), unicodedata.normalize("NFC", t))).replace("\n", " ")
     t = re.sub(r"^\W*(?:@[\w.]+\s*)+", "", re.sub(r"(\D)\1{2,}", r"\1\1", t)) or t
     if sum(c.isupper() for c in t) > 6: t = t.lower()
     t = " ".join(ABREV.get(p.lower(), p) for p in t.split())
@@ -86,7 +87,7 @@ def eco(motivo, para):
 @dataclass
 class Persona:
     id: str; uid: str; user: str; foto: str; texto: str; motivo: str; para: bool; sprite: int
-    vip: bool = False; vecino: bool = False; audio: object = None; idea: object = None; intentos: int = 0
+    vip: bool = False; vecino: bool = False; audio: object = None; idea: object = None; fijo: bool = False; libre: bool = False; intentos: int = 0
     sube: int = 0                                                # puestos que ha adelantado con regalos
 
     def ver(self): return {"id": self.id, "user": self.user, "sprite": self.sprite, "vip": self.vip, "sube": self.sube}
@@ -159,19 +160,27 @@ class Juego:
     def comentario(self, uid, user, foto, texto):
         """devuelve 'cola', 'orden' o el motivo por el que se ignora"""
         if uid in self.r["vetados"]: return "vetado"
+        if user.lower() == self.cfg.get("usuario_tiktok", "").strip().lstrip("@").lower(): return "tuyo"
         p = plano(texto).strip()
         jefe = next((q for q in self.r["jefes"] if q["uid"] == uid or q.get("arroba") == user.lower()), None); m = PIDE.search(p) or QUIERO.search(p)
         if jefe:
             o = None if ENTRAR.match(p) else orden_de(texto)
             if o and self.pide not in (None, jefe["uid"]): return "manda otro jefe" if self.pide else "a destiempo"
             if o: self.orden = o; return "orden"
-        if not m: return "otro"
+        if not m and (jefe or (self.r.get("ayudante") or {}).get("uid") == uid and orden_de(texto)): return "otro"      # el jefe charlando, o una orden suya que llega cuando ya ha acabado
         if CRISIS.search(SANO.sub(" ", p)): return "filtrado"
-        if uid == self.actual or any(x.uid == uid for x in self.cola): return "ya en cola"
-        if len(self.cola) >= self.cfg["max_cola"]: return "llena"
+        if not m and ANUNCIO.search(re.sub(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{1,3}(?:[.,]000)+\b", "", texto.lower())): return "anuncio"
+        x = next((x for x in self.cola if x.uid == uid), None)
+        if uid == self.actual or x and (x.fijo or not m and not x.libre): return "ya en cola"
+        if not x and len(self.cola) >= self.cfg["max_cola"]: return "llena"
         t = limpiar(texto, self.cfg["max_letras"]); motivo, para = motivo_de(t)
-        if self.sucio(texto) or self.sucio(t): t, motivo, para = "Quiero… ¡piii!", "piii", False      # palabrotas, enlaces y teléfonos: entra en la cola, pero ni se muestra ni se lee
-        x = Persona(self.nuevo_id(), uid, self.nombre(user), foto if self.cfg["mostrar_fotos"] else "", t, motivo, para, zlib.crc32(uid.encode()) % SPRITES)
+        if self.sucio(texto) or self.sucio(t): t, motivo, para = "Quiero… ¡piii!" if m else "¡Piii!", "piii", False      # palabrotas, enlaces y teléfonos: entra en la cola, pero ni se muestra ni se lee
+        if not re.search(r"\w", t): t, motivo, para, m = "Quiero entrar", "", False, True      # solo emojis o signos
+        if x:                                                    # ya espera: conserva su sitio y se queda con lo último que ha dicho
+            if motivo in ("", "piii") or t == x.texto: return "ya en cola"
+            if x.idea: x.idea.cancel()
+            x.texto, x.motivo, x.para, x.libre, x.audio, x.idea = t, motivo, para, not m, None, None; return "cambia"
+        x = Persona(self.nuevo_id(), uid, self.nombre(user), foto if self.cfg["mostrar_fotos"] else "", t, motivo, para, zlib.crc32(uid.encode()) % SPRITES, libre=not m)
         self.visitas[uid] = self.visitas.get(uid, 0) + 1; self.cola.append(x); s = self.saldo.pop(uid, 0)
         if s: self.pagados.add(uid); self.adelantar(x, s); return "pase"
         return "cola"
@@ -228,12 +237,12 @@ class Juego:
         if monedas >= R["primero"]:                              # el VIP: pasa el primero, y si aún no está en la cola entra el primero
             if x: self.adelantar(x, monedas)
             else: self.saldo[uid] = self.saldo.get(uid, 0) + monedas
-            return {**a, "tipo": "vip", "titulo": "¡VIP!", "sub": ("¡Pasa el primero!" if x is self.cola[0] else f"¡Pasa al puesto {self.cola.index(x) + 1}!") if x else "Escribe «quiero entrar porque…» y pasas el primero"}
+            return {**a, "tipo": "vip", "titulo": "¡VIP!", "sub": ("¡Pasa el primero!" if x is self.cola[0] else f"¡Pasa al puesto {self.cola.index(x) + 1}!") if x else "Escribe lo que quieras y pasas el primero"}
         if x:
             p = self.adelantar(x, monedas); k = self.cola.index(x) + 1
             return {**a, "tipo": "avanza" if p > 0 else "siguiente", "n": max(p, 0), "puesto": k, "titulo": f"¡AVANZA {p} PUESTO{'S' * (p != 1)}!" if p > 0 else "¡GRACIAS!", "sub": f"Regala {real} moneda{'s' * (real != 1)}" if p > 0 else "Ya te toca" if k == 1 else f"Con {R['primero']} vas el primero"}
         self.saldo[uid] = self.saldo.get(uid, 0) + monedas
-        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe «quiero entrar porque…» y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else f"avanzas hasta {self.puestos(s)}")}
+        return {**a, "tipo": "pase", "titulo": "¡TIENE PASE!", "sub": "Escribe lo que quieras y " + ("pasas delante" if (s := self.saldo[uid]) >= R["primero"] else f"avanzas hasta {self.puestos(s)}")}
 
     def like(self, n):
         self.likes += n; m = self.cfg["likes_por_caja"]
@@ -284,7 +293,7 @@ class Juego:
     def notas(self, x, breve=False):
         """lo que el portero sabe al pensar la respuesta (cerebro.py): (notas, veredictos posibles), o None si no debe contestar la IA"""
         c, _ = self.entiende(x.motivo); r = self.r; m = plano(x.motivo); N = []
-        if x.vecino or not re.search(r"\w{2}", m) or c.get("id") in DELICADO or m in ("piii", "quiero"): return None
+        if x.vecino or not re.search(r"\w{2}", m) or c.get("id") in DELICADO or m in ("piii", "quiero", "quiero entrar"): return None
         if a := self.memo.get(x.uid): N.append(f"La última vez te dijo: {a['dijo']}. " + {"E": "Le dejaste entrar.", "T": f"Le mandaste a {a['of']}.", "F": "Le dejaste fuera.", "M": "El escáner dijo que tenía mordiscos."}[a["v"]] if a.get("dijo") else "Ya ha venido antes.")
         if self.ha_pagado(x): N.append("Ha traído un regalo, así que entra o curra seguro")
         elif self.fuera >= 2: N.append("Has dejado fuera a los últimos que han venido: si dudas, sé blando")
