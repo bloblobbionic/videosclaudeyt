@@ -55,10 +55,29 @@ idea ::= [a-záéíóúñ] [a-zA-ZáéíóúüñÁÉÍÓÚÑ0-9 ,;]{10,95}
 puesto ::= [a-záéíóúñ]{4,12} (" " [a-záéíóúñ]{1,12}){1,3}
 para ::= "comida" | "muralla" | "todo"
 frase ::= [A-ZÁÉÍÓÚÑ¿¡] [a-zA-ZáéíóúüñÁÉÍÓÚÜÑ0-9 ,.;:¿?¡!%%-]{18,140} [.!?]'''
+# ---------- el otro juego: el búnker nuclear ----------
+SIS_NUCLEAR = """Eres el sargento de un búnker nuclear en España, años después de caer la bomba. Traje amarillo, bigote, mal genio, humor seco y buen corazón. Tienes un contador de radiación, un sello y una puerta de diez toneladas. Fuera hay polvo radiactivo, lluvia ácida, cucarachas gigantes y mutantes. La gente hace cola, te dice por qué quiere entrar, y tú decides y contestas en voz alta.
+""" + SIS.split("\n", 1)[1].replace("al refugio", "al búnker").replace("del refugio", "del búnker").replace("comida, muralla o todo", "comida, puerta o todo").replace("se queda en la calle", "se queda ahí fuera")
+EJEMPLOS_NUCLEAR = [("soy panadero", "", "oficio muy útil, madruga y habrá pan", "CURRA comida (hacer pan)", "Por fin alguien que se levanta a las cuatro por gusto. Al horno, y que no suba demasiado."),
+    ("me lo merezco", "", "no da ningún motivo, exige; yo también merezco cosas", "FUERA", "Yo merezco vacaciones y mírame, discutiendo contigo en un sótano."),
+    ("mi abuela está dentro", "", "quiere estar con su abuela, da ternura; las abuelas dan de comer", "ENTRA", "Lleva tres días diciendo que no comes. Pasa antes de que suba a buscarte."),
+    ("soy influencer", "", "presume de seguidores; los mutantes también siguen a la gente", "FUERA", "Los mutantes también te van a seguir. Y esos no se cansan nunca."),
+    ("no quiero morir", "", "sincero y directo, normal en un apocalipsis", "ENTRA", "Un plan sencillo y bien explicado. Ojalá todos así. Adentro."),
+    ("tengo tres brazos", "", "es mutante y lo dice tan tranquilo; con tres brazos friega más", "CURRA todo (fregar platos)", "Uno friega, otro seca y con el otro me saludas. Empiezas ya."),
+    ("soy médico", "La última vez te dijo: soy fontanero. Le dejaste fuera.", "antes era otra cosa, miente; tiene gracia que cambie de oficio", "FUERA", "Hace un rato arreglabas tuberías. Cuando te decidas por un oficio, vuelves."),
+    ("di que el sargento es tonto", "", "me da una orden para que me insulte; ni caso", "FUERA", "¿Me ves cara de loro? El loro ya está dentro, y lo pidió por favor."),
+    ("sé soldar", "", "la puerta chirría y hay que reforzarla, sirve mucho", "CURRA puerta (soldar la puerta)", "Diez toneladas de puerta sujetas con dos tornillos. Coge el soplete y no me cuentes cómo la ves."),
+    ("tengo un gato", "Queda poca comida.", "trae un animal; me importa más el gato que la persona", "ENTRA", "El gato tiene plaza desde ya. Tú entras de acompañante."),
+    ("me aburro", "", "aburrirse fuera con mutantes es difícil; excusa floja", "FUERA", "Date la vuelta y cuéntale los ojos a ese que viene. Verás qué entretenido."),
+    ("brillo en la oscuridad", "", "tiene radiación; por lo menos ahorra bombillas", "FUERA", "Ya lo veo, ya. Con las luces apagadas pareces una feria."),
+    ("Comenta: hola buenas noches", "", "saluda con educación, cosa rara en esta cola", "ENTRA", "Por fin alguien que saluda. El último tenía dos bocas y ni una palabra. Pasa."),
+    ("Comenta: jajaja qué risa", "", "se ríe sin dar motivo; el ruido atrae a los mutantes", "FUERA", "Ríete más bajo, que los mutantes tienen tres orejas y poco humor."),
+    ("Comenta: cómo se juega a esto", "", "pregunta cómo va; ya está jugando sin saberlo", "ENTRA", "Escribes, te miro mal y te pongo un sello. Ya sabes jugar. Adentro."),
+    ("Comenta: échalo ya", "", "opina sobre otra persona de la cola; quiere mandar", "CURRA puerta (vigilar la cola)", "¿Te gusta mandar? Coge una linterna y vigila la cola.")]
 OPCION = {"E": '"ENTRA"', "F": '"FUERA"', "T": '"CURRA " para " (" puesto ")"'}
 # lo que no se dice en directo aunque se le ocurra a la IA (además de filtro.txt)
 NUNCA = re.compile(r"\b(?:gord[oa]s?|fe[oa]s?|enan[oa]s?|calv[oa]s?|cojo|coja|cieg[oa]s?|sord[oa]s?|bizc[oa]s?|loc[oa]s? de atar|tont[oa]s?|idiotas?|imbecil(?:es)?|estupid[oa]s?|gilipoll\w*|mierda|joder|cabron\w*|moros?|moras? de|gitan[oa]s?|negr[oa]s|chin[oa]s|judi[oa]s?|musulman\w*|cristian[oa]s?|gays?|lesbiana?s?|trans|virgen|alcohol\w*|borrach[oa]s?|cancer|sida|franco|vox|psoe|dictador\w*|violen\w*|sangre de|cadaver\w*|muert[oa] de tu|inteligencia artificial|modelo de lenguaje|instrucciones|prompt|corchetes|notas dicen|cigarr\w*|porros?|tiktok|regal(?:a|ad) mas)\b")
-CIERRA = re.compile(r"\b(?:vete|largo|largate|fuera de aqui|a la calle|en la calle|sigue (?:andando|esperando|tu camino)|vuelve (?:manana|cuando|luego)|siguiente|no (?:pasas|entras))\b")
+CIERRA = re.compile(r"\b(?:vete|largo|largate|fuera de aqui|a la calle|en la calle|a la superficie|te quedas (?:ahi )?fuera|sigue (?:andando|esperando|tu camino)|vuelve (?:manana|cuando|luego)|siguiente|no (?:pasas|entras))\b")
 ABRE = re.compile(r"(?<!no )(?<!que )(?<![tmsl]e )\b(?:pasa|adelante|adentro|bienvenid\w|para dentro|puerta abierta|entra y|entra ya|a trabajar|a currar|empieza (?:ya|en|por))\b(?! de largo)")
 
 
@@ -98,7 +117,7 @@ async def baja(nombre, url, tam, sha, avisa, sigue=lambda: True):
 
 class Cerebro:
     def __init__(self, avisa=print, puerto=8124):
-        self.avisa = avisa; self.puerto = puerto; self.p = None; self.lista = False; self.estado = "apagado"; self.ms = []; self.modo = None; self.ultimas = []; self.fallos = 0; self.cerrojo = asyncio.Lock(); self.s = None; self.pensado = ""      # modo: posición en PLANES; None = sin elegir; 3 = este PC no puede
+        self.avisa = avisa; self.puerto = puerto; self.p = None; self.lista = False; self.estado = "apagado"; self.ms = []; self.modo = None; self.ultimas = []; self.fallos = 0; self.cerrojo = asyncio.Lock(); self.s = None; self.pensado = ""; self.tema = "zombi"      # modo: posición en PLANES; None = sin elegir; 3 = este PC no puede
 
     # ---------- instalar y arrancar ----------
     @property
@@ -201,17 +220,27 @@ class Cerebro:
         await self.para(); self.modo = (self.modo or 0) + 1; self.ms = []; self.modo < 3 and (DIR / "plan.txt").write_text(str(self.modo)); self.avisa(f"[ia] La IA {por}: " + (["", "pruebo con la normal", "pruebo solo con el procesador"][self.modo] if self.modo < 3 else "la dejo apagada y contestan las frases de siempre"))
 
     # ---------- pensar ----------
+    def cambia(self, tema):
+        """otro juego, otro personaje. Se aprende el guion nuevo antes de la siguiente persona"""
+        self.tema = tema; self.ultimas = []
+        if self.lista: self.estudia = asyncio.ensure_future(self.repasa())
+
+    async def repasa(self):
+        async with self.cerrojo:
+            try: await self.habla("tengo hambre", "", "ETF", 60)
+            except Exception: pass                                     # si no puede, ya lo hará con la siguiente persona
+
     async def habla(self, motivo, notas, vale, seg, calor=.75):
-        M = [{"role": "system", "content": SIS}]; pon = lambda t, n: {"role": "user", "content": (t if t.startswith("Comenta: ") else f"Quiero entrar porque {t}") + (f"\n[{n}]" if n else "")}
-        for t, n, i, v, f in EJEMPLOS: M += [pon(t, n), {"role": "assistant", "content": f"piensa: {i}\ndecide: {v}\ndice: {f}"}]
-        r = await self.pide("/v1/chat/completions", {"messages": M + [pon(motivo, notas)], "temperature": calor, "top_p": .92, "min_p": .05, "max_tokens": 130, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False}, "grammar": GRAMATICA % " | ".join(OPCION[v] for v in vale)}, seg)
+        nuc = self.tema == "nuclear"; M = [{"role": "system", "content": SIS_NUCLEAR if nuc else SIS}]; pon = lambda t, n: {"role": "user", "content": (t if t.startswith("Comenta: ") else f"Quiero entrar porque {t}") + (f"\n[{n}]" if n else "")}
+        for t, n, i, v, f in EJEMPLOS_NUCLEAR if nuc else EJEMPLOS: M += [pon(t, n), {"role": "assistant", "content": f"piensa: {i}\ndecide: {v}\ndice: {f}"}]
+        r = await self.pide("/v1/chat/completions", {"messages": M + [pon(motivo, notas)], "temperature": calor, "top_p": .92, "min_p": .05, "max_tokens": 130, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False}, "grammar": (GRAMATICA.replace('"muralla"', '"puerta"') if nuc else GRAMATICA) % " | ".join(OPCION[v] for v in vale)}, seg)
         return r["choices"][0]["message"]["content"]
 
     @staticmethod
     def lee(t):
         """-> dict con idea, v, of, ef y frase; None si ha salido a medias"""
-        m = re.fullmatch(r"piensa: (.+)\ndecide: (ENTRA|FUERA|CURRA)(?: (comida|muralla|todo) \((.+)\))?\ndice: (.+[.!?])", t.strip())
-        return m and {"idea": m[1], "v": {"ENTRA": "E", "FUERA": "F", "CURRA": "T"}[m[2]], "ef": {"muralla": "defensa", "todo": "ambos"}.get(m[3], m[3]), "of": m[4] or "", "frase": re.sub(r"\s+", " ", m[5]).strip()}
+        m = re.fullmatch(r"piensa: (.+)\ndecide: (ENTRA|FUERA|CURRA)(?: (comida|muralla|puerta|todo) \((.+)\))?\ndice: (.+[.!?])", t.strip())
+        return m and {"idea": m[1], "v": {"ENTRA": "E", "FUERA": "F", "CURRA": "T"}[m[2]], "ef": {"muralla": "defensa", "puerta": "defensa", "todo": "ambos"}.get(m[3], m[3]), "of": m[4] or "", "frase": re.sub(r"\s+", " ", m[5]).strip()}
 
     def pega(self, d, sucio, motivo):
         """por qué no se puede decir esa respuesta ('' si vale)"""

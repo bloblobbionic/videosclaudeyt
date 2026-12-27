@@ -26,7 +26,7 @@ def llano(t):
 Q = r"(?:qu+i+e+r+o+|quiro|quieo|quieri|qyiero|wuiero|k+i+e+r+o+|q+i+e+r+o+|qu+e+r+o+|k+e+r+o+)"      # quiero, QUIEROOO, kiero, qiero, quero, kero
 QUIERO = re.compile(r"[qk]u*i+e+r+o+|\b" + Q + r"\b")                       # basta con que aparezca en cualquier parte del comentario
 ENTRADA = (rf"(?:(?:yo )?(?:{Q}|quisiera|necesito)\W*(?:e+n+t+r+a+r+|pa+sa+r+)|(?:dejame|dejadme|me dejas) (?:entrar|pasar))\b\W*"
-    r"(?:(?:al? refugio|ahi|aqui|dentro|ya|tio|portero|señor|por favor)\W+(?=(?:por ?que|porq|xq|pq|ya que)\b))*"
+    r"(?:(?:al? (?:refugio|bunker)|ahi|aqui|dentro|ya|tio|portero|sargento|señor|por favor)\W+(?=(?:por ?que|porq|xq|pq|ya que)\b))*"
     r"(?:(?:por ?que|porq|porke|xq|xk|pq|pk|x q|ya que|para|pa|pues|por(?! favor))\b\W*)?")
 PIDE = re.compile(ENTRADA); ENTRAR = re.compile(r"^\W*(?:hola\W+)?" + ENTRADA)
 
@@ -35,9 +35,9 @@ def motivo_de(t):
     """-> (motivo, si es «para…»). «quiero entrar porque llueve» -> llueve; «tengo hambre quiero entrar» -> tengo hambre; «quiero croquetas» -> entero"""
     p = llano(t); m = PIDE.search(p)
     if not m or re.search(r"\b(?:no|ni|nunca)\W*$", p[:m.start()]): return t, False
-    d = m.end() + re.match(r"(?:\W*(?:ya|yaa|ahora|ahora mismo|aqui|ahi|al? refugio|dentro|tio|bro|portero|señor|jaja\w*|y|que|pues)\b(?! (?:se|me|te|no) )\W*)*", p[m.end():]).end()      # relleno: «quiero entrar ya»
+    d = m.end() + re.match(r"(?:\W*(?:ya|yaa|ahora|ahora mismo|aqui|ahi|al? (?:refugio|bunker)|dentro|tio|bro|portero|sargento|señor|jaja\w*|y|que|pues)\b(?! (?:se|me|te|no) )\W*)*", p[m.end():]).end()      # relleno: «quiero entrar ya»
     if re.search(r"\w", p[d:]): return motivo_de(t[d:].strip()) if ENTRAR.match(p[d:]) else (t[d:].strip(), bool(re.search(r"\bpara?\W*$", m[0])))
-    a = p[:m.start()]; i = re.match(r"(?:\W*(?:hola|holi|buenas|hey|oye|ey|portero|señor)\b\W*)*", a).end(); f = re.search(r"(?:\W*\b(?:y|porque|pues|asi que|por eso|entonces|pero)\b)*\W*$", a).start()
+    a = p[:m.start()]; i = re.match(r"(?:\W*(?:hola|holi|buenas|hey|oye|ey|portero|sargento|señor)\b\W*)*", a).end(); f = re.search(r"(?:\W*\b(?:y|porque|pues|asi que|por eso|entonces|pero)\b)*\W*$", a).start()
     return t[i:f].strip() if f > i else "", False
 
 
@@ -94,7 +94,7 @@ class Persona:
 
 
 # temas delicados: contestan siempre las frases escritas a mano, nunca la IA
-DELICADO = {"censura", "duelo", "respeto", "sano", "embarazo", "bebe", "hijos", "edad", "dolor", "religion", "politico", "nacion", "origen", "vejez", "orgullo", "mordisco"}
+DELICADO = {"censura", "duelo", "respeto", "sano", "embarazo", "bebe", "hijos", "edad", "dolor", "religion", "politico", "nacion", "origen", "vejez", "orgullo", "mordisco", "historia"}
 # escenas de salida: cómo se va quien no entra y cuántos segundos dura (los dibuja web/juego.js). En exprés, solo las rápidas
 IDAS = {"F": {"muelle": 1.25, "trampilla": 1.45, "bota": 1.9, "guante": 2.1, "ovni": 2.6, "perro": 2.2, "globos": 2.7, "bola": 2.4, "nube": 2.6, "zombis": 2.4},
         "M": {"jaula": 2.5, "paseo": 2.4, "bota": 1.9, "trampilla": 1.45, "muelle": 1.25}}
@@ -103,6 +103,38 @@ HORAS = ((.25, "amanecer"), (.66, "dia"), (.83, "tarde"), (1, "noche"))      # p
 CLIMAS = ("despejado", "lluvia", "sol", "niebla", "nieve")                    # uno por día, sin repetir hasta que salen todos («sol» es otro día despejado)
 SORPRESAS = {"apagon": (.95, 3.3, 2.1), "gallina": (.45, 3.0, 2.2), "paquete": (.5, 3.2, 1.9), "vendedor": (1.3, 2.6, 2.0), "bailon": (1.5, 3.6, 2.3)}      # cuándo empieza cada frase y cuánto queda después de la segunda
 RAPIDAS = ("muelle", "trampilla", "bota"); DENTRO = 3.9      # lo que dura la escena de quien entra, contando la puerta
+# ---------- los dos juegos: mismas reglas, cola y regalos; cambian la página, las frases y cómo se va la gente ----------
+TEMAS = {
+    "zombi": {"nombre": "Refugio zombi", "pagina": "index.html", "idas": IDAS, "rapidas": RAPIDAS, "dentro": DENTRO, "corto": 0,
+        "galaxia": ("¡GALAXIA!", "¡Llega el ejército a salvar el refugio!"), "zombis": ("¡HORDA GIGANTE!", "¡Va directa a por la cola!"), "horda": ("¡HORDA EN 1 TURNO!", "Defensa al {n} %"),
+        "malo": "El escáner dijo que tenía mordiscos.", "rota": "La muralla está medio rota", "vienen": "Los zombis llegan enseguida", "rotulos": {}},
+    "nuclear": {"nombre": "Búnker nuclear", "pagina": "nuclear.html", "rapidas": ("trampilla", "guante", "muelle"), "dentro": 3.6, "corto": 1.9,      # corto: lo mismo en modo exprés, sin gente dentro
+        "idas": {"F": {"andando": 2.25, "trampilla": 1.75, "guante": 1.8, "muelle": 1.55, "tubo": 2.2, "cucaracha": 2.7, "globos": 2.7, "ovni": 2.75, "gancho": 2.4}, "M": {"m_gancho": 2.9, "m_tubo": 2.7, "m_trampilla": 2.3, "m_corre": 2.6, "m_baila": 3.2}},      # los dibuja web/nuclear/juego.js
+        "galaxia": ("¡GALAXIA!", "¡Llega el ejército a salvar el búnker!"), "zombis": ("¡BOMBA ATÓMICA!", "¡Va directa a por la cola!"), "horda": ("¡TORMENTA EN 1 TURNO!", "Puerta al {n} %"),
+        "malo": "El contador de radiación dijo que era mutante.", "rota": "La puerta del búnker está medio rota", "vienen": "La tormenta radiactiva llega enseguida", "rotulos": {"zombis": "Bomba\natómica"}}}
+MUNDO = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "victorias": 0, "dentro": [], "clima": "despejado", "fuera": 0}      # lo que cada juego lleva por su cuenta
+
+
+def frases(tema):
+    """las frases del juego. El nuclear parte de las mismas y cambia lo que dice frases-nuclear.json"""
+    F = json.loads((AQUI / "frases.json").read_text("utf-8-sig")); f = AQUI / f"frases-{tema}.json"
+    if tema == "zombi" or not f.exists(): return F
+    N = json.loads(f.read_text("utf-8-sig")); R = [(re.compile(a), b) for a, b in N["reglas"]]
+    def otra(o):
+        if isinstance(o, dict): return {k: v if k in ("id", "si", "n", "x", "p", "trae", "efecto") else otra(v) for k, v in o.items()}
+        if isinstance(o, list): return [otra(v) for v in o]
+        if not isinstance(o, str): return o
+        if o in N["cambia"]: return N["cambia"][o]
+        for a, b in R: o = a.sub(b, o)
+        return o
+    F = {**otra(F), **N["pone"]}; F["avisos"].update(N["avisos"])
+    for k, v in N["suma"].items():
+        if isinstance(v, list): F[k] += v
+        else: [F[k][q].extend(L) for q, L in v.items()]
+    for c in F["categorias"]: c["si"] = c["si"].replace("portero", "(?:portero|sargento)").replace("refugio", "(?:refugio|bunker)")
+    i = next(i for i, c in enumerate(F["categorias"]) if c.get("id") == "aspirante"); F["categorias"][i:i] = N["nuevas"]      # después de los temas delicados
+    return F
+
 SALAS = (("letrinas", r"letrin|retrete|bano|barr|freg|limpi|ropa|basura|cubo"), ("huerto", r"huert|gallin|plant|reg[ao]r|lechug|tomat|jardin"), ("salon", r"\banim|music|cant|bail|fiest|chist|guitarr"),
          ("cocina", r"cocin|sopa|cena|comida|patat|lata|atun|pan\b|servir|probar|desayun|croquet"), ("taller", r"arregl|repar|clav|muralla|valla|verja|tapar|vigil|patrull|afil|nudos|zombi|apagar|guardia"))
 ORDENES = (("E", "👍✅👌", r"s|si+|sip|sep|yes|entra+|entre|entrar|adentro|dentro|pasa+|pase|pasar|adelante|abre|abrele|abrid|abridle|bienvenid[oa]|admitid[oa]|aceptad[oa]|acepto"),
@@ -126,22 +158,33 @@ def vale(monedas): return monedas + 1 if monedas % 100 == 99 else monedas      #
 
 class Juego:
     def __init__(self, cfg, archivo=None, semilla=None):
-        self.cfg = cfg; self.rg = random.Random(semilla); self.archivo = archivo
-        self.F = json.loads((AQUI / "frases.json").read_text("utf-8-sig"))
-        for c in self.F["categorias"]: c["re"] = re.compile(c["si"]); c["nom"] = re.compile(rf"\b(?:{c['n']})\b", re.I) if c.get("n") else None; c["cap"] = re.compile(c["x"]) if c.get("x") else None
+        self.cfg = cfg; self.rg = random.Random(semilla); self.archivo = archivo; self.viste("zombi")
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.actual = ""                                         # a quién está atendiendo el portero
-        self.cola, self.vecinos, self.saldo, self.usadas, self.visitas, self.dicho = [], [], {}, {}, {}, {}; self.rs = random.Random(semilla)      # visitas y dicho: cuántas veces ha venido cada uno y con qué excusas
+        self.cola, self.vecinos, self.saldo, self.visitas, self.dicho = [], [], {}, {}, {}; self.rs = random.Random(semilla)      # visitas y dicho: cuántas veces ha venido cada uno y con qué excusas
         self.fuera = 0; self.anterior = ""                       # cuántos seguidos se han quedado fuera; qué ha dicho la última persona
         self.memo = {}; self.previo = ("", "")                   # qué le contó cada uno la última vez y cómo acabó; de qué iba la persona anterior
         self.pagados = set()                                     # quién ha regalado algo y todavía no ha usado su entrada segura
         self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
-        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "ayudante": None, "sala": "", "victorias": 0, "dentro": [], "clima": "despejado"}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
+        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "ayudante": None, "sala": "", "victorias": 0, "dentro": [], "clima": "despejado", "fuera": 0}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
         if archivo and archivo.exists():
             try: self.r.update(json.loads(archivo.read_text("utf-8")))
             except (ValueError, OSError): pass
+        self.viste(self.r.setdefault("tema", "zombi")); self.r.setdefault("fuera", 0)
         self.recupera(self.r.pop("espera", None))
+        if (q := cfg.get("tema", "zombi")) in TEMAS and q != self.tema: self.cambia(q)
         self.rellenar()
+
+    # ---------- los dos juegos ----------
+    def viste(self, tema):
+        self.tema = tema = tema if tema in TEMAS else "zombi"; self.T = TEMAS[tema]; self.F = frases(tema); self.usadas = {}
+        for c in self.F["categorias"]: c["re"] = re.compile(c["si"]); c["nom"] = re.compile(rf"\b(?:{c['n']})\b", re.I) if c.get("n") else None; c["cap"] = re.compile(c["x"]) if c.get("x") else None
+
+    def cambia(self, tema):
+        """pasa al otro juego. La cola, los pases, los jefes y los likes siguen; el día, la gente y la despensa de cada juego se guardan aparte"""
+        if tema not in TEMAS or tema == self.tema: return False
+        r = self.r; M = r.setdefault("mundos", {}); M[self.tema] = {k: r.get(k, v) for k, v in MUNDO.items()}; r.update(json.loads(json.dumps(MUNDO)), **M.pop(tema, {})); r["tema"] = tema; self.viste(tema)
+        self.turnos = 0; self.fuera = 0; self.previo = ("", ""); self.vecinos = []; self.rellenar(); self.guardar(); return True
 
     # ---------- entrada del chat ----------
     def sucio(self, t):
@@ -235,9 +278,9 @@ class Juego:
         x = next((q for q in self.cola if q.uid == uid), None)
         real, monedas = monedas, vale(monedas); jefe = next((q for q in self.r["jefes"] if q["uid"] == uid), None)
         if vale(monedas if unidad is None else unidad) >= R["horda"]:      # un solo regalo de 1000 o más (Galaxia); una racha de regalos pequeños no llama al ejército
-            return {**a, "tipo": "galaxia", "titulo": "¡GALAXIA!", "sub": "¡Llega el ejército a salvar el refugio!"}
+            return {**a, "tipo": "galaxia", "titulo": self.T["galaxia"][0], "sub": self.T["galaxia"][1]}
         if vale(monedas if unidad is None else unidad) >= R["zombis"]:     # un solo regalo de 300 o más (Corgi): la horda que arrasa la cola; varios regalos sumados son mandato de jefe
-            return {**a, "tipo": "zombis", "titulo": "¡HORDA GIGANTE!", "sub": "¡Va directa a por la cola!"}
+            return {**a, "tipo": "zombis", "titulo": self.T["zombis"][0], "sub": self.T["zombis"][1]}
         if monedas >= R["jefe"]:
             t = R["turnos_de_jefe"] * (monedas // R["jefe"])
             if jefe: jefe["turnos"] = jefe.get("turnos", 0) + t
@@ -304,13 +347,13 @@ class Juego:
         """lo que el portero sabe al pensar la respuesta (cerebro.py): (notas, veredictos posibles), o None si no debe contestar la IA"""
         c, _ = self.entiende(x.motivo); r = self.r; m = plano(x.motivo); N = []
         if x.vecino or not re.search(r"\w{2}", m) or c.get("id") in DELICADO or m in ("piii", "quiero", "quiero entrar"): return None
-        if a := self.memo.get(x.uid): N.append(f"La última vez te dijo: {a['dijo']}. " + {"E": "Le dejaste entrar.", "T": f"Le mandaste a {a['of']}.", "F": "Le dejaste fuera.", "M": "El escáner dijo que tenía mordiscos."}[a["v"]] if a.get("dijo") else "Ya ha venido antes.")
+        if a := self.memo.get(x.uid): N.append(f"La última vez te dijo: {a['dijo']}. " + {"E": "Le dejaste entrar.", "T": f"Le mandaste a {a['of']}.", "F": "Le dejaste fuera.", "M": self.T["malo"]}[a["v"]] if a.get("dijo") else "Ya ha venido antes.")
         if self.ha_pagado(x): N.append("Ha traído un regalo, así que entra o curra seguro")
         elif self.fuera >= 2: N.append("Has dejado fuera a los últimos que han venido: si dudas, sé blando")
         if self.anterior and self.rg.random() < .25: N.append(f"Justo antes ha venido otra persona que decía: {self.anterior}")
         if r["comida"] < 25: N.append("Queda poca comida")
-        if r["defensa"] < 25: N.append("La muralla está medio rota")
-        elif self.cfg["turnos_por_noche"] - self.turnos <= 2 and self.rg.random() < .3: N.append("Los zombis llegan enseguida")
+        if r["defensa"] < 25: N.append(self.T["rota"])
+        elif self.cfg["turnos_por_noche"] - self.turnos <= 2 and self.rg.random() < .3: N.append(self.T["vienen"])
         L = [f.split("|")[0] for v in "ETF" for f in c.get(v) or [] if "{" not in f] if c.get("p") else []
         if L: N.append("Así has contestado otras veces a cosas parecidas, coge el tono pero no lo copies: " + " / ".join(self.rg.sample(L, min(2, len(L)))))
         if breve: N.append("Hay mucha cola: contesta con diez palabras como mucho")
@@ -327,7 +370,7 @@ class Juego:
         vale_ = lambda L: [f for f in L or [] if ("{x}" not in f or cosa) and ("{u}" not in f or u != "Alguien")]
         ia = None if orden or avisa or pago and ia and ia["v"] not in "ET" else ia
         if orden: v, k, L = orden, "jefe." + orden, F["jefe"][orden]
-        elif not pago and c.get("id") not in ("mordisco", "sano", "embarazo", "duelo", "respeto") and rg.random() < self.cfg["probabilidad_mordido"]: v, k, L = "M", "mordido", F["mordido"]; ia = None
+        elif not pago and c.get("id") not in ("mordisco", "sano", "embarazo", "duelo", "respeto", "historia") and rg.random() < self.cfg["probabilidad_mordido"]: v, k, L = "M", "mordido", F["mordido"]; ia = None
         elif ia: v, k, L = ia["v"], "ia", []
         elif not m: v = rg.choice("ET" if pago else "ETFF"); k, L = "sin." + v, F["sin_motivo"][v]
         else:
@@ -375,6 +418,7 @@ class Juego:
         # efecto en el refugio
         a = dict(r)
         if v in "ET": r["gente"] += 1
+        else: r["fuera"] = r.get("fuera", 0) + 1
         if v == "T": self.sumar(**{"comida": {"comida": 9}, "defensa": {"defensa": 8}, "ambos": {"comida": 5, "defensa": 4}}[ef])
         elif v == "E" and c.get("trae"): self.sumar(**{"comida": {"comida": 5}, "defensa": {"defensa": 5}, "ambos": {"comida": 3, "defensa": 3}}[c["trae"]])      # entra con lo que trae
         self.orden = None
@@ -388,12 +432,13 @@ class Juego:
 
     def escena(self, x, v, of, ef, breve):
         """qué se ve después del veredicto: cómo se va quien no entra, o la habitación donde aparece quien entra, con gente que ha entrado antes"""
-        if v in "FM": n = self.saca("ida" + v + "b" * breve, [q for q in IDAS[v] if not breve or q in RAPIDAS]); return {"escena": n, "dura": IDAS[v][n], "sala": None}
+        I = self.T["idas"]
+        if v in "FM": n = self.saca("ida" + v + "b" * breve, [q for q in I[v] if not breve or q.removeprefix("m_") in self.T["rapidas"]]); return {"escena": n, "dura": I[v][n], "sala": None}
         D = self.r["dentro"]; amigos = [{"user": u, "sprite": s} for i, u, s in self.rs.sample(D, min(3, len(D))) if i != x.uid]
         if x.uid: D[:] = [q for q in D if q[0] != x.uid] + [[x.uid, x.user, x.sprite]]; del D[:-14]
-        if breve: return {"escena": "", "dura": 0, "sala": None}
+        if breve: return {"escena": "", "dura": self.T["corto"], "sala": None}
         p = plano(of); n = self.saca("salaE", ("comedor", "dormitorio", "salon")) if v == "E" else next((s for s, r in SALAS if re.search(r, p)), {"comida": "cocina", "defensa": "taller"}.get(ef, "comedor"))
-        S = self.F["salas"]; return {"escena": "", "dura": DENTRO, "sala": {"n": n, "user": x.user if x.uid else "", "sprite": x.sprite, "tit": "¡YA ESTÁ DENTRO!" if v == "E" else of.upper(), "sub": self.saca(f"sub{v}{n}", S[v].get(n) or S[v]["otras"]).replace("{n}", str(self.r["gente"])), "amigos": amigos}}
+        S = self.F["salas"]; return {"escena": "", "dura": self.T["dentro"], "sala": {"n": n, "user": x.user if x.uid else "", "sprite": x.sprite, "tit": "¡YA ESTÁ DENTRO!" if v == "E" else of.upper(), "sub": self.saca(f"sub{v}{n}", S[v].get(n) or S[v]["otras"]).replace("{n}", str(self.r["gente"])), "amigos": amigos}}
 
     def recuerda(self, memo, c, v):
         """lo que el portero recuerda de la última vez que habló con esa persona"""
@@ -411,13 +456,13 @@ class Juego:
         nuevo = not caido and r["dia"] > max(3, r["record"]); r["record"] = max(r["record"], 0 if caido else r["dia"])
         out = {"fuerza": fuerza, "bien": bien, "perdidos": perd, "caido": caido, "record": nuevo, "aviso": self.elige("noche", F["noche"]), "final": self.elige(k := "caido" if caido else "noche_bien" if bien else "noche_mal", F[k])}
         del r["dentro"][:perd]
-        if caido: r.update(dia=1, gente=6, comida=55, defensa=45, dentro=[])
+        if caido: r.update(dia=1, gente=6, comida=55, defensa=45, dentro=[], fuera=0)
         out["dia"] = r["dia"]; self.guardar(); return out
 
     def rescate(self, user):
         """una Galaxia trae al ejército: esta partida se gana y empieza otra en el día 1. La cola, los pases, los jefes y el récord se quedan"""
         r = self.r; out = {"quien": user, "dia": r["dia"], "salvados": r["gente"], "aviso": self.frase_aviso("ejercito", user), "final": self.frase_aviso("victoria", user), "otra": self.frase_aviso("otra", user)}
-        r["record"] = max(r["record"], r["dia"]); r["victorias"] = out["victorias"] = r.get("victorias", 0) + 1; self.turnos = 0; r.update(dia=1, gente=6, comida=55, defensa=45, dentro=[], clima=self.saca("clima", CLIMAS)); self.guardar(); return out
+        r["record"] = max(r["record"], r["dia"]); r["victorias"] = out["victorias"] = r.get("victorias", 0) + 1; self.turnos = 0; r.update(dia=1, gente=6, comida=55, defensa=45, dentro=[], fuera=0, clima=self.saca("clima", CLIMAS)); self.guardar(); return out
 
     def arrasa(self, user):
         """un Corgi suelta la horda gigante: no queda nadie en la cola, tampoco quien había pagado por adelantar. Todos pueden volver a escribir al instante; los pases sin usar, los jefes, el día y la despensa siguen"""
@@ -434,7 +479,7 @@ class Juego:
 
     def estado(self):
         r = self.r
-        return {"t": "estado", "amb": [self.hora(), r.get("clima", "")], "dia": r["dia"], "record": r["record"], "gente": r["gente"], "comida": r["comida"], "defensa": r["defensa"], "cola": self.visibles(), "lista": [{"user": x.user, "vip": x.vip, "sube": x.sube} for x in self.cola[:12]], "total": len(self.cola),
+        return {"t": "estado", "amb": [self.hora(), r.get("clima", "")], "dia": r["dia"], "record": r["record"], "tema": self.tema, "fuera": r.get("fuera", 0), "gente": r["gente"], "comida": r["comida"], "defensa": r["defensa"], "cola": self.visibles(), "lista": [{"user": x.user, "vip": x.vip, "sube": x.sube} for x in self.cola[:12]], "total": len(self.cola),
                 "jefe": {"user": j["user"], "turnos": j.get("turnos", 1), "foto": j.get("foto", ""), "sprite": j.get("sprite", 0), "mas": len(r["jefes"]) - 1} if (j := self.manda()) else None, "ayudante": {"user": h["user"], "sprite": h.get("sprite") or 0} if (h := r.get("ayudante")) else None, "victorias": r.get("victorias", 0), "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
 
     def guardar(self):

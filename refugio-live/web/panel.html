@@ -19,17 +19,18 @@ pre{background:#0004;padding:12px;border-radius:10px;white-space:pre-wrap;overfl
 textarea{width:100%;height:200px;font:13px monospace;background:#0004;color:inherit;border-radius:10px;border:1px solid #ffffff2a;padding:10px}
 </style>
 <h1>Refugio 24 · panel (solo lo ves tú)</h1><p id="d">Conectando…</p><div id="dice" role="status"></div>
+<div class="f" id="juegos"><b>Juego:</b><button data-j="zombi" aria-pressed="false">🧟 Refugio zombi</button><button data-j="nuclear" aria-pressed="false">☢️ Búnker nuclear</button><span id="cj"></span></div>
 <div id="salud"></div>
-<div class="f"><button id="p">Pausar</button><button data-k="saltar" class="r" title="Silencia y quita a quien está hablando">Cortar ya (emergencia)</button><button data-k="expres" id="ex" aria-pressed="false">⚡ Modo exprés: NO</button><button data-k="noche">Lanzar horda</button><button data-k="sorpresas" id="so" aria-pressed="false">Sucesos sorpresa: SÍ</button><span id="av"></span></div>
+<div class="f"><button id="p">Pausar</button><button data-k="saltar" class="r" title="Silencia y quita a quien está hablando">Cortar ya (emergencia)</button><button data-k="expres" id="ex" aria-pressed="false">⚡ Modo exprés: NO</button><button data-k="noche" id="bn">Lanzar horda</button><button data-k="sorpresas" id="so" aria-pressed="false">Sucesos sorpresa: SÍ</button><span id="av"></span></div>
 <p>Modo exprés: turnos más cortos para cuando hay mucha cola. Solo cambia cuando tú lo pulsas.</p>
 
 <h2>Animar el directo</h2>
-<div class="f"><span>Suceso sorpresa:</span><select id="qsor" aria-label="Suceso"><option value="">El que toque</option><option value="gallina">Se escapa la gallina</option><option value="paquete">Paquete en paracaídas</option><option value="vendedor">Vendedor zombi</option><option value="bailon">Zombi bailarín</option><option value="apagon">Apagón</option></select><button id="bsor">Lanzar</button><span>Tiempo:</span><select id="qcli" aria-label="Tiempo"><option value="despejado">Despejado</option><option value="lluvia">Lluvia</option><option value="niebla">Niebla</option><option value="nieve">Nieve</option></select><button id="bcli">Cambiar</button></div>
+<div class="f"><span>Suceso sorpresa:</span><select id="qsor" aria-label="Suceso"><option value="">El que toque</option><option value="gallina">Se escapa la gallina</option><option value="paquete">Paquete en paracaídas</option><option value="vendedor">Vendedor raro</option><option value="bailon">Bailarín</option><option value="apagon">Apagón</option></select><button id="bsor">Lanzar</button><span>Tiempo:</span><select id="qcli" aria-label="Tiempo"><option value="despejado">Despejado</option><option value="lluvia">Lluvia</option><option value="niebla">Niebla</option><option value="nieve">Nieve</option></select><button id="bcli">Cambiar</button></div>
 
 <h2>Arreglar a una persona</h2>
 <div class="f"><input id="quien" placeholder="@usuario (o pulsa un nombre de la cola)" aria-label="Usuario"><input id="motivo" placeholder="Su motivo (opcional)" aria-label="Motivo"></div>
 <div class="f"><button data-k="meter">Meter en la cola</button><button data-k="primero">Poner el primero</button><button data-k="sacar">Sacar de la cola</button><button data-k="vetar" class="r" data-seguro>Expulsar</button></div>
-<div class="f"><span>Regalo que no ha contado:</span><select id="monedas" aria-label="Monedas"><option value="1">1 · Rosa</option><option value="10">10 · Rosa grande</option><option value="100">100 · el primero</option><option value="200">200 · jefe</option><option value="299">299 · horda que arrasa la cola</option><option value="1000">1000 · ejército</option></select><button data-k="dar">Dárselo</button></div>
+<div class="f"><span>Regalo que no ha contado:</span><select id="monedas" aria-label="Monedas"><option value="1">1 · Rosa</option><option value="10">10 · Rosa grande</option><option value="100">100 · el primero</option><option value="200">200 · jefe</option><option value="299">299 · arrasa la cola</option><option value="1000">1000 · ejército</option></select><button data-k="dar">Dárselo</button></div>
 
 <h2>Arreglar el juego</h2>
 <div class="f"><button data-k="quitar_jefe" id="qj">Quitar al jefe</button><button data-k="despensa">Llenar comida y defensa</button><button data-k="callar_avisos">Borrar avisos pendientes</button><button data-k="perdonar" id="pe">Perdonar expulsados</button><button data-k="vaciar" class="r" data-seguro>Vaciar la cola</button></div>
@@ -52,7 +53,7 @@ function pide(b) {      // los botones delicados piden una segunda pulsación
   m({ c: b.dataset.k, user: $('quien').value, texto: $('motivo').value, monedas: $('monedas').value });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pide(b); const n = e.target.closest('[data-n]'); if (n) { $('quien').value = '@' + n.dataset.n; $('quien').focus(); } });
-$('bsor').onclick = () => m({ c: 'sorpresa', que: $('qsor').value }); $('bcli').onclick = () => m({ c: 'clima', que: $('qcli').value });
+todos('[data-j]', b => b.onclick = () => m({ c: 'juego', que: b.dataset.j })); $('bsor').onclick = () => m({ c: 'sorpresa', que: $('qsor').value }); $('bcli').onclick = () => m({ c: 'clima', que: $('qcli').value });
 $('p').onclick = () => m({ c: 'pausa' });
 $('cb').onclick = () => m({ c: 'comentario', user: $('u').value, texto: $('t').value });
 todos('[data-m]', b => b.onclick = () => m({ c: 'regalo', user: $('u').value, texto: $('t').value, monedas: b.dataset.m }));
@@ -71,7 +72,8 @@ function une() {
   w = new WebSocket(`ws://${location.host}/ws?panel`);
   w.onmessage = e => {
     const s = JSON.parse(e.data); ultimo = Date.now(); salud(s.salud); $('dice').textContent = s.dice; $('p').textContent = s.pausa ? 'Reanudar' : 'Pausar';
-    $('d').textContent = `Día ${s.dia} (récord ${s.record}) · ${s.gente} dentro · comida ${s.comida} · defensa ${s.defensa} · horda en ${s.noche} turnos · victorias ${s.victorias} · versión ${s.version}`;
+    $('d').textContent = `Día ${s.dia} (récord ${s.record}) · ${s.gente} dentro · comida ${s.comida} · defensa ${s.defensa} · ${s.tema === 'nuclear' ? 'tormenta' : 'horda'} en ${s.noche} turnos · victorias ${s.victorias} · versión ${s.version}`;
+    todos('[data-j]', b => { const si = b.dataset.j === (s.pide_tema || s.tema); b.classList.toggle('si', si); b.setAttribute('aria-pressed', si); }); $('cj').textContent = s.pide_tema ? 'Cambia al acabar este turno…' : ''; $('bn').textContent = s.tema === 'nuclear' ? 'Lanzar tormenta' : 'Lanzar horda';
     $('mt').textContent = s.menu ? 'Los pone TikTok (Favorito del público) · volver a los del juego' : 'Los pone el juego · cambiar a los de TikTok'; $('ex').textContent = '⚡ Modo exprés: ' + (s.expres ? 'SÍ' : 'NO'); $('ex').classList.toggle('si', s.expres); $('so').textContent = 'Sucesos sorpresa: ' + (s.sorpresas ? 'SÍ' : 'NO'); $('so').classList.toggle('si', s.sorpresas); $('so').setAttribute('aria-pressed', s.sorpresas); $('ex').setAttribute('aria-pressed', s.expres); $('av').textContent = s.avisos ? `Avisos esperando: ${s.avisos}` : '';
     $('qj').textContent = s.jefes.length ? `Quitar al jefe (@${s.jefes[0]})` : s.ayudante ? `Quitar al ayudante (@${s.ayudante.user})` : 'Quitar al jefe'; $('pe').textContent = `Perdonar expulsados (${s.vetados})`;
     const c = s.lista.join('\n'); if ($('q').dataset.v !== c) { $('q').dataset.v = c; $('q').replaceChildren(...(s.lista.length ? s.lista.map((x, i) => { const b = document.createElement('button'); b.dataset.n = x; b.textContent = `${i + 1}. @${x}`; return b; }) : ['nadie'])); }

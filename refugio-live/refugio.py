@@ -5,7 +5,7 @@ import asyncio, http.client, json, os, random, re, socket, subprocess, sys, time
 from pathlib import Path
 from aiohttp import web, WSMsgType
 from cerebro import Cerebro
-from juego import CLIMAS, SORPRESAS, Juego, AQUI, vale, CONTROL
+from juego import CLIMAS, SORPRESAS, TEMAS, Juego, AQUI, vale, CONTROL
 from lector import Lector
 from voz import Voz, descarga, faltan
 
@@ -18,6 +18,7 @@ if CFG.get("precios") != 8:                    # configuración anterior: pone l
     (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: 200 = ser el jefe 5 turnos, Corgi (299) = horda gigante que arrasa la cola.")
 CFG["max_cola"] = max(500, CFG.get("max_cola", 0))      # cuentan todos los comentarios: que no se llene
 DEMO = "--demo" in sys.argv
+if CFG.get("tema") not in TEMAS: CFG["tema"] = "zombi"      # el juego: «zombi» o «nuclear». Se cambia con un botón del panel
 MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".html": "text/html"}
 
 
@@ -25,7 +26,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "26-dic-24"
+VERSION = "27-dic-1"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -48,7 +49,7 @@ def rotulos(datos=None):
             nombre = C[0]["name"].strip() if C else ""; nombre = "Rosa grande" if C and C[0]["id"] == 8913 else nombre; iconos = [u for u in ((C[0].get("icon") or C[0].get("image") or {}).get("url_list") or []) if u.startswith("https://")] if C else []
             p = C[0]["diamond_count"] if C else p
         elif k == "zombis" and p == 300: p = 299                       # el Corgi cuesta 299 y cuenta como 300
-        out.append({"monedas": p, "texto": texto, "regalo": nombre, "iconos": iconos})
+        out.append({"monedas": p, "clave": k, "texto": texto, "regalo": nombre, "iconos": iconos})
     return out
 
 
@@ -56,7 +57,7 @@ async def lee_rotulos(d):
     """lista oficial de regalos, en español (gratis, una lectura al arrancar)"""
     from TikTokLive import TikTokLiveClient
     w = TikTokLiveClient(unique_id="@tiktok").web; w.params.update(app_language="es", webcast_language="es", browser_language="es-ES", priority_region="ES", region="ES", tz_name="Europe/Madrid")
-    try: d.rotulos = rotulos(await asyncio.wait_for(w.fetch_gift_list(), 15)); await d.manda({"t": "rotulos", "L": d.rotulos}); print("Regalos de los rótulos:", ", ".join(f"{r['monedas']} {r['regalo'] or '(ninguno)'}" for r in d.rotulos))
+    try: d.rotulos = rotulos(await asyncio.wait_for(w.fetch_gift_list(), 15)); await d.manda({"t": "rotulos", "L": d.rotula()}); print("Regalos de los rótulos:", ", ".join(f"{r['monedas']} {r['regalo'] or '(ninguno)'}" for r in d.rotulos))
     except Exception as e: print("No he podido leer la lista de regalos de TikTok; uso los habituales.", type(e).__name__)
     finally: await w.close()
 
@@ -81,7 +82,7 @@ class Directo:
         self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan = {}; self.lector = Lector(self); self.hambre = self.alerta = False
         self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False; self.t_sor = time.time() + random.uniform(80, 130); self.pide_sor = self.sor = None; self.dicho_clima = self.j.r.get("clima", "")
         if DEMO: self.j.cola, self.j.saldo, self.j.likes, self.j.turnos = [], {}, 0, 0; self.j.pagados = set()
-        self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.ia = Cerebro(self.nota, CFG["puerto"] + 100)
+        self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.ia = Cerebro(self.nota, CFG["puerto"] + 100); self.ia.tema = self.j.tema; self.pide_tema = None
 
     def nota(self, t):
         """lo que pasa por dentro (fallos, reconexiones): ventana negra, informe del panel y registro.txt"""
@@ -101,6 +102,10 @@ class Directo:
         await asyncio.gather(*(una(w) for w in list(self.ws)))
 
     async def estado(self): await self.manda({**self.j.estado(), "con": self.con, "pausa": self.pausa, "menu": CFG.get("menu_tiktok", False)})
+
+    def rotula(self):
+        """los rótulos de los precios, con los textos del juego que está puesto"""
+        T = self.j.T["rotulos"]; return [{**r, "texto": T.get(r["clave"], r["texto"])} for r in self.rotulos]
 
     @property
     def expres(self): return bool(CFG.get("expres"))      # botón del panel: turnos más cortos
@@ -213,11 +218,11 @@ class Directo:
             if L: await self.anuncia({"tipo": "varios", "titulo": f"¡{len(L)} REGALO{'S' * (len(L) != 1)} MÁS!", "sub": ", ".join("@" + u for u in U[:4]) + (f" y {len(U) - 4} más" if len(U) > 4 else ""), "user": ""}, j.frase_aviso("varios"))
         if j.r["comida"] >= 25: self.hambre = False
         elif j.r["comida"] < 12 and not self.hambre: self.hambre = True; self.apunta("comida", "¡SIN COMIDA!", "Hacen falta cocineros o la caja de los likes")
-        if j.turnos == CFG["turnos_por_noche"] - 1 and not self.alerta: self.alerta = True; self.apunta("horda", "¡HORDA EN 1 TURNO!", f"Defensa al {j.r['defensa']} %")
+        if j.turnos == CFG["turnos_por_noche"] - 1 and not self.alerta: self.alerta = True; self.apunta("horda", j.T["horda"][0], j.T["horda"][1].replace("{n}", str(j.r["defensa"])))
         if j.turnos == 0: self.alerta = False
         self.otros.sort(key=lambda a: a["tipo"] != "horda")
         for _ in range(2):                                             # el resto, dos por descanso para no frenar la cola
-            if self.otros and self.otros[0]["tipo"] == "prueba": self.otros.pop(0); v = await self.di("Probando, probando. Uno, dos. El portero se oye."); await self.manda({"t": "llamada", "voz": v}); await self.espera(v["dur"] + .8); continue
+            if self.otros and self.otros[0]["tipo"] == "prueba": self.otros.pop(0); v = await self.di("Probando, probando. Uno, dos. Se me oye."); await self.manda({"t": "llamada", "voz": v}); await self.espera(v["dur"] + .8); continue
             if self.otros:
                 a = self.otros.pop(0); f = a["tipo"]
                 if f == "fin_jefe":                                    # se mira ahora: mientras tanto puede haber llegado otro jefe, o haber vuelto a pagar
@@ -332,10 +337,29 @@ class Directo:
         self.dicho_clima = c = self.j.r.get("clima", ""); F = self.j.F["clima"].get(c)
         if F and not self.expres: v = await self.di(self.j.saca("cl" + c, F)); await self.manda({"t": "tiempo", "voz": v}); await self.espera(v["dur"] + .5)
 
+    async def cambia_juego(self):
+        """entre turno y turno: mismo directo y misma cola, otro juego. La escena se vuelve a cargar sola en la misma ventana"""
+        q, self.pide_tema = self.pide_tema, None
+        if not self.j.cambia(q): return
+        CFG["tema"] = q
+        try: (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8")
+        except OSError as e: self.nota(f"[programa] No he podido apuntar el juego en config.json ({e})")      # el cambio vale igual hasta que cierres
+        self.ia.cambia(q); self.alerta = False; self.dicho_clima = self.j.r.get("clima", "")
+        if self.sor: self.sor.cancel(); self.sor = None                  # llevaba preparada una frase del otro juego
+        self.pide_sor = None; self.t_sor = time.time() + random.uniform(80, 130); self.otros = [a for a in self.otros if a["tipo"] != "horda"]
+        for x in self.j.cola:
+            if x.idea: x.idea.cancel(); x.idea = None
+        self.nota(f"[programa] Juego: {self.j.T['nombre']}"); antes = set(self.ws)
+        if antes:
+            await self.manda({"t": "recarga"}); fin = time.time() + 15
+            while time.time() < fin and not self.ws - antes: await asyncio.sleep(.1)      # a que la página nueva esté lista
+        await self.estado()
+
     async def bucle(self):
         solos = 0
         while True:
             try:
+                if self.pide_tema: await self.cambia_juego(); continue
                 if self.pausa or not self.ws: await asyncio.sleep(.3); continue
                 self.salta.clear(); await self.da_avisos()
                 if self.arrasan: k, u = self.arrasan.pop(0); await (self.rescate if k == "galaxia" else self.arrasa)(u); continue
@@ -455,6 +479,11 @@ class Directo:
             CFG["ia"] = not CFG.get("ia", True); (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); return "IA activada: el portero piensa cada respuesta" if CFG["ia"] else "IA apagada: contestan las frases de siempre"
         if k == "expres":
             CFG["expres"] = not self.expres; (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); return "Modo exprés activado: se nota desde el próximo turno" if self.expres else "Modo exprés desactivado: vuelven los turnos normales"
+        if k == "juego":
+            q = str(c.get("que", ""))
+            if q not in TEMAS: return "Ese juego no existe"
+            if q == j.tema: self.pide_tema = None; return f"Ya está puesto: {TEMAS[q]['nombre']}"
+            self.pide_tema = q; return f"{TEMAS[q]['nombre']}: cambia en cuanto acabe este turno. La cola y los jefes siguen"
         if k == "sorpresa":
             n = str(c.get("que", "")); self.pide_sor = n if n in SORPRESAS else ""; return "Suceso sorpresa en cuanto acabe el turno"
         if k == "sorpresas":
@@ -547,7 +576,7 @@ async def demo(d):
         if n % 11 == 0: u = f"demo_{random.choice(N)[5:]}{n}"; await d.comparte(u, u, "")
 
 
-ARREGLOS = {"sorpresa", "sorpresas", "clima", "expres", "ia", "reconectar", "recargar", "abrir", "voces", "probar_voz", "vaciar", "quitar_jefe", "despensa", "callar_avisos", "perdonar", "reiniciar", "meter", "primero", "dar", "sacar", "vetar"}
+ARREGLOS = {"juego", "sorpresa", "sorpresas", "clima", "expres", "ia", "reconectar", "recargar", "abrir", "voces", "probar_voz", "vaciar", "quitar_jefe", "despensa", "callar_avisos", "perdonar", "reiniciar", "meter", "primero", "dar", "sacar", "vetar"}
 
 
 def app(d):
@@ -583,7 +612,7 @@ def app(d):
                     try: d.avisa(await d.arregla(k, c))
                     except Exception as e: d.nota(f"[panel] {k}: {type(e).__name__} {str(e)[:120]}"); d.avisa("No ha funcionado. Copia el informe y mándamelo")
                 if k != "ver": await d.estado()
-                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "salud": d.salud(), "dice": d.dice[1] if time.time() - d.dice[0] < 7 else "", "vetados": len(d.j.r["vetados"]), "jefes": [q["user"] for q in d.j.r["jefes"]], "menu": CFG.get("menu_tiktok", False), "expres": d.expres, "sorpresas": CFG.get("sorpresas", True), "ia": CFG.get("ia", True), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
+                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "pide_tema": d.pide_tema, "salud": d.salud(), "dice": d.dice[1] if time.time() - d.dice[0] < 7 else "", "vetados": len(d.j.r["vetados"]), "jefes": [q["user"] for q in d.j.r["jefes"]], "menu": CFG.get("menu_tiktok", False), "expres": d.expres, "sorpresas": CFG.get("sorpresas", True), "ia": CFG.get("ia", True), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
         finally: d.ws.discard(w)
         return w
 
@@ -593,11 +622,11 @@ def app(d):
         return web.Response(body=b, content_type="audio/wav")
 
     async def fich(q):
-        n = q.match_info["f"] or "index.html"; f = (AQUI / "web" / n).resolve()
+        n = q.match_info["f"] or d.j.T["pagina"]; f = (AQUI / "web" / n).resolve()
         if (AQUI / "web").resolve() not in f.parents or not f.is_file(): raise web.HTTPNotFound()
         return web.Response(body=f.read_bytes(), content_type=MIME.get(f.suffix, "application/octet-stream"), charset="utf-8" if f.suffix in (".html", ".js", ".css", ".json") else None, headers={"Cache-Control": "no-cache"})
 
-    async def pub(q): return web.json_response(d.rotulos)
+    async def pub(q): return web.json_response(d.rotula())
 
     async def inf(q): return web.Response(text=d.informe(), headers={"Cache-Control": "no-store"})
 
