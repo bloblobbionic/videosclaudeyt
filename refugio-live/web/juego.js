@@ -244,8 +244,8 @@ function ponFaltan(n) { const e = $('faltan'); e.lastElementChild.textContent = 
 function suma(s) {      // lo que gana el refugio con quien entra: el número salta en su casilla
   for (const k in s || {}) { if (s[k] <= 0) continue; const p = $('p' + k), e = document.createElement('em'); p.querySelectorAll('em').forEach(x => x.remove()); e.textContent = '+' + s[k]; p.append(e); setTimeout(() => e.remove(), 2400); }
 }
-// el título alterna con «entras seguro», y los precios se iluminan de uno en uno
-let vuelta = 0; setInterval(() => { vuelta++; const r = [...$('regalos').children]; r.forEach((e, i) => e.classList.toggle('brilla', i === vuelta % r.length)); const alt = vuelta % 6 > 3, [a, b] = $('titulo').children; a.classList.toggle('v', !alt); b.classList.toggle('v', alt); }, 3000);
+// los precios se iluminan de uno en uno
+let vuelta = 0; setInterval(() => { vuelta++; const r = [...$('regalos').children]; r.forEach((e, i) => e.classList.toggle('brilla', i === vuelta % r.length)); }, 3000);
 function cuenta(n) {      // puestos adelantados: suben de 0 al total junto al mensaje. Sin regalos no sale
   const e = $('sube'), b = e.firstElementChild, t0 = T + .3, d = Math.min(1.1, .25 + n * .05), yo = ++nCuenta; $('carta').classList.toggle('s', n > 0); if (!n) return;
   e.lastElementChild.textContent = n === 1 ? 'puesto' : 'puestos'; b.textContent = '+0'; e.classList.remove('v'); let antes = 0;
