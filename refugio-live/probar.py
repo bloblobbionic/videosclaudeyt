@@ -99,7 +99,6 @@ k = j(); [k.comentario(f"c{i}", f"c{i}", "", "quiero") for i in range(40)]; k.re
 k.regalo("n", "n", "", "x", 10); k.comentario("n", "n", "", "quiero"); ok(k.busca("n", "").sube == 20 and k.cola[1].sube == 0, "con pase también cuenta, y a quien adelantan no")
 for k, L in g.F["avisos"].items():
     for _ in L: f = g.frase_aviso(k, "lucia_89", 2); ok("{" not in f and "89" not in f, f)
-ok("lucia, marcos y ana" in " ".join(g.frase_aviso("saluda_varios", ["lucia_89", "marcos.7", "ana"]) for _ in range(9)), "saludo a varios")
 ok(g.hablado("xq_77") == "alguien" and g.hablado("Marta.lopez12") == "Marta lopez", "nombre hablado")
 # respuestas del portero: variadas, con sentido y sin repetirse
 from juego import plano

@@ -165,7 +165,6 @@ const MSG = {
   tiempo(m) { bocadillo('v', m.voz.texto); di(m.voz, 'portero'); gestoP(elige(['r', 'p']), 1.4); plano({ x: 560, y: 1010, z: 1.02, e: .02 }, 2); dentroDe(m.voz.dur * .55, () => plano({ ...GARITA, e: .02 }, 3)); dentroDe(m.voz.dur + .3, () => boca.className = ''); },
   sorpresa: abreSorpresa,
   llamada(m) { bocadillo('v', m.voz.texto); di(m.voz, 'portero'); gestoP(elige(['w', 'p', 'r']), 1.4); plano({ ...GARITA, e: .02 }, 3); dentroDe(m.voz.dur * .6, () => plano(COLA, 2.2)); dentroDe(m.voz.dur + .4, () => boca.className = ''); },
-  saluda(m) { bocadillo('v', m.voz.texto); di(m.voz, 'portero'); gestoP('w', m.voz.dur + .1); reacciona('g', 1, .3); plano({ ...GARITA, e: .03 }, 6); dentroDe(m.voz.dur + .15, () => boca.className = ''); },
   aviso: muestraAviso, rotulos(m) { rotulos(m.L); }, mini(m) {
     if (m.voz) { minis.unshift(m); saleMini(); di(m.voz, 'portero'); gestoP('p', 1); if (m.tipo === 'avanza') plano({ ...COLA, e: .02 }, 4); return; }
     if (minis.some(q => q.user === m.user && q.sub === m.sub)) return;

@@ -25,7 +25,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "26-dic-21"
+VERSION = "26-dic-22"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -78,7 +78,7 @@ class Directo:
     def __init__(self):
         self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.voz.conf = CFG.get("voz") or self.voz.conf; self.ws = set()
         self.pausa = False; self.salta = asyncio.Event(); self.con = "demo" if DEMO else "desconectado"; self.log = []
-        self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan, self.saludar = {}, []; self.sin_saludar = 0; self.lector = Lector(self); self.hambre = self.alerta = False
+        self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan = {}; self.lector = Lector(self); self.hambre = self.alerta = False
         self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False; self.t_sor = time.time() + random.uniform(80, 130); self.pide_sor = self.sor = None; self.dicho_clima = self.j.r.get("clima", "")
         if DEMO: self.j.cola, self.j.saldo, self.j.likes, self.j.turnos = [], {}, 0, 0; self.j.pagados = set()
         self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.ia = Cerebro(self.nota, CFG["puerto"] + 100)
@@ -181,21 +181,10 @@ class Directo:
         if a: self.otros.append(a)
         if uid:                                                        # a quien da muchos likes: a los 100, 500, 1000, 2000...
             t = self.gustan.get(uid, 0); self.gustan[uid] = t + n; m = max([k for k in (100, 500, *range(1000, t + n + 1, 1000)) if t < k <= t + n], default=0)
-            if m: await self.mini("gustos", f"¡{m} likes!", user, foto); self.saluda("gustos", uid, user)
+            if m: await self.mini("gustos", f"¡{m} likes!", user, foto)      # solo el aviso pequeño: el portero no dice nada
 
     async def sigue(self, uid, user, foto):
-        if uid not in self.vistos: self.vistos.add(uid); await self.mini("sigue", "Nuevo seguidor", user, foto); self.saluda("saluda", uid, user)
-
-    def saluda(self, tipo, uid, user):
-        n = self.j.hablado(self.j.nombre(user))      # sin nombre pronunciable o con palabrotas no se saluda en voz alta: ya sale el aviso pequeño
-        if n in ("alguien", "superviviente") or uid in self.j.r["vetados"] or any(q[1] == uid for q in self.saludar): return
-        self.saludar.append((tipo, uid, user)); del self.saludar[:-9]      # si llegan muchos de golpe, a los más recientes
-
-    async def di_saludos(self):
-        """una sola frase corta por descanso, con uno, dos o tres nombres"""
-        if not self.saludar: return
-        t = self.saludar[0][0]; L = [q for q in self.saludar if q[0] == t][:3]; self.saludar = [q for q in self.saludar if q not in L]; N = [self.j.nombre(q[2]) for q in L]
-        v = await self.di(self.j.frase_aviso(t + "_varios" * (len(N) > 1), N), prisa=True); await self.manda({"t": "saluda", "voz": v}); await self.espera(v["dur"] + .25)
+        if uid not in self.vistos: self.vistos.add(uid); await self.mini("sigue", "Nuevo seguidor", user, foto)
 
     async def comparte(self, uid, user, foto):
         if ("c", uid) not in self.vistos: self.vistos.add(("c", uid)); await self.mini("comparte", "Ha compartido", user, foto)
@@ -236,8 +225,6 @@ class Directo:
                     solo = (j.r["ayudante"] or {}).get("user") == a["user"]; f += "_sigue" * bool(j.r["jefes"]); a["sub"] = "Se queda de ayudante" if solo else ""
                 await self.anuncia(a, j.frase_aviso(f, a.get("user", "")))
         del self.otros[8:]
-        self.sin_saludar += 1
-        if n < 2 and (not self.expres or self.sin_saludar > 2): self.sin_saludar = 0; await self.di_saludos()      # con varios regalos seguidos, los saludos esperan al próximo descanso; en exprés, uno de cada tres
 
     def corte(self):
         if self.salta.is_set(): raise Saltado
@@ -475,7 +462,7 @@ class Directo:
         if k == "clima":
             n = str(c.get("que", "")); j.r["clima"] = n if n in CLIMAS else "despejado"; self.dicho_clima = j.r["clima"]; j.guardar(); await self.estado(); return "Tiempo cambiado. Con el próximo día vuelve a cambiar solo"
         if k == "despensa": j.r.update(comida=max(80, j.r["comida"]), defensa=max(80, j.r["defensa"])); j.guardar(); return "Comida y defensa al 80 % o más"
-        if k == "callar_avisos": n = len(self.otros) + len(self.avances) + len(self.saludar); self.otros.clear(); self.avances.clear(); self.saludar.clear(); return f"{n} avisos borrados. Los regalos grandes siguen pendientes"
+        if k == "callar_avisos": n = len(self.otros) + len(self.avances); self.otros.clear(); self.avances.clear(); return f"{n} avisos borrados. Los regalos grandes siguen pendientes"
         if k == "perdonar": n = len(j.r["vetados"]); j.r["vetados"] = []; j.guardar(); return f"{n} personas pueden volver a entrar"
         if k == "reiniciar":
             for g in self.regalos: self.suceso(j.regalo(**g))

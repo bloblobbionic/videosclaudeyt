@@ -21,7 +21,7 @@ Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 
 Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin sonido y al momento. Los regalos de menos de 100 monedas salen igual, pero el portero los dice con una frase corta al acabar la conversación. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
 
-El portero saluda por su nombre a los seguidores nuevos y a quien llega a 100, 500, 1000, 2000… likes: como mucho una frase corta entre turno y turno, con hasta tres nombres. Si llegan muchos a la vez, saluda a los últimos; el aviso pequeño sale siempre.
+El portero no da las gracias por los likes ni por seguir: un seguidor nuevo, o quien llega a 100, 500, 1000, 2000… likes, solo sale en el aviso pequeño, sin voz.
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
