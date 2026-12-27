@@ -36,6 +36,25 @@ Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
 
 Nadie puede estar dos veces en la cola. En cuanto el portero contesta, esa persona, haya entrado o no, puede volver a escribir al instante.
 
+## Dos juegos: refugio zombi y búnker nuclear
+Arriba del panel están los dos botones: **🧟 Refugio zombi** y **☢️ Búnker nuclear**. Puedes cambiar en pleno directo: espera a que acabe el turno y la escena se vuelve a cargar sola en la misma ventana (LIVE Studio no pierde la captura; el cambio tarda unos segundos). El programa recuerda el último que usaste.
+
+Las reglas, los precios, el jefe, el modo exprés, los sucesos y las voces son los mismos. **La cola, los pases, los jefes y los likes siguen** al cambiar; el día, la gente, la comida y la defensa de cada juego se guardan aparte, y al volver están como los dejaste.
+
+En el búnker manda un sargento con traje amarillo y contador de radiación, y cada persona es un muñeco 3D distinto según su @ (siempre el mismo para la misma persona). Cambia esto:
+| Refugio zombi | Búnker nuclear |
+|---|---|
+| Mensaje en un cartel | Ficha con foto, motivo y sello: APTO, ¡A CURRAR!, RECHAZADO o MUTANTE |
+| Horda | Tormenta radiactiva, con mutantes en el túnel |
+| Mordidos | Mutantes: el contador se dispara y se transforman |
+| Corgi: horda gigante | Bomba atómica: arrasa la cola |
+| Defensa | Puerta |
+| Precios siempre a la vista | Se turnan con el contador de dentro y fuera: 12 segundos de cada 34 |
+
+Quien se queda fuera se va de nueve maneras: andando, trampilla, guante, muelle, tubo de aire, cucaracha gigante, globos, OVNI o gancho. Las frases propias están en `frases-nuclear.json` (lo que no esté ahí sale de `frases.json`, con las palabras cambiadas).
+
+El búnker dibuja en 3D de verdad: necesita la tarjeta gráfica (cualquiera de los últimos ocho años vale). Si va justa, baja la calidad sola.
+
 ## Regalos (`config.json`, en monedas)
 | Monedas | Efecto |
 |---|---|
@@ -108,6 +127,6 @@ El panel dice cuántos comentarios, regalos y likes ha mandado TikTok y hace cu�
 - La primera vez que se abre esta versión descarga sola las voces nuevas (unos 400 MB, gratis y sin cuenta). Mientras tanto hablan las de antes y, al acabar, cambian solas. Si el PC va justo, vuelve sola a las de antes; para darles otra oportunidad, *Recargar voces* en el panel.
 - Quédate delante del directo. TikTok puede limitar los que considere desatendidos o de baja calidad.
 
-Créditos: IA del portero [Gemma 4](https://huggingface.co/google) de Google (Apache 2.0) con [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); voces [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) de Supertone (licencia OpenRAIL-M: hay que avisar de que son de IA; por eso sale «Voces IA» en pantalla) y, de reserva, [Piper](https://huggingface.co/rhasspy/piper-voices) *davefx* (CC0) y *sharvard* (CC BY 3.0, Universidad de Edimburgo); letras Lilita One y Nunito (OFL); música y arte propios.
+Créditos: IA del portero [Gemma 4](https://huggingface.co/google) de Google (Apache 2.0) con [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); voces [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) de Supertone (licencia OpenRAIL-M: hay que avisar de que son de IA; por eso sale «Voces IA» en pantalla) y, de reserva, [Piper](https://huggingface.co/rhasspy/piper-voices) *davefx* (CC0) y *sharvard* (CC BY 3.0, Universidad de Edimburgo); letras Lilita One, Nunito, Saira Stencil One y Barlow Condensed (OFL) y Special Elite (Apache 2.0); dibujo en 3D con [three.js](https://threejs.org) (MIT); música y arte propios.
 
 Si abres el programa cuando ya estaba abierto (por ejemplo la demo), la copia nueva cierra la anterior y aprovecha la ventana del juego. Si otro programa usa el puerto 8024, coge el siguiente libre.

@@ -13,7 +13,7 @@ let E = null; const ajusta = () => { const k = min(innerWidth / 1080, innerHeigh
 if (location.search === '?ventana') {      // ventana para capturar: 9:16 exacto y lo más grande que quepa en la pantalla
   const mide = () => { const h = Math.floor(screen.availHeight - (outerHeight - innerHeight)), a = Math.round(h * 9 / 16) + outerWidth - innerWidth; if (abs(outerWidth - a) > 2 || abs(outerHeight - screen.availHeight) > 2) resizeTo(a, screen.availHeight); }; setTimeout(mide, 500); setTimeout(mide, 1500);
 }
-try { E = await creaEscena(cv, +(Q.get('ligero') || 0)); } catch (e) { fallos = 'La tarjeta gráfica no deja dibujar en 3D: ' + e.message; const d = document.createElement('div'); d.style.cssText = 'inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:90px;font:54px/1.3 N;background:#14181a'; d.textContent = 'Este juego necesita la aceleración gráfica de Edge. Actívala en edge://settings/system y recarga, o vuelve al juego zombi desde el panel.'; esc.append(d); }
+try { E = await creaEscena(cv, Q.has('ligero') ? +Q.get('ligero') || 2 : 0); } catch (e) { fallos = 'La tarjeta gráfica no deja dibujar en 3D: ' + e.message; const d = document.createElement('div'); d.style.cssText = 'inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:90px;font:54px/1.3 N;background:#14181a'; d.textContent = 'Este juego necesita la aceleración gráfica de Edge. Actívala en edge://settings/system y recarga, o vuelve al juego zombi desde el panel.'; esc.append(d); }
 if (E) { ajusta(); await document.fonts.ready; }
 const S = SITIO, T = () => reloj.T, di = (voz, q) => decir(voz, q, T);
 const GP = E && new Particulas(E.gente.s), PP = E && new Particulas(E.puesto.s, 160); let YP = null, Y = null;
@@ -238,7 +238,7 @@ let nJefe = 0; const MSG = {
   },
   espera_jefe(m) {      // cuenta atrás hasta que el jefe conteste en el chat
     const n = ++nJefe; di(m.voz, 'portero'); sarg?.pon('p', 1); jefe?.pon('t', m.seg); plano({ ...SAR, e: .006 }, 2.4);
-    const pinta = s => { if (n !== nJefe) return; if (s <= 0) return calladice(); dice('g', 'DECIDE @' + corta_(m.quien, 20), `Escribe ${m.pago ? 'SÍ o CURRA' : 'SÍ, NO o CURRA'} `); const b = document.createElement('b'); b.className = 'nu'; b.textContent = s; $('texto').append(b); if (s < m.seg && s % 6 === 0) { plano([DOS, VIS, SAR][s / 6 % 3], 2.2); visita?.pon(elige(['h', 'k', 't']), 2); } if (s <= 5) tono(880, 880, .07, .12, 'square'); dentroDe(s === m.seg ? m.voz.dur + 1.2 : 1, () => pinta(s - 1)); }; con('turno', () => pinta(m.seg));      // el tiempo corre desde que acaba la pregunta
+    const pinta = s => { if (n !== nJefe) return; if (s <= 0) return calladice(); dice('g', 'DECIDE @' + corta_(m.quien.replace(/^@/, ''), 20), `Escribe ${m.pago ? 'SÍ o CURRA' : 'SÍ, NO o CURRA'} `); const b = document.createElement('b'); b.className = 'nu'; b.textContent = s; $('texto').append(b); if (s < m.seg && s % 6 === 0) { plano([DOS, VIS, SAR][s / 6 % 3], 2.2); visita?.pon(elige(['h', 'k', 't']), 2); } if (s <= 5) tono(880, 880, .07, .12, 'square'); dentroDe(s === m.seg ? m.voz.dur + 1.2 : 1, () => pinta(s - 1)); }; con('turno', () => pinta(m.seg));      // el tiempo corre desde que acaba la pregunta
   },
   prisa(m) { di(m.voz, 'portero'); sarg?.pon(elige(['r', 'p', 'g']), m.voz.dur); plano({ ...SAR, e: .008 }, 3); },
   veredicto(m) {
