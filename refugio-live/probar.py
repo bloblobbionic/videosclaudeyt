@@ -208,4 +208,17 @@ k_ = j(); q_ = [J_.Persona(str(i), f"u{i}", f"n{i}", "", "", "", False, i % 12) 
 ok(not S_[0]["amigos"] and all(len(s["amigos"]) == 3 and s["user"] not in [a["user"] for a in s["amigos"]] for s in S_[4:]) and len(k_.r["dentro"]) == 14 and len({s["n"] for s in S_[:3]}) == 3, "amigos"); ok(k_.escena(q_[0], "E", "", "", True)["sala"] is None, "exprés sin sala")
 of_ = [o for o, _ in k_.F["generico"]["oficios"]] + [c["oficio"] for c in k_.F["categorias"] if c.get("oficio")]; print("oficios:", {o: k_.escena(q_[1], "T", o, "ambos", False)["sala"]["n"] for o in of_})
 ok(all(len(s) <= 44 for v_ in k_.F["salas"].values() for L in v_.values() for s in L), "letreros largos"); json.dumps(k_.r)
+# la hora, el tiempo y los sucesos: todo lo que elige el servidor existe en la página, y el apagón solo sale cuando oscurece
+amb_ = {p.stem for p in (AQUI / "web/arte/amb").glob("*.webp")}; k_ = j(); N_ = C["turnos_por_noche"]; H_ = []
+for t in (*range(N_ + 3), 999): k_.turnos = t; H_.append(k_.hora())
+ok(H_[0] == "amanecer" and H_[N_ // 2] == "dia" and H_[N_ - 1] == H_[-1] == "noche" and list(dict.fromkeys(H_)) == [h for _, h in J_.HORAS], H_)
+for c_ in ("despejado", "lluvia", "niebla", "nieve"):
+    m_ = re.search(rf"^  {c_}: \{{(.*)\}}", web_, re.M)[1]; F_ = re.findall(r"(\w+): \['(\w*)', '(\w*)'", m_); ok([f[0] for f in F_] == [h for _, h in J_.HORAS], c_)
+    for _, ci, mu in F_: ok((not ci or "cielo_" + ci in amb_) and (not mu or {"muro_" + mu, "frente_" + mu, "puerta_" + mu} <= amb_), (c_, ci, mu))
+k_ = j(); T_ = []
+for _ in range(20): k_.noche(); T_.append(k_.r["clima"])
+ok(all(sorted(T_[i:i + 5]) == sorted(J_.CLIMAS) for i in range(0, 20, 5)) and all(a != b for a, b in zip(T_, T_[1:])) and k_.estado()["amb"] == ["amanecer", T_[-1]], T_)
+k_ = j(); ok(k_.sorpresa()["user"] == "", "sin nadie dentro"); k_.r["dentro"] = [["1", "ana", 3]]; k_.turnos = 1; V_ = [k_.sorpresa() for _ in range(40)]; ok({s["n"] for s in V_} == set(J_.SORPRESAS) - {"apagon"} and all(s["user"] == "ana" for s in V_), "de día no hay apagón"); k_.turnos = N_ - 2; ok(k_.sorpresa("apagon")["n"] == "apagon" and "apagon" in {k_.sorpresa()["n"] for _ in range(12)}, "apagón")
+for n_ in J_.SORPRESAS: ok(re.search(rf"^  {n_}\(m\) \{{", web_, re.M) and n_ in k_.F["sorpresas"], n_)
+ok(all(len(f[0]) < 62 and len(f[1]) < 62 for s in k_.F["sorpresas"].values() for f in s["frases"]) and set(k_.F["clima"]) == {"lluvia", "niebla", "nieve"} and all(n_ in art_["f"] for n_ in ("caja", "cajab", "paquete", "lata", "radio", "carro", "huevo", "gallina0")), "sucesos")
 print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")

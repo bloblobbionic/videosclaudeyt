@@ -1,11 +1,13 @@
 """python decorado.py <salida> <pinturas> <titulo.ttf> <capa[:luz]…>   (ESCALA=.35 para pruebas)
-Capas: lejos, medio, frente, cerca, puerta. Luces: base, fuego, verde, rojo, dentro. Con «medidas» escribe medidas.json"""
+Capas: lejos, medio, frente, cerca, puerta. Luces: base, fuego, verde, rojo, dentro. Con «medidas» escribe medidas.json
+AMB=dorado (amanecer y atardecer), dia, nieve (noche nevada) o nievedia: otras luces, y nieve sobre todo lo que mira arriba. Solo se usan medio, frente, puerta, cerca y lejos"""
 import sys, os, json, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comun import *
 from bpy_extras.object_utils import world_to_camera_view as wv
 SAL, PIN, FT = sys.argv[1:4]; QUE = sys.argv[4:]; ESC = float(os.environ.get("ESCALA", 1)); MU = int(os.environ.get("MU", 96)); os.makedirs(SAL, exist_ok=True)
 W, H = 1080, 1920; MX, MY, MW, MH = 160, 100, 1400, 2180      # el cuadro de 1080x1920 más un margen por cada lado
 BID = (-2.75, .2); PUERTA = dict(x0=-.85, x1=.75, y1=2.75); PI2 = PI / 2
+AMB = os.environ.get("AMB", ""); CLARO = AMB in ("dia", "nievedia")
 s = empieza(); P = lambda n: imagen(f"{PIN}/{n}.png"); capa = lambda n: PARTE.__setitem__(0, n); EMI = {}
 u = lambda a, b: a + (b - a) * rnd.random()
 
@@ -32,6 +34,8 @@ def tubo(pts, r, m, padre=None):
 
 
 def bruma(z, color, alfa, y0, alto, ancho=80, x=0):      # velo de niebla: más denso abajo
+    if CLARO: color = [int(v + (w - v) * .78) for v, w in zip(((color >> 16) & 255, (color >> 8) & 255, color & 255), (168, 192, 220))]; color = color[0] << 16 | color[1] << 8 | color[2]
+    elif AMB == "dorado": color = [int(v + (w - v) * .7) for v, w in zip(((color >> 16) & 255, (color >> 8) & 255, color & 255), (244, 150, 120))]; color = color[0] << 16 | color[1] << 8 | color[2]
     m = bpy.data.materials.new("bruma"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); o = t.nodes.new("ShaderNodeOutputMaterial"); mx = t.nodes.new("ShaderNodeMixShader"); e = t.nodes.new("ShaderNodeEmission"); tr = t.nodes.new("ShaderNodeBsdfTransparent"); e.inputs[0].default_value = lin(color); tc = t.nodes.new("ShaderNodeTexCoord"); se = t.nodes.new("ShaderNodeSeparateXYZ"); mr = t.nodes.new("ShaderNodeMapRange"); mr.interpolation_type = "SMOOTHSTEP"
     n = t.nodes.new("ShaderNodeTexNoise"); mp = t.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (.12, .5, 1); mp.inputs["Location"].default_value = (z, z * .7, 0); n.inputs["Detail"].default_value = 5; mu = t.nodes.new("ShaderNodeMath"); mu.operation = "MULTIPLY"; ad = t.nodes.new("ShaderNodeMath"); ad.operation = "ADD"; ad.inputs[1].default_value = .3
     L = t.links.new; L(tc.outputs["Object"], se.inputs[0]); L(se.outputs[1], mr.inputs[0]); mr.inputs["From Min"].default_value = -alto / 2; mr.inputs["From Max"].default_value = alto / 2; mr.inputs["To Min"].default_value = alfa; mr.inputs["To Max"].default_value = 0; L(tc.outputs["Object"], mp.inputs[0]); L(mp.outputs[0], n.inputs["Vector"]); L(n.outputs[0], ad.inputs[0]); L(ad.outputs[0], mu.inputs[0]); L(mr.outputs[0], mu.inputs[1]); L(mu.outputs[0], mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(e.outputs[0], mx.inputs[2]); L(mx.outputs[0], o.inputs[0])
@@ -42,7 +46,7 @@ def bruma(z, color, alfa, y0, alto, ancho=80, x=0):      # velo de niebla: más 
 capa("lejos")
 pon(None, plano(200, 160), mat(0x2a2830, "asfalto"), 0, 0, -78, -PI2)
 def edificio(x, z, w, h, hz):
-    c = [int(a + (b - a) * hz) for a, b in zip((20, 20, 34), (118, 62, 46))]; m = mat(c[0] << 16 | c[1] << 8 | c[2], "hormigon", escala=.12); o = pon(None, caja(w, h, 2.5, .03), m, x, h / 2, z, 0, u(-.2, .2), u(-.03, .03))
+    c = [int(a + (b - a) * hz) for a, b in zip((20, 20, 34), (118, 62, 46))]; c = [int(v + (w - v) * .62) for v, w in zip(c, (150, 164, 186))] if CLARO else [int(v + (w - v) * .4) for v, w in zip(c, (170, 104, 112))] if AMB == "dorado" else c; m = mat(c[0] << 16 | c[1] << 8 | c[2], "hormigon", escala=.12); o = pon(None, caja(w, h, 2.5, .03), m, x, h / 2, z, 0, u(-.2, .2), u(-.03, .03))
     for i in range(rnd.randint(2, 4)): pon(None, caja(w * u(.2, .5), h * u(.08, .3), 2.2, .03), m, x + u(-.35, .35) * w, h + h * u(.0, .08), z, 0, 0, u(-.35, .35))
     nx, ny = max(2, int(w / .42)), max(2, int(h / .55))
     for i in range(nx):
@@ -59,7 +63,7 @@ for z, c, a, al in ((-30, 0x3a2430, .30, 7), (-40, 0x6a3a30, .40, 9), (-52, 0x9a
 
 # ================= MEDIO: suelo, muro, calle y letreros =================
 capa("medio")
-pon(None, plano(90, 62), mat(0x2f2f38, "asfalto"), 0, 0, 7, -PI2)
+pon(None, plano(90, 62), mat(0x77747a if CLARO else 0x4c454c if AMB == "dorado" else 0x2f2f38, "asfalto"), 0, 0, 7, -PI2)
 for i in range(11): pon(None, plano(.9, .13), mat(0xb9a468, "hormigon", escala=2), -6.4 + i * 1.6, .006, 5.3, -PI2, 0, u(-.02, .02))
 pon(None, caja(46, .14, .34, .03), mat(0x6e6b74, "hormigon"), 14, .05, 4.6 - 1.0) if False else None
 for i in range(90): r = .03 + rnd.random() ** 2 * .15; x, z = u(-5.5, 6), u(-8, 9); (pon(None, piedra(r, i % 9), mat([0x57525c, 0x6a5f62, 0x45414c][i % 3], "hormigon"), x, r * .4, z, u(0, 3), u(0, 3), 0) if not (-1.6 < x < 1.1 and 1.2 < z < 4) or r < .06 else None)
@@ -193,7 +197,18 @@ pon(None, caja(w, .17, .15, .02), mat(0x34383f, "metal"), cx, .085, .03); foto_p
 pon(None, caja(.52, .17, .04, .015), mat(0x24262c, "metal"), -.05, 1.16, .06); pon(None, caja(.42, .085, .02, .005), brilla(0xffb050, 2.6), -.05, 1.16, .078); [pon(None, caja(.10, .22, .05, .015), mat(0x8a8a94, "acero"), a, .60, .07) for a in (-.62, .52)]
 
 # ================= luces generales =================
-ambiente(0x35507c, .34)
+s.view_settings.exposure = {"dia": .75, "nievedia": .25, "dorado": .4}.get(AMB, 0)
+FM = .34
+if CLARO: FM = .85; ambiente(0xa8c8f0 if AMB == "dia" else 0xc4d0e4, FM)
+elif AMB == "dorado": FM = .55; ambiente(0xb088a8, FM)
+elif AMB == "nieve": FM = .55; ambiente(0x4a68a0, FM)
+else: ambiente(0x35507c, FM)
+if AMB == "dia": luz("sol", 0xfff0d4, 9, (-5, 9, 7), (0, 0, 0), .03); luz("sol", 0xfff0d4, 7, (-5, 9, 7), (0, 0, 0), .03, grupo_="lejos")
+elif AMB == "nievedia": luz("sol", 0xeaf0ff, 1.7, (-4, 9, 7), (0, 0, 0), .5); luz("sol", 0xeaf0ff, 5, (-4, 9, 7), (0, 0, 0), .5, grupo_="lejos")
+elif AMB == "dorado": luz("sol", 0xff9a5c, 5.2, (-9, 3.4, 6), (0, 0, 0), .03); luz("sol", 0xff9a6c, 3.5, (-9, 3.4, 6), (0, 0, 0), .03, grupo_="lejos"); luz("panel", 0xff9ac0, 700, (-7, 6, 8), (-1, 0, 0), 6)
+if AMB and AMB != "nieve":      # sin luna ni farolas de noche
+    luz_ = luz
+    def luz(tipo, color, w, *a, **k): return luz_(tipo, color, w * (.12 if CLARO else .4), *a, **k)
 luz("sol", 0x7fb0ff, 1.5, (-7, 10, -6), (0, 0, 0), .06)                                           # luna, por detrás
 luz("panel", 0x4a78d0, 1100, (-7, 7, 9), (-1, 0, 0), 6)                                            # relleno frío
 luz("foco", 0xffbe78, 3000, (-1.0, 3.2, 1.35), (.0, 0, 2.5), .12, 2.0)                        # farola de la puerta
@@ -210,6 +225,17 @@ if "medidas" in QUE:
     a, b = px(PUERTA["x0"], PUERTA["y1"], 0), px(PUERTA["x1"], 0, 0)
     J = dict(cola=[Q(-1.62 - i * .27, 2.3 - i * 1.6) for i in range(9)], marca=Q(-.2, 2.5), umbral=Q(-.05, .2), dentro=Q(-.05, -1.8), portero=Q(1.62, 1.5), porteroBase=px(1.62, .82, 1.5), fuego=Q(*BID), fuegoTop=px(BID[0], .86, BID[1]), puerta=[*a, *b], zombis=[Q(-4.4, -10), Q(-3.4, -14), Q(-5.6, -16), Q(-7, -19)], farola=px(-1.0, 3.22, 1.2), sirena=px(.90, 3.15, .3), lampara=px(1.62, 2.95, 2.1))
     json.dump(J, open(f"{SAL}/medidas.json", "w"), indent=1); print(json.dumps(J))
+if AMB.startswith("nieve"):      # nieve en todo lo que mira hacia arriba, con el borde irregular
+    for m in list(bpy.data.materials):
+        t = m.node_tree if m.use_nodes else None; b = t and t.nodes.get("Principled BSDF")
+        if not b: continue
+        ge = t.nodes.new("ShaderNodeNewGeometry"); sp = t.nodes.new("ShaderNodeSeparateXYZ"); no = t.nodes.new("ShaderNodeTexNoise"); no.inputs["Scale"].default_value = 1.3; no.inputs["Detail"].default_value = 6; ad = t.nodes.new("ShaderNodeMath"); ad.operation = "MULTIPLY_ADD"; mr = t.nodes.new("ShaderNodeMapRange"); mr.interpolation_type = "SMOOTHSTEP"; L = t.links.new
+        L(ge.outputs["Normal"], sp.inputs[0]); L(ge.outputs["Position"], no.inputs["Vector"]); L(no.outputs[0], ad.inputs[0]); ad.inputs[1].default_value = .9; L(sp.outputs[2], ad.inputs[2]); L(ad.outputs[0], mr.inputs["Value"]); mr.inputs["From Min"].default_value = 1.18; mr.inputs["From Max"].default_value = 1.42
+        for n, v in (("Base Color", ((.46, .54, .74, 1) if AMB == "nieve" else (.74, .79, .90, 1))), ("Roughness", .75)):
+            I = b.inputs[n]; mx = t.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA" if n == "Base Color" else "FLOAT"; k = (6, 7, 2) if n == "Base Color" else (2, 3, 0); L(mr.outputs["Result"], mx.inputs[0])
+            if I.links: L(I.links[0].from_socket, mx.inputs[k[0]])
+            else: mx.inputs[k[0]].default_value = I.default_value
+            mx.inputs[k[1]].default_value = v; L(mx.outputs[k[2]], I)
 for q in QUE:
     if q == "medidas": continue
     t0 = time.time(); c, lz = (q.split(":") + ["base"])[:2]
@@ -222,7 +248,7 @@ for q in QUE:
             if o.type == "CURVE" or o.type == "FONT": ms = {m.name for m in o.data.materials if m}; o.hide_render = o.hide_render or bool(ms & set(EMI[g])) and g != lz
     for o in s.objects:
         if o.type == "LIGHT": g = o["grupo"]; o.hide_render = (g == "lejos") != (c == "lejos") if lz == "base" and g in ("base", "lejos") else g != lz
-    s.world.node_tree.nodes["Background"].inputs[1].default_value = .34 if lz == "base" else 0
+    s.world.node_tree.nodes["Background"].inputs[1].default_value = FM if lz == "base" else 0
     for g, D in EMI.items():
         for n, k in D.items(): bpy.data.materials[n].node_tree.nodes["Emission"].inputs[1].default_value = k if g == lz else 0
     f = f"{SAL}/{c}{'' if lz == 'base' else '_' + lz}.png"

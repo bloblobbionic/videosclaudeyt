@@ -65,6 +65,9 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 - **Quien se queda fuera** se va de 10 maneras que se van turnando: catapulta, trampilla, bota gigante, guante con muelle, OVNI, perro, globos, bola de pinchos, nube de lluvia y zombis. Los mordidos, además, en jaula o andando con los suyos.
 - **Quien entra** sale dentro del refugio, en el comedor, el dormitorio o la fiesta, con otras personas que han entrado antes y su @. **Quien va a currar** sale trabajando: cocina, muralla, huerto o letrinas.
 - En modo exprés solo salen las tres salidas más rápidas, y el interior únicamente para quien ha regalado algo.
+- **La hora** sigue a la horda: amanece al pasar la noche, luego es de día, atardece y se hace de noche justo antes de que lleguen los zombis.
+- **El tiempo** cambia cada día, sin repetirse: despejado, lluvia, niebla o nieve. El portero lo comenta.
+- **Sucesos sorpresa**, uno cada 3 minutos más o menos (cada 6 en modo exprés), siempre entre turnos y de unos 6 segundos: se escapa la gallina (la persigue alguien que ha entrado, con su @), un paquete en paracaídas, el vendedor zombi, el zombi bailarín y, cuando oscurece, un apagón. Algunos dan un poco de comida o defensa. En el panel puedes lanzarlos, cambiar el tiempo o quitar los sucesos. Para otra frecuencia, añade `"sorpresas_cada_min": 5` en `config.json`; las frases están en `frases.json`, en `sorpresas` y `clima`.
 - Los letreros del interior están en `frases.json`, en `salas` (`{n}` es cuánta gente hay). Qué sala toca a cada puesto está en `SALAS`, en `juego.py`.
 
 ## Cambiar cosas
@@ -73,7 +76,7 @@ Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1` (lo normal es 0.16; 0 la quita). Baja sola mientras alguien habla
 - Si el PC va justo, la escena se aligera sola (quita reflejos y luces por persona). Para forzarlo: `http://127.0.0.1:8024/?ligero`
-- `arte/`: decorado y personajes originales, hechos con Blender (gratis; `pip install bpy`). Orden: `pintura.py` (carteles y cielo), `decorado.py` (capas y luces), `personajes.py` (piezas de cada muñeco; `gente.py` dice cómo es cada uno y `piezas.py` tiene las telas, costuras y peinados), `fuego.py`, `salas.py` (habitaciones), `trastos.py` (OVNI, bota, perro…), `empaquetar.py` y `empaquetar_extra.py` (lo dejan todo en `web/arte`). Cada archivo explica arriba cómo se usa. No hacen falta para emitir.
+- `arte/`: decorado y personajes originales, hechos con Blender (gratis; `pip install bpy`). Orden: `pintura.py` (carteles y cielo), `decorado.py` (capas y luces), `personajes.py` (piezas de cada muñeco; `gente.py` dice cómo es cada uno y `piezas.py` tiene las telas, costuras y peinados), `fuego.py`, `salas.py` (habitaciones), `trastos.py` (OVNI, bota, perro…), `cielos.py` (los demás cielos), `empaquetar.py`, `empaquetar_extra.py` y `empaquetar_ambientes.py` (lo dejan todo en `web/arte`). Cada archivo explica arriba cómo se usa. No hacen falta para emitir.
 
 ## Arreglar fallos desde el panel
 | Qué pasa | Botón |

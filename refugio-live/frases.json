@@ -169,6 +169,18 @@
  "noche_mal": ["¡Han entrado! ¡Necesitamos más defensas!", "Hemos perdido gente. ¡Que venga alguien con martillo!", "¡La valla ha caído! ¡Quiero manitas en la cola!", "Mala noche. ¡Hacen falta brazos!"],
  "caido": ["El refugio ha caído. Volvemos a empezar. ¡Día uno!", "Se acabó. Pero el bigote sigue. ¡Día uno!", "No ha quedado ni el felpudo. ¡Otra vez, desde el día uno!"],
  "llamada": ["¿Nadie más? ¡Comenta lo que quieras y te atiendo!", "¡Eh, tú, el del móvil! ¡Escribe por qué te dejo entrar!", "La cola se mueve. ¡Escribe tu motivo y te atiendo!", "Estoy de buen humor. ¡Aprovecha y escribe tu motivo!", "¿Quién quiere pasar? ¡Comenta y te pones en la cola!", "Me aburro. ¡Contadme una buena excusa!", "¡Convencedme! Escribid lo que sea y os contesto."],
+ "clima": {
+  "lluvia": ["¡Está diluviando! ¡El que tenga paraguas, que comparta!", "¡Qué chaparrón! ¡Hasta los zombis van con chubasquero!", "Llueve. Bien, así se duchan algunos."],
+  "niebla": ["¿Quién ha puesto tanta niebla? ¡No veo ni mi bigote!", "¡Vaya niebla! ¡Hablad alto, que no os veo!", "Con esta niebla no sé si atiendo a una persona o a una farola."],
+  "nieve": ["¡Está nevando! ¡Prohibido tirarme bolas!", "¡Nieve! Se me ha congelado el bigote.", "¡Qué frío! ¡El que traiga caldo, entra el primero!"]
+ },
+ "sorpresas": {
+  "apagon": {"titulo": "¡APAGÓN!", "frases": [["¿Quién ha enchufado la freidora? ¡Que nadie se mueva!", "¡Eh! ¡Tú no estabas en la cola! ¡Fuera!"], ["¡Se ha ido la luz! Tranquilos, tengo linterna.", "¡Ah! ¡Un zombi! ¡Y encima se ha colado!"], ["¡Los plomos! ¡Ya decía yo que tanta luz era mucho lujo!", "¡Te he visto! ¡A la cola, como todo el mundo!"]]},
+  "gallina": {"titulo": "¡SE ESCAPA LA GALLINA!", "suma": {"comida": 4}, "frases": [["¡La gallina! ¡Que se escapa la gallina!", "¡Ahora le persigue ella! ¡Corre, corre!"], ["¡Cerrad la puerta! ¡Que se va la cena!", "Gallina, uno. Refugio, cero."], ["¡Otra vez la gallina! ¡Cogedla!", "Bueno, por lo menos ha dejado un huevo."]]},
+  "paquete": {"titulo": "¡PAQUETE DEL CIELO!", "suma": {"comida": 8, "defensa": 8}, "frases": [["¡Cae algo del cielo! ¡Apartaos!", "¡Latas y martillos! ¡Gracias, señor del avión!"], ["¿Eso es un paracaídas? ¡Cuidado con las cabezas!", "¡Atún! ¡Hoy se cena en este refugio!"], ["¡Mirad arriba! ¡Alguien ha pedido a domicilio!", "¡Todo para dentro! Y nada de propina."]]},
+  "vendedor": {"titulo": "¡EL VENDEDOR RARO!", "frases": [["¡Oferta! ¡Paraguas con un solo agujero!", "¡Me lo quedo! Lo pongo en la muralla.", {"defensa": 6}], ["¡Vendo calcetines! ¡Casi no están mordidos!", "¡Que no quiero calcetines! ¡Circula!"], ["¡Vendo atún fresco! ¡De antes del apocalipsis!", "Trae, trae. Aquí se come de todo.", {"comida": 6}], ["¡Crema para la cara! ¡Miren qué bien me va!", "Ya lo veo, ya. ¡Siguiente!"], ["¡Cambio este cráneo por un abrazo!", "Ni loco. ¡Y no me mires así!"]]},
+  "bailon": {"titulo": "¡ZOMBI BAILARÍN!", "frases": [["¡Eh, tú! ¡Aquí no se puede…! Oye, qué ritmo.", "Venga, una canción más y te vas."], ["¡Zombi! ¡Todos quietos! Espera… ¿está bailando?", "Baila mejor que yo. ¡Qué rabia!"], ["¿Quién ha traído la música?", "¡Fuera! Pero deja la radio."]]}
+ },
  "avisos": {
   "avanza": ["¡{u} avanza {n}!", "¡Paso a {u}! Avanza {n}.", "¡{u} adelanta {n}!", "¡Abrid hueco! {u} sube {n}.", "¡Vaya salto de {u}! {n}."],
   "avanzan": ["¡{u} y {n} más adelantan puestos!", "¡{u} y {n} más avanzan!", "¡Se mueve la cola! {u} y {n} más."],

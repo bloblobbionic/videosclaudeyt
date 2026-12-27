@@ -5,7 +5,7 @@ import asyncio, http.client, json, os, random, re, socket, subprocess, sys, time
 from pathlib import Path
 from aiohttp import web, WSMsgType
 from cerebro import Cerebro
-from juego import Juego, AQUI, vale, CONTROL
+from juego import CLIMAS, SORPRESAS, Juego, AQUI, vale, CONTROL
 from lector import Lector
 from voz import Voz, descarga, faltan
 
@@ -25,7 +25,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "26-dic-20"
+VERSION = "26-dic-21"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -79,7 +79,7 @@ class Directo:
         self.j = Juego(CFG, AQUI / ("estado-demo.json" if DEMO else "estado.json")); self.voz = Voz(); self.voz.conf = CFG.get("voz") or self.voz.conf; self.ws = set()
         self.pausa = False; self.salta = asyncio.Event(); self.con = "demo" if DEMO else "desconectado"; self.log = []
         self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan, self.saludar = {}, []; self.sin_saludar = 0; self.lector = Lector(self); self.hambre = self.alerta = False
-        self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False
+        self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False; self.t_sor = time.time() + random.uniform(80, 130); self.pide_sor = self.sor = None; self.dicho_clima = self.j.r.get("clima", "")
         if DEMO: self.j.cola, self.j.saldo, self.j.likes, self.j.turnos = [], {}, 0, 0; self.j.pagados = set()
         self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.ia = Cerebro(self.nota, CFG["puerto"] + 100)
 
@@ -321,6 +321,30 @@ class Directo:
         await self.manda({"t": "noche", **n, "voz": a, "voz2": b}); await self.espera(max(5.2, a["dur"] + 2.2)); await self.estado(); await self.espera(b["dur"] + 1.2)
         if n["record"]: self.apunta("record", "¡NUEVO RÉCORD!", f"Llegamos al día {n['dia']}")
 
+    async def monta(self, n=""):
+        s = self.j.sorpresa(n); ini, seg, resto = SORPRESAS[s["n"]]; a = await self.di(s["frase"], *(("gente", "vendedor") if s["n"] == "vendedor" else ())); b = await self.di(s["frase2"]); seg = max(seg, ini + a["dur"] + .25); dura = max(seg + resto, seg + b["dur"] + .35)
+        return {"t": "sorpresa", **s, "voz": a, "voz2": b, "t1": ini, "t2": round(seg, 2), "dura": round(dura, 2)}
+
+    async def sorpresa(self, m):
+        """suceso sorpresa entre turnos: unos segundos, con dos frases"""
+        self.sor = None; self.t_sor = time.time() + m["dura"] + random.uniform(.8, 1.25) * CFG.get("sorpresas_cada_min", 3) * 60 * (2 if self.expres else 1)
+        self.j.sumar(**m["suma"]); await self.manda(m); await self.espera(m["dura"]); await self.estado()
+
+    def toca_sorpresa(self):
+        """las voces se preparan durante un turno y el suceso sale después: así no hay silencio antes. Nunca en el turno previo a la horda"""
+        if not CFG.get("sorpresas", True) or time.time() < self.t_sor or self.regalos or self.j.turnos >= CFG["turnos_por_noche"] - 1: return None
+        if self.sor and self.sor.done():
+            m = None if self.sor.cancelled() or self.sor.exception() else self.sor.result()
+            if m and (m["n"] != "apagon" or self.j.hora() in ("tarde", "noche")): return m
+            self.sor = None                                            # ya ha amanecido: el apagón no pega, se prepara otro
+        if not self.sor: self.sor = asyncio.create_task(self.monta())
+        return None
+
+    async def tiempo(self):
+        """el portero comenta el tiempo del día nuevo (los días despejados y en exprés, no)"""
+        self.dicho_clima = c = self.j.r.get("clima", ""); F = self.j.F["clima"].get(c)
+        if F and not self.expres: v = await self.di(self.j.saca("cl" + c, F)); await self.manda({"t": "tiempo", "voz": v}); await self.espera(v["dur"] + .5)
+
     async def bucle(self):
         solos = 0
         while True:
@@ -329,6 +353,9 @@ class Directo:
                 self.salta.clear(); await self.da_avisos()
                 if self.arrasan: k, u = self.arrasan.pop(0); await (self.rescate if k == "galaxia" else self.arrasa)(u); continue
                 if self.j.toca_noche(): await self.noche(); continue
+                if self.pide_sor is not None: n, self.pide_sor = self.pide_sor, None; await self.sorpresa(await self.monta(n)); continue
+                if self.dicho_clima != self.j.r.get("clima", ""): await self.tiempo(); continue
+                if m := self.toca_sorpresa(): await self.sorpresa(m); continue
                 if self.j.cola: solos = 0
                 else:
                     solos += 1
@@ -441,6 +468,12 @@ class Directo:
             CFG["ia"] = not CFG.get("ia", True); (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); return "IA activada: el portero piensa cada respuesta" if CFG["ia"] else "IA apagada: contestan las frases de siempre"
         if k == "expres":
             CFG["expres"] = not self.expres; (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); return "Modo exprés activado: se nota desde el próximo turno" if self.expres else "Modo exprés desactivado: vuelven los turnos normales"
+        if k == "sorpresa":
+            n = str(c.get("que", "")); self.pide_sor = n if n in SORPRESAS else ""; return "Suceso sorpresa en cuanto acabe el turno"
+        if k == "sorpresas":
+            CFG["sorpresas"] = not CFG.get("sorpresas", True); (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); return "Sucesos sorpresa activados: uno cada pocos minutos" if CFG["sorpresas"] else "Sucesos sorpresa desactivados"
+        if k == "clima":
+            n = str(c.get("que", "")); j.r["clima"] = n if n in CLIMAS else "despejado"; self.dicho_clima = j.r["clima"]; j.guardar(); await self.estado(); return "Tiempo cambiado. Con el próximo día vuelve a cambiar solo"
         if k == "despensa": j.r.update(comida=max(80, j.r["comida"]), defensa=max(80, j.r["defensa"])); j.guardar(); return "Comida y defensa al 80 % o más"
         if k == "callar_avisos": n = len(self.otros) + len(self.avances) + len(self.saludar); self.otros.clear(); self.avances.clear(); self.saludar.clear(); return f"{n} avisos borrados. Los regalos grandes siguen pendientes"
         if k == "perdonar": n = len(j.r["vetados"]); j.r["vetados"] = []; j.guardar(); return f"{n} personas pueden volver a entrar"
@@ -527,7 +560,7 @@ async def demo(d):
         if n % 11 == 0: u = f"demo_{random.choice(N)[5:]}{n}"; await d.comparte(u, u, "")
 
 
-ARREGLOS = {"expres", "ia", "reconectar", "recargar", "abrir", "voces", "probar_voz", "vaciar", "quitar_jefe", "despensa", "callar_avisos", "perdonar", "reiniciar", "meter", "primero", "dar", "sacar", "vetar"}
+ARREGLOS = {"sorpresa", "sorpresas", "clima", "expres", "ia", "reconectar", "recargar", "abrir", "voces", "probar_voz", "vaciar", "quitar_jefe", "despensa", "callar_avisos", "perdonar", "reiniciar", "meter", "primero", "dar", "sacar", "vetar"}
 
 
 def app(d):
@@ -563,7 +596,7 @@ def app(d):
                     try: d.avisa(await d.arregla(k, c))
                     except Exception as e: d.nota(f"[panel] {k}: {type(e).__name__} {str(e)[:120]}"); d.avisa("No ha funcionado. Copia el informe y mándamelo")
                 if k != "ver": await d.estado()
-                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "salud": d.salud(), "dice": d.dice[1] if time.time() - d.dice[0] < 7 else "", "vetados": len(d.j.r["vetados"]), "jefes": [q["user"] for q in d.j.r["jefes"]], "menu": CFG.get("menu_tiktok", False), "expres": d.expres, "ia": CFG.get("ia", True), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
+                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "salud": d.salud(), "dice": d.dice[1] if time.time() - d.dice[0] < 7 else "", "vetados": len(d.j.r["vetados"]), "jefes": [q["user"] for q in d.j.r["jefes"]], "menu": CFG.get("menu_tiktok", False), "expres": d.expres, "sorpresas": CFG.get("sorpresas", True), "ia": CFG.get("ia", True), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
         finally: d.ws.discard(w)
         return w
 

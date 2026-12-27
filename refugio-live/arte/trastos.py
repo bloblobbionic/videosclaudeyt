@@ -1,5 +1,5 @@
 """python trastos.py <salida> <cuáles…>: los trastos de las escenas (243 px por metro, como los personajes). Cada uno sale en <salida>/<nombre>.png
-bota ovni ovniluz perro0…perro5 globos bola guante muelle nube jaula gallina0 gallina1 martillo cucharon regadera fregona tapa agujero"""
+bota ovni ovniluz perro0…perro5 globos bola guante muelle nube jaula gallina0 gallina1 martillo cucharon regadera fregona tapa caja cajab paquete lata radio carro huevo"""
 import sys, os, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from piezas import *; import comun
 SAL = sys.argv[1]; Q = sys.argv[2:]; os.makedirs(SAL, exist_ok=True); MU = int(os.environ.get("MU", 48)); PM = 243.5; ESC = float(os.environ.get("ESCALA", 1))
@@ -94,10 +94,51 @@ def cucharon(g): pon(g, cil(.02, .025, .78, 14), mat(0xb8763c, "madera"), 0, .39
 def fregona(g): pon(g, cil(.024, .024, 1.05, 14), mat(0xd22f2a, "liso", .4), 0, .62, 0); pon(g, cil(.05, .09, .12, 20), mat(0x2f8fe0, "liso", .4), 0, .14, 0); [pon(g, tubo([(sin(a) * .05, .10, cos(a) * .05), (sin(a) * .13, .03, cos(a) * .13), (sin(a) * .16, -.10, cos(a) * .16)], .024), mat(0xf4ead8, "tela")) for a in (i * PI / 8 for i in range(16))]
 def regadera(g):
     m = mat(0x2fa07a, "liso", .3, .15); pon(g, cil(.17, .20, .34, 32), m, 0, .19, 0); pon(g, tubo([(-.14, .12, 0), (-.34, .26, 0), (-.46, .42, 0)], .035), m); pon(g, cil(.09, .04, .09, 24), mat(0xc4c8d4, "acero"), -.49, .46, 0, 0, 0, .75); pon(g, tubo([(-.02, .36, 0), (.12, .52, 0), (.28, .40, 0), (.19, .12, 0)], .026), m)
+def cajon(g, abierta=0, y=0):      # el paquete que cae del cielo
+    q = grupo(g, 0, y, 0); m = mat(0xb8803f, "madera"); o = mat(0x8a5a2c, "madera"); pon(q, bloque(1.0, .78, .8, .03), m, 0, .39, 0)
+    for l in (-1, 1): pon(q, bloque(.13, .84, .86, .02), o, l * .46, .41, 0); pon(q, bloque(1.06, .12, .06, .02), o, 0, .41 + l * .34, .42)
+    pon(q, bloque(1.30, .10, .05, .02), o, 0, .41, .43, 0, 0, .62); pon(q, cil(.20, .20, .03, 32), mat(0xf4ead8, "liso", .4), 0, .41, .47, PI / 2); r = mat(0xd3202a, "liso", .4); pon(q, bloque(.25, .08, .03, .01), r, 0, .41, .49); pon(q, bloque(.08, .25, .03, .01), r, 0, .41, .49)
+    if not abierta: pon(q, bloque(1.10, .10, .90, .03), o, 0, .83, 0); return
+    pon(q, bloque(1.10, .09, .90, .03), o, .62, .60, -.10, 0, 0, -1.25); pon(q, bloque(.84, .05, .66, .01), mat(0x2a1a10), 0, .79, 0)
+    for i in range(8): x = -.32 + (i % 4) * .21; z = -.14 + (i // 4) * .28; pon(q, cil(.09, .09, .24, 24, .01), mat([0xc8402c, 0xe0a030, 0x4a8a58, 0x3a6aa0][i % 4], "liso", .35, .1), x, .88 + (i * 7 % 3) * .04, z); pon(q, cil(.092, .092, .02, 24, .004), mat(0xc4c8d4, "acero"), x, 1.0 + (i * 7 % 3) * .04, z)
+    pon(q, bloque(.12, .5, .12, .05), mat(0xd8a050, "tela"), .30, 1.05, .16, 0, 0, -.35); pon(q, tubo([(-.36, .95, .2), (-.42, 1.15, .2), (-.36, 1.28, .22)], .03), mat(0xd22f2a, "liso"))
+
+
+def paquete(g):      # con su paracaídas
+    cajon(g); k = 10; R = 1.15; L = []
+    for i in range(k):
+        a0, a1 = 2 * PI * i / k, 2 * PI * (i + 1) / k; c = mat([0xe8323f, 0xf6ecd8][i % 2], "tela", .7)
+        def f(bm, a0=a0, a1=a1):
+            V = [[bm.verts.new((R * sin(a0 + (a1 - a0) * u / 6) * sin(t * PI / 2 / 9 * 1.06) * (1 - .05 * math.sin(PI * u / 6) * (t / 9)), R * .85 * cos(t * PI / 2 / 9 * 1.06), R * cos(a0 + (a1 - a0) * u / 6) * sin(t * PI / 2 / 9 * 1.06))) for u in range(7)] for t in range(1, 10)]
+            for p, q in zip(V, V[1:]):
+                for u in range(6): bm.faces.new((p[u], p[u + 1], q[u + 1], q[u]))
+        o = pon(g, comun._hace(("para", i), f), c, 0, 2.25, 0); d = o.modifiers.new("g", "SOLIDIFY"); d.thickness = .02; L.append((R * sin(a0) * .99, 2.15, R * cos(a0) * .99))
+    for x, y, z in L: pon(g, tubo([(x, y, z), (x * .36, .86, z * .32)], .009), mat(0xe8e0d0, "tela"))
+
+
+def lata(g): pon(g, cil(.17, .17, .46, 32, .012), mat(0xd3322c, "liso", .3, .05), 0, .24, 0); pon(g, cil(.173, .173, .16, 32, 0), mat(0xf6ecd8, "liso", .4), 0, .24, 0); [pon(g, cil(.178, .178, .025, 32, .006), mat(0xc4c8d4, "acero", .2), 0, y, 0) for y in (.02, .46)]
+
+
+def radio(g):      # el radiocasete del zombi
+    pon(g, bloque(1.0, .56, .28, .05), mat(0x2c2f3c, "liso", .3, .1), 0, .30, 0); pon(g, tubo([(-.42, .56, 0), (-.40, .74, 0), (.40, .74, 0), (.42, .56, 0)], .03), mat(0xc4c8d4, "acero", .25))
+    for l in (-1, 1): pon(g, toro(.17, .025, 32, 10), mat(0xff4ac0, "brilla", fuerza=2.5), l * .30, .27, .145); pon(g, cil(.165, .165, .03, 32), mat(0x101014), l * .30, .27, .14, PI / 2); pon(g, bola(.07), mat(0xe8c84a, "acero", .25), l * .30, .27, .15, s=(1, 1, .5))
+    pon(g, bloque(.20, .14, .03, .01), mat(0x5fe0ff, "brilla", fuerza=2), 0, .24, .145); [pon(g, bloque(.05, .03 + .03 * (i * 5 % 4), .02, .004), mat([0x7dffb0, 0xffd23f, 0xff5fa2][i % 3], "brilla", fuerza=4), -.14 + i * .07, .42, .145) for i in range(5)]
+
+
+def carro(g):      # el puesto del vendedor
+    m = mat(0x8a3fa0, "madera"); o = mat(0xe0b040, "liso", .35); pon(g, bloque(1.7, .62, .8, .04), m, 0, .72, 0); [pon(g, bloque(1.78, .07, .88, .02), o, 0, y, 0) for y in (.43, 1.04)]
+    for l in (-1, 1): q = l * .52; pon(g, toro(.30, .045, 36, 10), mat(0x5a3820, "madera"), q, .33, .44); [pon(g, bloque(.56, .04, .04, .01), mat(0xb07a44, "madera"), q, .33, .44, 0, 0, i * PI / 4) for i in range(4)]; pon(g, bola(.06), o, q, .33, .48); pon(g, cil(.035, .035, 1.35, 14), mat(0x5a3820, "madera"), l * .80, 1.7, .3)
+    for i in range(8): pon(g, bloque(.225, .06, .95, .015), mat([0xf6ecd8, 0x8a3fa0][i % 2], "tela"), -.80 + i * .228, 2.40, .12, .16); pon(g, bola(.112, 16), mat([0xf6ecd8, 0x8a3fa0][i % 2], "tela"), -.80 + i * .228, 2.29, .60, s=(1, .8, .2))
+    pon(g, torno([(.10, 0), (.16, .10), (.15, .26), (.06, .33), (.07, .42), (0, .42)]), mat(0x5fd07a, "liso", .1, 0), -.62, 1.08, .1); pon(g, bola(.17), mat(0xf0e8d8, "liso", .3), -.18, 1.24, .05); [pon(g, bola(.045), mat(0x15101c), -.18 + l * .07, 1.27, .19) for l in (-1, 1)]; pon(g, cil(.09, .09, .26, 24), mat(0xc8402c, "liso", .3), .16, 1.20, .1); pon(g, bloque(.30, .22, .22, .04), mat(0x2f8fe0, "liso", .3), .52, 1.18, .1); pon(g, tubo([(.52, 1.28, .1), (.66, 1.55, .1)], .012), mat(0xc4c8d4, "acero"))
+    pon(g, bloque(1.0, .34, .04, .02), mat(0xf6ecd8, "liso", .4), 0, .73, .43); c = bpy.data.curves.new("n", "FONT"); c.body = "OFERTÓN"; c.font = bpy.data.fonts.load(FT); c.size = .23; c.align_x = c.align_y = "CENTER"; c.extrude = .006; t = bpy.data.objects.new("t", c); bpy.context.scene.collection.objects.link(t); t.parent = g; t.location = (0, .73, .46); c.materials.append(mat(0xb3201c, "liso"))
+
+
+def huevo(g): pon(g, torno([(0, 0), (.12, .04), (.17, .16), (.13, .32), (0, .42)]), mat(0xf6e2c0, "liso", .3, 0), 0, 0, 0)
+CUAL.update(caja=cajon, cajab=lambda g: cajon(g, 1), paquete=paquete, lata=lata, radio=radio, carro=carro, huevo=huevo)
 CUAL.update(martillo=martillo, cucharon=cucharon, fregona=fregona, regadera=regadera, tapa=tapa)
 FT = os.environ.get("TITULO", "")
-TAM = dict(bota=(3.0, 3.1), ovni=(3.0, 2.0), globos=(1.8, 3.3), bola=(2.3, 2.3), guante=(1.7, 1.5), muelle=(2.3, 1.1), nube=(2.2, 1.4), jaula=(2.2, 2.9), perro=(2.4, 1.7), gallina=(1.2, 1.1), martillo=(.8, 1), cucharon=(.6, 1.1), fregona=(.7, 1.5), regadera=(1.2, 1.0), tapa=(2.4, 1.2))
-GIR = dict(bota=.35, globos=0, bola=0, guante=.3, muelle=.0, nube=0, ovni=0, jaula=.18, perro=.62, gallina=.3)
+TAM = dict(bota=(3.0, 3.1), ovni=(3.0, 2.0), globos=(1.8, 3.3), bola=(2.3, 2.3), guante=(1.7, 1.5), muelle=(2.3, 1.1), nube=(2.2, 1.4), jaula=(2.2, 2.9), perro=(2.4, 1.7), gallina=(1.2, 1.1), martillo=(.8, 1), cucharon=(.6, 1.1), fregona=(.7, 1.5), regadera=(1.2, 1.0), tapa=(2.4, 1.2), caja=(1.7, 1.3), cajab=(2.2, 1.7), paquete=(2.7, 3.7), lata=(.7, .8), radio=(1.4, 1.1), carro=(2.4, 2.9), huevo=(.6, .7))
+GIR = dict(bota=.35, globos=0, bola=0, guante=.3, muelle=.0, nube=0, ovni=0, jaula=.18, perro=.62, gallina=.3, caja=.35, cajab=.35, paquete=.35, carro=-.3, radio=.25)
 if __name__ == "__main__":
     for q in Q:
         t0 = time.time(); k = q.rstrip("0123456789"); s = empieza(); s.view_settings.look = "AgX - Medium High Contrast"; luces(); g = grupo(None, 0, 0, 0, .12 if k in ("ovni", "tapa") else 0, GIR.get(k, 0), 0); n = q[len(k):]
