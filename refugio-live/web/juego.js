@@ -272,7 +272,7 @@ function saleMini() {
 }
 // «¿en qué puesto voy?»: la respuesta sale un momento debajo de la cola. Dos a la vez, o tres si preguntan muchos, y entonces duran menos
 const preguntan = [];
-function bajoLaCola() { const L = $('lista'), hay = L.lastElementChild.childElementCount; $('puestos').style.top = L.offsetTop + L.offsetHeight + (Math.max(1, Math.min(4, laLista.total)) - hay) * 49 + 14 + 'px'; }
+function bajoLaCola() { const L = $('lista'), hay = L.lastElementChild.childElementCount; $('puestos').style.top = $('pista').style.top = 720 + L.offsetHeight + (Math.max(1, Math.min(4, laLista.total)) - hay) * 49 + 'px'; $('pista').className = laLista.total ? 'v' : ''; }
 function salePuesto() {
   const P = $('puestos'); if (!preguntan.length || P.childElementCount >= (preguntan.length > 2 ? 3 : 2)) return; bajoLaCola();
   const m = preguntan.shift(), d = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p'), u = document.createElement('span'), s = document.createElement('small');

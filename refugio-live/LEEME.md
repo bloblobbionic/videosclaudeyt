@@ -21,7 +21,7 @@ Si algo falla, el instalador abre `instalar-registro.txt` con el motivo.
 
 Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin sonido y al momento. Los regalos de menos de 100 monedas salen igual, pero el portero los dice con una frase corta al acabar la conversación. Los demás avisos (regalos grandes, likes, jefe, horda, comida, récord) nunca cortan una conversación: salen al terminar el turno. Sus frases están en `frases.json`, apartado `avisos`.
 
-**«¿En qué puesto voy?»** Si alguien lo pregunta en el chat (o «cuánto me falta», «cuándo me toca», «cuántos hay delante», «mi puesto»…), sale unos segundos debajo del cuadro COLA: su @, su puesto y cuántos tiene delante. No lleva voz ni para el juego, y conserva lo que ya había dicho. Si aún no estaba en la cola, se le pone. Si preguntan muchos a la vez, salen de tres en tres y duran menos. En el búnker y en el barco sale en el aviso pequeño de abajo.
+**«¿En qué puesto voy?»** Debajo del cuadro COLA hay un texto pequeño que invita a preguntarlo; se quita cuando la cola está vacía o cuando sale una respuesta. Si alguien lo pregunta en el chat (o «cuánto me falta», «cuándo me toca», «cuántos hay delante», «mi puesto»…), sale unos segundos debajo del cuadro COLA: su @, su puesto y cuántos tiene delante. No lleva voz ni para el juego, y conserva lo que ya había dicho. Si aún no estaba en la cola, se le pone. Si preguntan muchos a la vez, salen de tres en tres y duran menos. En el búnker y en el barco sale en el aviso pequeño de abajo.
 
 El portero no da las gracias por los likes ni por seguir: un seguidor nuevo, o quien llega a 100, 500, 1000, 2000… likes, solo sale en el aviso pequeño, sin voz.
 
