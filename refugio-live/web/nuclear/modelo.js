@@ -5,7 +5,7 @@ export const azar = s => { let a = 2166136261; for (const c of String(s)) a = Ma
 const C = c => c instanceof H.Color ? c : new H.Color(c), oscuro = (c, k) => C(c).clone().multiplyScalar(k), mezcla = (a, b, k) => C(a).clone().lerp(C(b), k);
 
 // ---------- formas (se guardan para no repetirlas) ----------
-const _g = new Map(); export const guarda = (k, f) => { let g = _g.get(k); if (!g) { g = f(); g.deleteAttribute('uv'); if (!g.index) { const n = g.attributes.position.count, i = new Uint32Array(n); for (let q = 0; q < n; q++) i[q] = q; g.setIndex(new H.BufferAttribute(i, 1)); } _g.set(k, g); } return g; };
+const _g = new Map(); export const guarda = (k, f) => { let g = _g.get(k); if (g) { _g.delete(k); _g.set(k, g); } else { if (_g.size > 900) for (const q of [..._g.keys()].slice(0, 200)) _g.delete(q);      /* las formas que hace mucho que no se usan se olvidan */ g = f(); g.deleteAttribute('uv'); if (!g.index) { const n = g.attributes.position.count, i = new Uint32Array(n); for (let q = 0; q < n; q++) i[q] = q; g.setIndex(new H.BufferAttribute(i, 1)); } _g.set(k, g); } return g; };
 export const bola = (r = 1, n = 24) => guarda(`b${r},${n}`, () => new H.SphereGeometry(r, n, Math.ceil(n * .7)));
 export const cap = (r, h, n = 18) => guarda(`c${r},${h},${n}`, () => new H.CapsuleGeometry(r, h, 8, n));
 export const cil = (a, b, h, n = 28) => guarda(`l${a},${b},${h},${n}`, () => torno_([[0, -h / 2], [b * .94, -h / 2], [b, -h / 2 + min(b, h) * .08], [a, h / 2 - min(a, h) * .08], [a * .94, h / 2], [0, h / 2]], n));

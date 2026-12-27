@@ -183,7 +183,7 @@ function saleMini() {
 }
 
 // ---------- multitudes y exterior ----------
-const MUTS = ['horda1', 'horda3', 'horda4', 'horda6', 'horda9'], mutante = (i, grupo, x, y, z) => { const p = muneco(MUTS[i % 5], { mutante: true }), q = copia(p); prepara(MUTS[i % 5], { mutante: true }); const a = new Actor(q, '', { cara: 'd' }).en(grupo).en_(x, y, z); a.semilla = p; return a; };
+const MUTS = ['horda1', 'horda3', 'horda4', 'horda6', 'horda9'], MOLDE = {}, molde = u => MOLDE[u] ||= muneco(u, { mutante: true }), mutante = (i, grupo, x, y, z) => new Actor(copia(molde(MUTS[i % 5])), '', { cara: 'd' }).en(grupo).en_(x, y, z);      // cinco moldes para siempre; la multitud son copias baratas
 const etiquetas = new Map(); function etiqueta(a, texto, cls = '') { const e = document.createElement('div'); e.className = 'et ' + cls; e.textContent = texto; $('nombres').append(e); etiquetas.set(a, e); }
 function pintaEtiquetas() { for (const [a, e] of etiquetas) { if (!vivos.has(a)) { e.remove(); etiquetas.delete(a); continue; } const { x, y } = E.aPantalla(a.pos.x, a.pos.y + (a.p.q.corona ? 1.95 : 1.72) * a.p.q.alto * a.esca, a.pos.z); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; } }
 const cargaYermo = async () => { if (!Y && E) { const y = await creaYermo(E); YP = new Particulas(y.gente.s, 300); Y = y; } return Y; };
@@ -308,7 +308,7 @@ function cuadro(now) {
   if (porHacer.length && (!visita || visita.yendo) && !congela) { const [u, o] = porHacer.shift(); prepara(u, o); }      // se va vistiendo a quien viene detrás, de uno en uno
 }
 rotulos(await fetch('/config-publica').then(r => r.json())); placa('SARGENTO', 'aquí mando yo', '');
-if (E) { for (const u of MUTS) prepara(u, { mutante: true }); for (const c of Object.values(E.capas)) for (const u of ['tB', 'tV', 'tR', 'tC', 'tD']) c.u[u]?.value && E.r.initTexture(c.u[u].value); setTimeout(() => cargaYermo().catch(e => fallos = 'exterior: ' + e.message), Q.has('pasos') ? 0 : 1500); }
+if (E) { MUTS.forEach(molde); for (const c of Object.values(E.capas)) for (const u of ['tB', 'tV', 'tR', 'tC', 'tD']) c.u[u]?.value && E.r.initTexture(c.u[u].value); setTimeout(() => cargaYermo().catch(e => fallos = 'exterior: ' + e.message), Q.has('pasos') ? 0 : 1500); }
 if (Q.has('pasos')) window.paso = (s, dib = true) => { for (let k = 0; k < s - 1e-6; k += 1 / 30) vida(min(1 / 30, s - k)); if (dib) pinta(); }; else requestAnimationFrame(cuadro);
 Object.assign(window, { G: { E, MSG, T, vivos, get Y() { return Y; } } });
 let caido = false;
