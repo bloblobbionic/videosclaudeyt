@@ -27,7 +27,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "27-dic-5"
+VERSION = "27-dic-6"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),

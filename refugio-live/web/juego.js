@@ -50,13 +50,48 @@ function plano(o, k = 2.6) { if (sala) { sala.luego = o; return; } obj = o; camK
 const visita = () => { const q = elige([{ x: 505, y: 1192, z: 1.44, e: .012 }, { x: 420, y: 1150, z: 1.2, e: .03 }, { x: 560, y: 1160, z: 1.3, e: .02 }, { x: 499, y: 1120, z: 1.6, e: -.02 }].filter(q => q.z !== ultimo)); ultimo = q.z; return q; };
 const capas = [[$('lejos'), .5, .45], [$('medio'), 1, 1]];
 function mueveCamara(dt) {
-  const s = obj.s && obj.s(), k = 1 - Math.exp(-dt * camK), z = Math.max(1, obj.z + (obj.e || 0) * Math.min(7, T - camT));
-  cam.z += (z - cam.z) * k; cam.x += ((s ? s.x : obj.x) - cam.x) * k; cam.y += ((s ? s.y : obj.y) - cam.y) * k;
+  const s = obj.s && obj.s(), z = Math.max(1, obj.z + (obj.e || 0) * Math.min(7, T - camT)), bx = s ? s.x : obj.x, by = s ? s.y : obj.y, q = encuadra(bx, by, z), ya_ = saltoCam && ajPlano === camT, k = ya_ ? 1 : 1 - Math.exp(-dt * (T < aparte ? Math.max(6, camK) : camK)); if (ya_) saltoCam = false;
+  cam.z += (Math.max(1, z + q.z) - cam.z) * k; cam.x += (bx + q.x - cam.x) * k; cam.y += (by + q.y - cam.y) * k;
   const Z = cam.z * (1 + Math.sin(T * .31) * .012), a = 540 / Z, X = Math.max(a - 156, Math.min(1236 - a, cam.x + Math.sin(T * .43) * 15 + Math.sin(T * 1.1) * 4)), Y = Math.max(CY / Z - 96, Math.min(2076 - (1920 - CY) / Z, cam.y + Math.sin(T * .37 + 1) * 10 + Math.sin(T * .97) * 3)), t = T < tiembla ? 11 : 0, tx = t && R(-t, t), ty = t && R(-t, t);
   for (const [e, kz, kx] of capas) { const zz = 1 + (Z - 1) * kz, x = 540 + (X - 540) * kx, y = CY + (Y - CY) * kx; e.style.transform = `translate(${(540 - x * zz + tx).toFixed(2)}px,${(CY - y * zz + ty).toFixed(2)}px) scale(${zz.toFixed(4)})`; }
   ver = { X, Y, Z };
 }
 let ver = { X: 540, Y: 1060, Z: 1 };
+// ---------- encuadre: cada plano se corre lo justo para que ningún texto tape una cara ----------
+let vistos = [], ajuste = { x: 0, y: 0, z: 0 }, ajT = 0, ajPlano = -1, ajVio = -1, aparte = 0, saltoCam = false, largo = false;      // a quién se ha dibujado en el último cuadro y dónde tiene la cabeza; cuánto se corre el plano
+const cara = (q, x, y, s, peso) => { const f = F[q + '_n']; if (f) vistos.push({ q, x0: x + f[4] * s, x1: x + (f[4] + f[2]) * s, y0: y + f[5] * s, y1: y + (f[5] + f[3]) * s, y2: q === 'p' ? 0 : y - 150 * s, peso }); };
+const SITIOS = []; for (const z of [0, -.08, -.16, -.24, -.34, -.46]) for (let x = -280; x <= 280; x += 40) for (let y = -280; y <= 160; y += 20) SITIOS.push({ x, y, z, c: (x / 250) ** 2 + (y / 170) ** 2 + (z / .2) ** 2 * .8 }); SITIOS.sort((a, b) => a.c - b.c);
+function textos() {      // los carteles que hay en pantalla y los que están a punto de salir, para no tener que mover la cámara dos veces
+  const L = [[0, 0, 1080, 524]], c = esc.classList, on = i => $(i).classList.contains('v'), mete = (e, abajo = 0) => { if (e.offsetWidth) L.push([e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight + abajo]); };
+  const turno_ = frentePers && frentePers.modo === 'marca' && !frentePers.espalda, l_ = $('carta').classList.contains('l') ? 40 : 0, l = turno_ ? largo ? 40 : 0 : l_;
+  if (on('carta')) mete($('carta')); else if (turno_) L.push([40, 528, 1040, 690]);
+  if (on('bocadillo')) mete(boca, 34); else if (turno_) L.push([346, 706 + l, 1052, 878 + l]);
+  if (on('aviso')) mete($('aviso')); if ($('noche').classList.contains('v')) mete($('noche')); if (on('suceso')) mete($('suceso'));
+  if (!c.contains('n') && !c.contains('fin') && !c.contains('fuga')) { const n = L.length; mete($('lista')); if ($('puestos').childElementCount) for (const e of $('puestos').children) L.push([14, $('puestos').offsetTop + e.offsetTop, 14 + e.offsetWidth, $('puestos').offsetTop + e.offsetTop + e.offsetHeight]); else if (on('pista')) mete($('pista')); for (const q of L.slice(n)) { q[1] += l - l_; q[3] += l - l_; } }
+  L.push([0, 1350, 1080, 1920]);      // de la barra de likes para abajo están los comentarios de TikTok
+  if (quiereJefe) mete($('jefe')); if (on('mini')) { const e = $('mini'), g_ = e.classList.contains('avanza') ? 1.5 : 1, y = e.offsetTop + e.offsetHeight; L.push([e.offsetLeft, y - e.offsetHeight * g_, e.offsetLeft + e.offsetWidth * g_, y]); } return L;      // el de los avances sale agrandado
+}
+function encuadra(bx, by, bz) {
+  if (sala || estampida) return ajuste = { x: 0, y: 0, z: 0 };
+  const nuevo_ = ajPlano !== camT; if (!nuevo_ && T - ajT < .2 || !vistos.length) return ajuste; if (nuevo_ && ajVio !== camT) { ajVio = camT; return ajuste; } ajT = T; ajPlano = camT;      // un cuadro de margen: que quien se acaba de mover ya esté contado
+  const Z1 = (obj.e || 0) * Math.max(0, 5 - (T - camT)), TX = textos(), V = vistos.filter(v => v.peso > 0).map(v => v.va ? { ...v, x0: v.x0 + v.va.x, x1: v.x1 + v.va.x, y0: v.y0 + v.va.y, y1: v.y1 + v.va.y, y2: v.y2 + v.va.y } : v);
+  const anda = V.find(v => v.va); if (anda && obj.s) bx += anda.va.x;      // si el plano sigue a alguien, se piensa para cuando llegue
+  const mira = (x, y, z) => { const a = 540 / z; return [Math.max(a - 156, Math.min(1236 - a, x)), Math.max(CY / z - 96, Math.min(2076 - (1920 - CY) / z, y))]; };
+  const [mx, my] = mira(bx, by, bz), foco = V.map(v => { const x = ((v.x0 + v.x1) / 2 - mx) * bz + 540, y = ((v.y0 + v.y1) / 2 - my) * bz + CY; return v.peso >= 3 && x > 60 && x < 1020 && y > 0 && y < 1900; });      // a quién quería enseñar este plano
+  const mal = (dx, dy, dz) => {
+    let c = (dx / 250) ** 2 + (dy / 170) ** 2 + (dz / .2) ** 2 * .8;
+    for (const z of Z1 > .02 ? [Math.max(1, bz + dz), Math.max(1, bz + dz + Z1)] : [Math.max(1, bz + dz)]) {
+      const [X, Y] = mira(bx + dx, by + dy, z), k = Z1 > .02 ? .5 : 1;
+      for (let i = 0; i < V.length; i++) { const v = V[i], x0 = (v.x0 - X) * z + 526, x1 = (v.x1 - X) * z + 554, y0 = (v.y0 - Y) * z + CY - 12, y1 = (v.y1 - Y) * z + CY + 6, A = (x1 - x0) * (y1 - y0); if (x1 < 0 || x0 > 1080) { if (foco[i]) c += 6 * k; continue; }
+        let t = 0; for (const q of TX) t += Math.max(0, Math.min(x1, q[2], 1080) - Math.max(x0, q[0], 0)) * Math.max(0, Math.min(y1, q[3]) - Math.max(y0, q[1])); c += v.peso * 9 * Math.min(1, t / A) * k;
+        if (v.y2 && v.peso >= 3) { const b = (v.y2 - Y) * z + CY, m_ = (x1 - x0) * .2; let u = 0; if (b > y1) { for (const q of TX) u += Math.max(0, Math.min(x1 - m_, q[2]) - Math.max(x0 + m_, q[0])) * Math.max(0, Math.min(b, q[3]) - Math.max(y1, q[1])); c += 1.6 * Math.min(1, u / ((x1 - x0) * .6 * (b - y1))) * k; } }      // y si se puede, el cuerpo también
+        if (foco[i]) c += 7 * k * (Math.max(0, -x0) + Math.max(0, x1 - 1080)) / (x1 - x0); }
+    } return c; };
+  let m = nuevo_ ? 1e9 : mal(ajuste.x, ajuste.y, ajuste.z) - 1, r = ajuste;      // a mitad de plano solo se corrige si de verdad compensa
+  for (const q of SITIOS) { if (q.c >= m) break; if (q.z && bz + q.z < .99) continue; const c = mal(q.x, q.y, q.z); if (c < m) { m = c; r = q; } }      // de menos a más corrida: en cuanto correrse cuesta más que lo ya encontrado, se acaba
+  if (r !== ajuste) aparte = T + .5;      // hay que apartarse: deprisa
+  return ajuste = r;
+}
 
 // ---------- actores ----------
 const gente = new Map(), zombis = []; let part = [], frentePers = null, tiempos = [];
@@ -129,7 +164,7 @@ const MSG = {
     $('likes').firstElementChild.style.transform = `scaleX(${m.likes / m.meta})`; $('likes').lastElementChild.textContent = `❤ ${m.likes} / ${m.meta} likes → caja de suministros`;
   },
   turno(m) {
-    let a = gente.get(m.p.id); if (!a) gente.set(m.p.id, a = nuevo(m.p, 0)); a.modo = 'marca'; a.et.style.display = 'none'; frentePers = a; const de = { ...a.pos }, D = m.voz.dur;
+    let a = gente.get(m.p.id); if (!a) { gente.set(m.p.id, a = nuevo(m.p, 0)); a.alfa = 1; } a.modo = 'marca'; a.et.style.display = 'none'; frentePers = a; largo = m.voz.texto.length > (m.p.sube ? 40 : 60); const de = { ...a.pos }, D = m.voz.dur;
     a.guion = Array.from({ length: 12 }, (_, i) => i % 2 ? 'h' : elige(['g', 'k', 'g', 'k', 'r', 'v', 'h'])); const P = m.llega || .75; a.desde = T + P; anima(a, P, k => { a.pos = mez(de, M.marca, k); a.anda = k < 1; });
     if (jefe?.modo !== 'llega') plano({ s: () => ({ x: a.pos.x + 130, y: 1130 }), z: 1.16 }, 4);
     dentroDe(P * .6, () => { $('user').textContent = m.p.vecino ? m.p.user : '@' + m.p.user; $('msg').textContent = m.voz.texto; $('carta').classList.toggle('l', m.voz.texto.length > (m.p.sube ? 40 : 60)); cuenta(m.p.sube || 0); foto($('foto'), m.p.foto, m.p.sprite); $('carta').classList.toggle('vip', !!m.p.vip); v('carta', true); }); dentroDe(P, () => { di(m.voz, 'gente'); plano(visita(), 5); });
@@ -407,7 +442,9 @@ function pose(a) {      // qué hace cada persona en este instante
 // si el PC no llega a unos 22 fotogramas por segundo, la escena se aligera sola: menos resolución, sin reflejos ni luz por persona, y quien está quieto se redibuja menos
 let nCuadro = 0, dtR = 0; const libres = [];      // lienzos que han quedado libres: se reutilizan, así no crece la memoria en directos largos
 function suelto(a) { if (a.lz) { libres.push(a.lz); if (libres.length > 14) libres.shift(); a.lz = null; } }
-function actor(a) {      // cada persona se monta en su propio lienzo pequeño, ahí se le da la luz del sitio donde está, y luego se pinta en la escena
+function actor(a) {
+  if ((a.alfa ?? 1) > .5 && !a.oculto && !a.vuela) { cara(a.zombi != null ? 'z' + a.zombi : 'g' + a.sprite, a.pos.x, a.pos.y, a.pos.e * K / 560, a.modo === 'cola' ? [.5, .35, .2][a.puesto] || 0 : a.espalda ? 1 : 3); if (a === frentePers && a.an && !a.espalda) vistos[vistos.length - 1].va = { x: M.marca.x - a.pos.x, y: M.marca.y - a.pos.y }; }
+  // cada persona se monta en su propio lienzo pequeño, ahí se le da la luz del sitio donde está, y luego se pinta en la escena
   const p = a.pos, alto = p.e * K, s = alto / 560, hablando = a.modo === 'marca' && habla.quien === 'gente' && T < habla.fin, c = a.vuela ? 'd' : a.anda ? 'a' : pose(a), z = a.zombi != null, q = z ? 'z' + a.zombi : 'g' + a.sprite;
   const salto = a.vuela || a.anda ? 0 : c === 'v' ? Math.abs(Math.sin(T * 9 + a.fase)) * .13 : c === 'j' ? Math.abs(Math.sin(T * 5)) * .4 : c === 'd' ? Math.abs(Math.sin(T * 14 + a.fase)) * .03 : 0, e = s * RC, W = Math.ceil(520 * e), H = Math.ceil(640 * e), px = W / 2, py = 610 * e;
   let l = a.lz; const nuevo_ = !l || l.width < W || l.width > W * 1.7; if (nuevo_) { suelto(a); const i = libres.findIndex(c => c.width >= W && c.width <= W * 1.6 && c.height >= H); l = a.lz = i >= 0 ? libres.splice(i, 1)[0] : new OffscreenCanvas(Math.ceil(W * 1.2 / 32) * 32, Math.ceil(H * 1.2 / 32) * 32); a.lx = l.getContext('2d'); }
@@ -442,7 +479,7 @@ function cartel(txt, x, y, tam, fondo, color, giro = 0, max = 250) {      // nom
 function dibujaJefe(a) {      // el jefe y, sin boina, el ayudante
   const b = a === jefe ? 1 : 0, h = b && habla.quien === 'jefe' && T < habla.fin; a.boina = b; if (a.anda || a.fuera) { actor(a); cartel('@' + a.user, a.pos.x, a.pos.y - a.pos.e * K - 6, 32, '#c659d6', '#fff', 0, 340); return; }
   const c = h ? T % 2.4 > 1.4 ? 'S' : 'g' : T < a.gestoFin ? a.gesto : 'n', m = (POSTURA[c] || POSTURA.n)(a.fase); if (c === 'g') m.bF = -.9 + S(6.4, 0, .35); m.cara = h ? bocaCara === 'o' ? 'h' : bocaCara : c === 'T' ? 'n' : ({ n: 1, c: 1, h: 1, H: 1, e: 1, f: 1 })[m.cara] ? m.cara : c === 'X' ? 'e' : 'n'; if (!h && c === 'n' && (T + a.parp) % 3.9 < .13) m.cara = 'c';
-  const P = hacia(a, m); g.save(); g.translate(a.pos.x, a.pos.y - TOP - (h ? Math.abs(Math.sin(T * 8)) * 5 : 0)); const s = a.pos.e * K / 560; g.scale(-s, s); muneco(g, 'g' + a.sprite, P, { boina: b, medio: 1 }); g.restore();
+  cara('g' + a.sprite + (b ? 'J' : ''), a.pos.x, a.pos.y, a.pos.e * K / 560, b ? 3 : 1.5); const P = hacia(a, m); g.save(); g.translate(a.pos.x, a.pos.y - TOP - (h ? Math.abs(Math.sin(T * 8)) * 5 : 0)); const s = a.pos.e * K / 560; g.scale(-s, s); muneco(g, 'g' + a.sprite, P, { boina: b, medio: 1 }); g.restore();
 }
 const POSP = {      // el portero: brazo izquierdo de la pantalla (bF) con distintas manos
   n: () => ({ bF: .42 + S(1.3, 0, .03), bB: -.42 - S(1.3, 1, .03), h: S(.7, 0, .05), hx: S(.5, 0, 5), s: 1 + S(2.1, 0, .010) }), h: () => ({ bF: .62 + S(4.6, 0, .22), bB: -.6 + S(3.9, 1, .2), h: S(3.6, 0, .06), t: S(1.9, 0, .02) }),
@@ -453,7 +490,7 @@ function dibujaPortero(dt) {      // con jefe en la garita, el portero se aparta
   aparta += ((jefe && jefe.modo === 'garita' ? 1 : 0) - aparta) * Math.min(1, dt * 5); junto += ((ayuda && !(jefe && jefe.modo === 'garita') ? 1 : 0) - junto) * Math.min(1, dt * 5);
   const hb = habla.quien === 'portero' && T < habla.fin; if (!hb && T > brazoFin && T > ticP) { ticP = T + R(5, 11); gestoP(elige(['t', 'r', 'l', 't']), R(1.1, 1.9)); }
   const c = T < brazoFin ? brazo : hb ? 'h' : 'n', m = (POSP[c] || POSP.n)(); if (hb && c !== 'l') { const e = c === 'x'; m.cara = bocaCara === 'n' ? e ? 'e' : 'n' : e ? 'E' : bocaCara; m.hy = (m.hy || 0) - (bocaCara === 'H' ? 8 : bocaCara === 'n' ? 0 : 4); } else if (!m.cara && T % 4.3 < .13) m.cara = 'c';
-  const P = hacia(por, m, 13), ph = M.portero.e * 2.42 * .82 * (1 - .2 * aparta - .1 * junto), e = ph / 600; g.save(); g.beginPath(); g.rect(-160, 0, 1168, 1720); g.clip(); g.translate(M.porteroBase[0] + 112 * aparta - 62 * junto, M.porteroBase[1] - TOP - 12 * aparta + ph * .115); g.scale(e, e); muneco(g, 'p', P, { mano: m.mano || 'n' }); g.restore();
+  const P = hacia(por, m, 13), ph = M.portero.e * 2.42 * .82 * (1 - .2 * aparta - .1 * junto), e = ph / 600; cara('p', M.porteroBase[0] + 112 * aparta - 62 * junto, M.porteroBase[1] - 12 * aparta + ph * .115, e, 3); g.save(); g.beginPath(); g.rect(-160, 0, 1168, 1720); g.clip(); g.translate(M.porteroBase[0] + 112 * aparta - 62 * junto, M.porteroBase[1] - TOP - 12 * aparta + ph * .115); g.scale(e, e); muneco(g, 'p', P, { mano: m.mano || 'n' }); g.restore();
 }
 let ticP = 6;
 function dibujaEjercito() {      // helicóptero, tanque y soldados, todos por la derecha
@@ -569,7 +606,7 @@ function abreSala(d, L) {
   const a = { ...base, user: d.user, sprite: d.sprite, pos: { ...de }, yo: 1, tr: vz }; sala = { d, c, r, a, otros, t0: T, L, cam: { obj, camK, camT }, ya: una(), de, fin, gal: c.gallinas ? [[-1.15, 2.75, 0], [1.05, 3.0, 1], [2.0, 2.7, 0]].map(([x, z, e]) => ({ x, z, e, f: R(0, 9) })) : [] };
   obj = { ...c.cam, e: .03 }; camK = 3; camT = T; cam = { ...c.cam, z: 1.2, x: c.cam.x - 90 }; const t = $('dentro'); t.children[0].textContent = d.user ? '@' + d.user : 'ALGUIEN NUEVO'; t.children[1].textContent = d.tit; t.children[1].style.fontSize = Math.min(104, 1650 / d.tit.length) + 'px'; t.children[2].textContent = d.sub; t.className = d.tit[0] === '¡' ? 'v' : 'v t';
 }
-function cierraSala() { if (!sala) return; const s = sala; sala = null; obj = s.luego || GEN; camK = 9; camT = T; cam = { ...(s.luego && !s.luego.s ? s.luego : GEN) }; esc.classList.remove('sa'); $('dentro').className = ''; for (const n in SALAS) SALAS[n].img.classList.remove('v'); corte(false); }
+function cierraSala() { if (!sala) return; const s = sala; sala = null; vistos = []; saltoCam = true; obj = s.luego || GEN; camK = 9; camT = T; cam = { ...(s.luego && !s.luego.s ? s.luego : GEN) }; esc.classList.remove('sa'); $('dentro').className = ''; for (const n in SALAS) SALAS[n].img.classList.remove('v'); corte(false); }
 function mueveSala() {
   const s = sala, t = T - s.t0, { a, c, ya, d } = s, k = tope(t / .8); if (t > s.L + .5) return cierraSala();
   a.anda = k < 1; a.pos = mez(s.de, s.fin, k); if (k > .72 && c.alto) a.pos.y -= c.alto * sua((k - .72) / .28); if (!a.anda) { a.gesto = c.pose; a.gestoFin = T + 1; a.util = c.util; }
@@ -662,7 +699,7 @@ function pintaPart(dt) {
 function cuadro(now) {
   requestAnimationFrame(cuadro); if (now < prox - 2) return; prox = Math.max(prox + 1000 / FPS, now); const t0 = performance.now(), dt = Math.min(.1, (now - ant) / 1000); T += Math.min(2, (now - ant) / 1000); ant = now;
   if (tiempos.length) { const L = tiempos.filter(x => x[0] <= T); if (L.length) { tiempos = tiempos.filter(x => x[0] > T); L.forEach(x => x[1]()); } }
-  dtA = dt; nCuadro++; mueveBoca(); mueveCamara(dt); mueveLuces(dt); puertaK += (puertaO - puertaK) * Math.min(1, dt * 9); g.setTransform(RC, 0, 0, RC, 160 * RC, 0); g.clearRect(-160, 0, 1400, 1720);
+  dtA = dt; nCuadro++; mueveBoca(); mueveCamara(dt); vistos = []; mueveLuces(dt); puertaK += (puertaO - puertaK) * Math.min(1, dt * 9); g.setTransform(RC, 0, 0, RC, 160 * RC, 0); g.clearRect(-160, 0, 1400, 1720);
   if (sala) { mueveGente(dt); mueveSala(); if (sala) { dibujaSala(); pintaPart(dt); nf++; nl++; coste += performance.now() - t0; return; } }      // el plano es el de dentro
   // zombis al fondo
   for (const z of zombis) { z.x += Math.sin(T * .3 + z.f) * dt * 9; z.a ||= { fase: z.f, zombi: z.i, modo: 'z', alfa: 1, parp: 0 }; pinta('z' + z.i, z.x + 40, z.y, z.e * K, hacia(z.a, { ...POSTURA.z(z.f), pF: S(3, z.f, .3), pB: -S(3, z.f, .3) }), { esp: Math.cos(T * .3 + z.f) < 0 }); if (z.n && T - z.t < 9) { g.font = '800 24px N'; g.textAlign = 'center'; g.fillStyle = '#c6ff6b'; g.strokeStyle = '#1b2a10'; g.lineWidth = 6; const x = Math.max(110, z.x + 40), y = z.y - TOP - z.e * K - 4; g.strokeText(z.n, x, y); g.fillText(z.n, x, y); } }

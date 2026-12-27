@@ -23,6 +23,8 @@ Los seguidores y los compartidos salen en pequeño abajo a la izquierda, sin son
 
 **«¿En qué puesto voy?»** Debajo del cuadro COLA hay un texto pequeño que invita a preguntarlo; se quita cuando la cola está vacía o cuando sale una respuesta. Si alguien lo pregunta en el chat (o «cuánto me falta», «cuándo me toca», «cuántos hay delante», «mi puesto»…), sale unos segundos debajo del cuadro COLA: su @, su puesto y cuántos tiene delante. No lleva voz ni para el juego, y conserva lo que ya había dicho. Si aún no estaba en la cola, se le pone. Si preguntan muchos a la vez, salen de tres en tres y duran menos. En el búnker y en el barco sale en el aviso pequeño de abajo.
 
+**La cámara esquiva los textos.** En cada plano mira dónde están los carteles (la ficha, el bocadillo, la cola, los avisos, la barra de likes…) y dónde están las caras, y se corre lo justo para que ninguna cara quede tapada. Solo no lo hace dentro de las habitaciones y en la horda gigante, que tienen su propio plano.
+
 El portero no da las gracias por los likes ni por seguir: un seguidor nuevo, o quien llega a 100, 500, 1000, 2000… likes, solo sale en el aviso pequeño, sin voz.
 
 Abre la escena una sola vez: en dos sitios a la vez, el sonido sale doble.
