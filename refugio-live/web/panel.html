@@ -19,7 +19,7 @@ pre{background:#0004;padding:12px;border-radius:10px;white-space:pre-wrap;overfl
 textarea{width:100%;height:200px;font:13px monospace;background:#0004;color:inherit;border-radius:10px;border:1px solid #ffffff2a;padding:10px}
 </style>
 <h1>Refugio 24 · panel (solo lo ves tú)</h1><p id="d">Conectando…</p><div id="dice" role="status"></div>
-<div class="f" id="juegos"><b>Juego:</b><button data-j="zombi" aria-pressed="false">🧟 Refugio zombi</button><button data-j="nuclear" aria-pressed="false">☢️ Búnker nuclear</button><span id="cj"></span></div>
+<div class="f" id="juegos"><b>Juego:</b><button data-j="zombi" aria-pressed="false">🧟 Refugio zombi</button><button data-j="nuclear" aria-pressed="false">☢️ Búnker nuclear</button><button data-j="pirata" aria-pressed="false">🏴‍☠️ Barco pirata</button><span id="cj"></span></div>
 <div id="salud"></div>
 <div class="f"><button id="p">Pausar</button><button data-k="saltar" class="r" title="Silencia y quita a quien está hablando">Cortar ya (emergencia)</button><button data-k="expres" id="ex" aria-pressed="false">⚡ Modo exprés: NO</button><button data-k="noche" id="bn">Lanzar horda</button><button data-k="sorpresas" id="so" aria-pressed="false">Sucesos sorpresa: SÍ</button><span id="av"></span></div>
 <p>Modo exprés: turnos más cortos para cuando hay mucha cola. Solo cambia cuando tú lo pulsas.</p>
@@ -68,12 +68,13 @@ function salud(S) {
   if (caja.children.length !== S.length) caja.replaceChildren(...S.map(([k]) => { const d = document.createElement('div'), [n, B] = FILAS[k]; d.innerHTML = `<i></i><b>${n}</b><span></span><div>${B.map(([a, t]) => `<button data-k="${a}">${t}</button>`).join('')}</div>`; return d; }));
   S.forEach(([k, n, t], i) => { const d = caja.children[i]; d.className = 's n' + n; d.children[2].textContent = (n ? '⚠ ' : '') + t; });
 }
+const NOCHE = { nuclear: 'tormenta', pirata: 'abordaje' };      // cómo se llama la horda en cada juego
 function une() {
   w = new WebSocket(`ws://${location.host}/ws?panel`);
   w.onmessage = e => {
     const s = JSON.parse(e.data); ultimo = Date.now(); salud(s.salud); $('dice').textContent = s.dice; $('p').textContent = s.pausa ? 'Reanudar' : 'Pausar';
-    $('d').textContent = `Día ${s.dia} (récord ${s.record}) · ${s.gente} dentro · comida ${s.comida} · defensa ${s.defensa} · ${s.tema === 'nuclear' ? 'tormenta' : 'horda'} en ${s.noche} turnos · victorias ${s.victorias} · versión ${s.version}`;
-    todos('[data-j]', b => { const si = b.dataset.j === (s.pide_tema || s.tema); b.classList.toggle('si', si); b.setAttribute('aria-pressed', si); }); $('cj').textContent = s.pide_tema ? 'Cambia al acabar este turno…' : ''; $('bn').textContent = s.tema === 'nuclear' ? 'Lanzar tormenta' : 'Lanzar horda';
+    $('d').textContent = `Día ${s.dia} (récord ${s.record}) · ${s.gente} dentro · comida ${s.comida} · defensa ${s.defensa} · ${NOCHE[s.tema] || 'horda'} en ${s.noche} turnos · victorias ${s.victorias} · versión ${s.version}`;
+    todos('[data-j]', b => { const si = b.dataset.j === (s.pide_tema || s.tema); b.classList.toggle('si', si); b.setAttribute('aria-pressed', si); }); $('cj').textContent = s.pide_tema ? 'Cambia al acabar este turno…' : ''; $('bn').textContent = 'Lanzar ' + (NOCHE[s.tema] || 'horda');
     $('mt').textContent = s.menu ? 'Los pone TikTok (Favorito del público) · volver a los del juego' : 'Los pone el juego · cambiar a los de TikTok'; $('ex').textContent = '⚡ Modo exprés: ' + (s.expres ? 'SÍ' : 'NO'); $('ex').classList.toggle('si', s.expres); $('so').textContent = 'Sucesos sorpresa: ' + (s.sorpresas ? 'SÍ' : 'NO'); $('so').classList.toggle('si', s.sorpresas); $('so').setAttribute('aria-pressed', s.sorpresas); $('ex').setAttribute('aria-pressed', s.expres); $('av').textContent = s.avisos ? `Avisos esperando: ${s.avisos}` : '';
     $('qj').textContent = s.jefes.length ? `Quitar al jefe (@${s.jefes[0]})` : s.ayudante ? `Quitar al ayudante (@${s.ayudante.user})` : 'Quitar al jefe'; $('pe').textContent = `Perdonar expulsados (${s.vetados})`;
     const c = s.lista.join('\n'); if ($('q').dataset.v !== c) { $('q').dataset.v = c; $('q').replaceChildren(...(s.lista.length ? s.lista.map((x, i) => { const b = document.createElement('button'); b.dataset.n = x; b.textContent = `${i + 1}. @${x}`; return b; }) : ['nadie'])); }

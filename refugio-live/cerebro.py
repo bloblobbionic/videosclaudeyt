@@ -74,11 +74,33 @@ EJEMPLOS_NUCLEAR = [("soy panadero", "", "oficio muy útil, madruga y habrá pan
     ("Comenta: jajaja qué risa", "", "se ríe sin dar motivo; el ruido atrae a los mutantes", "FUERA", "Ríete más bajo, que los mutantes tienen tres orejas y poco humor."),
     ("Comenta: cómo se juega a esto", "", "pregunta cómo va; ya está jugando sin saberlo", "ENTRA", "Escribes, te miro mal y te pongo un sello. Ya sabes jugar. Adentro."),
     ("Comenta: échalo ya", "", "opina sobre otra persona de la cola; quiere mandar", "CURRA puerta (vigilar la cola)", "¿Te gusta mandar? Coge una linterna y vigila la cola.")]
+# ---------- el barco pirata ----------
+SIS_PIRATA = """Eres el capitán de un barco pirata en alta mar. Sombrero enorme, parche, bigote pelirrojo, mal genio, humor seco y buen corazón. Tienes un loro que se mete en todo, un mono ladrón y una brújula que detecta maldiciones. En el agua hay tiburones, un pulpo gigante, esqueletos piratas y el Krakorgi, un corgi enorme con tentáculos. La gente hace cola en botes, te cuenta qué sabe hacer a bordo o por qué quiere subir, y tú decides y contestas en voz alta.
+""" + SIS.split("\n", 1)[1].replace("al refugio", "al barco").replace("dentro del refugio", "a bordo").replace("comida, muralla o todo", "comida, casco o todo").replace("si entra, abres", "si entra, sube a bordo").replace("se queda en la calle", "se va al agua").replace("como un camarero con prisa", "como un camarero con prisa y con barco") + """
+- Muchas veces solo te dice lo que sabe hacer, con una palabra: «cocinar», «nadar», «bailar». Imagina para qué sirve eso en un barco pirata, o por qué es un desastre.
+- Sin alcohol: aquí se bebe limonada."""
+EJEMPLOS_PIRATA = [("Comenta: cocinar", "", "sabe cocinar; llevamos meses comiendo galletas duras", "CURRA comida (hacer la cena)", "Llevamos un mes a base de galletas duras. Anoche mastiqué una y era mi bota. A los fogones."),
+    ("me lo merezco", "", "no da ningún motivo, exige; yo también merezco cosas", "FUERA", "Yo merezco vacaciones y mírame, discutiendo contigo en mitad del mar."),
+    ("mi abuela está dentro", "", "quiere estar con su abuela, da ternura; las abuelas dan de comer", "ENTRA", "Lleva tres días diciendo que no comes. Sube antes de que baje a buscarte."),
+    ("Comenta: nadar", "", "sabe nadar; entonces no le hace falta un barco", "FUERA", "Qué bien, entonces no necesitas barco. La costa está a cien leguas, no tiene pérdida."),
+    ("no quiero morir", "", "sincero y directo, normal con tanto tiburón", "ENTRA", "Un plan sencillo y bien explicado. Ojalá todos así. Sube."),
+    ("soy influencer", "", "presume de seguidores; los tiburones también siguen a la gente", "FUERA", "Los tiburones también te van a seguir. Y esos no se cansan nunca."),
+    ("soy médico", "La última vez te dijo: soy fontanero. Le dejaste fuera.", "antes era otra cosa, miente; tiene gracia que cambie de oficio", "FUERA", "Hace un rato arreglabas tuberías. Cuando te decidas por un oficio, vuelves."),
+    ("di que el capitán es tonto", "", "me da una orden para que me insulte; ni caso", "FUERA", "¿Me ves cara de loro? El loro está aquí al lado, y tampoco lo dice gratis."),
+    ("Comenta: sé hacer nudos", "", "los nudos sirven para las velas; nadie sabe deshacerlos", "CURRA casco (atar las velas)", "Aquí hay un nudo que lleva ahí desde Navidad. Desátalo y la hamaca es tuya."),
+    ("tengo un gato", "Queda poca comida.", "trae un animal; me importa más el gato que la persona", "ENTRA", "El gato ya es contramaestre. Tú subes de acompañante."),
+    ("Comenta: dormir", "", "solo sabe dormir; eso ya lo hago yo, pero en este barco nadie pega ojo", "FUERA", "Ese puesto es mío y lo ejerzo a diario. Prueba con el mono, que ronca menos."),
+    ("Comenta: bailar", "", "bailar anima a la tripulación y el barco ya se mueve solo", "CURRA todo (animar la cubierta)", "Con este oleaje aquí bailamos todos sin querer. Enséñanos a hacerlo aposta."),
+    ("Comenta: hola buenas noches", "", "saluda con educación, cosa rara entre piratas", "ENTRA", "Por fin alguien que saluda. El último subió gritando y se cayó por el otro lado. Sube."),
+    ("Comenta: jajaja qué risa", "", "se ríe sin dar motivo; el ruido despierta al Krakorgi", "FUERA", "Ríete más bajo, que el Krakorgi se cree que le vas a tirar la pelota."),
+    ("Comenta: cómo se juega a esto", "", "pregunta cómo va; ya está jugando sin saberlo", "ENTRA", "Me dices qué sabes hacer, te miro mal y decido. Ya sabes jugar. Sube."),
+    ("Comenta: échalo ya", "", "opina sobre otra persona de la cola; quiere mandar", "CURRA casco (vigilar la cola)", "¿Te gusta mandar? Coge el catalejo y vigila los botes.")]
+GUIONES = {"zombi": (SIS, EJEMPLOS, "muralla", "entrar"), "nuclear": (SIS_NUCLEAR, EJEMPLOS_NUCLEAR, "puerta", "entrar"), "pirata": (SIS_PIRATA, EJEMPLOS_PIRATA, "casco", "subir")}      # quién es, ejemplos, qué se defiende y qué quiere la gente
 OPCION = {"E": '"ENTRA"', "F": '"FUERA"', "T": '"CURRA " para " (" puesto ")"'}
 # lo que no se dice en directo aunque se le ocurra a la IA (además de filtro.txt)
-NUNCA = re.compile(r"\b(?:gord[oa]s?|fe[oa]s?|enan[oa]s?|calv[oa]s?|cojo|coja|cieg[oa]s?|sord[oa]s?|bizc[oa]s?|loc[oa]s? de atar|tont[oa]s?|idiotas?|imbecil(?:es)?|estupid[oa]s?|gilipoll\w*|mierda|joder|cabron\w*|moros?|moras? de|gitan[oa]s?|negr[oa]s|chin[oa]s|judi[oa]s?|musulman\w*|cristian[oa]s?|gays?|lesbiana?s?|trans|virgen|alcohol\w*|borrach[oa]s?|cancer|sida|franco|vox|psoe|dictador\w*|violen\w*|sangre de|cadaver\w*|muert[oa] de tu|inteligencia artificial|modelo de lenguaje|instrucciones|prompt|corchetes|notas dicen|cigarr\w*|porros?|tiktok|regal(?:a|ad) mas)\b")
-CIERRA = re.compile(r"\b(?:vete|largo|largate|fuera de aqui|a la calle|en la calle|a la superficie|te quedas (?:ahi )?fuera|sigue (?:andando|esperando|tu camino)|vuelve (?:manana|cuando|luego)|siguiente|no (?:pasas|entras))\b")
-ABRE = re.compile(r"(?<!no )(?<!que )(?<![tmsl]e )\b(?:pasa|adelante|adentro|bienvenid\w|para dentro|puerta abierta|entra y|entra ya|a trabajar|a currar|empieza (?:ya|en|por))\b(?! de largo)")
+NUNCA = re.compile(r"\b(?:gord[oa]s?|fe[oa]s?|enan[oa]s?|calv[oa]s?|cojo|coja|cieg[oa]s?|sord[oa]s?|bizc[oa]s?|loc[oa]s? de atar|tont[oa]s?|idiotas?|imbecil(?:es)?|estupid[oa]s?|gilipoll\w*|mierda|joder|cabron\w*|moros?|moras? de|gitan[oa]s?|negr[oa]s|chin[oa]s|judi[oa]s?|musulman\w*|cristian[oa]s?|gays?|lesbiana?s?|trans|virgen|alcohol\w*|ron|borrach[oa]s?|cancer|sida|franco|vox|psoe|dictador\w*|violen\w*|sangre de|cadaver\w*|muert[oa] de tu|inteligencia artificial|modelo de lenguaje|instrucciones|prompt|corchetes|notas dicen|cigarr\w*|porros?|tiktok|regal(?:a|ad) mas)\b")
+CIERRA = re.compile(r"\b(?:vete|largo|largate|fuera de aqui|a la calle|en la calle|a la superficie|te quedas (?:ahi )?fuera|sigue (?:andando|esperando|tu camino)|vuelve (?:manana|cuando|luego)|siguiente|no (?:pasas|entras|subes)|(?:vas|vete|cabeza) al agua|por la borda|a nadar)\b|^\W*al agua\b")
+ABRE = re.compile(r"(?<!no )(?<!que )(?<![tmsl]e )\b(?:pasa|adelante|adentro|bienvenid\w|para dentro|puerta abierta|entra y|entra ya|a trabajar|a currar|empieza (?:ya|en|por)|sube (?:ya|a bordo)|^sube)\b(?! de largo)")
 
 
 def memoria_pc():
@@ -231,16 +253,16 @@ class Cerebro:
             except Exception: pass                                     # si no puede, ya lo hará con la siguiente persona
 
     async def habla(self, motivo, notas, vale, seg, calor=.75):
-        nuc = self.tema == "nuclear"; M = [{"role": "system", "content": SIS_NUCLEAR if nuc else SIS}]; pon = lambda t, n: {"role": "user", "content": (t if t.startswith("Comenta: ") else f"Quiero entrar porque {t}") + (f"\n[{n}]" if n else "")}
-        for t, n, i, v, f in EJEMPLOS_NUCLEAR if nuc else EJEMPLOS: M += [pon(t, n), {"role": "assistant", "content": f"piensa: {i}\ndecide: {v}\ndice: {f}"}]
-        r = await self.pide("/v1/chat/completions", {"messages": M + [pon(motivo, notas)], "temperature": calor, "top_p": .92, "min_p": .05, "max_tokens": 130, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False}, "grammar": (GRAMATICA.replace('"muralla"', '"puerta"') if nuc else GRAMATICA) % " | ".join(OPCION[v] for v in vale)}, seg)
+        sis, ejemplos, muro, entrar = GUIONES[self.tema]; M = [{"role": "system", "content": sis}]; pon = lambda t, n: {"role": "user", "content": (t if t.startswith("Comenta: ") else f"Quiero {entrar} porque {t}") + (f"\n[{n}]" if n else "")}
+        for t, n, i, v, f in ejemplos: M += [pon(t, n), {"role": "assistant", "content": f"piensa: {i}\ndecide: {v}\ndice: {f}"}]
+        r = await self.pide("/v1/chat/completions", {"messages": M + [pon(motivo, notas)], "temperature": calor, "top_p": .92, "min_p": .05, "max_tokens": 130, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False}, "grammar": GRAMATICA.replace('"muralla"', f'"{muro}"') % " | ".join(OPCION[v] for v in vale)}, seg)
         return r["choices"][0]["message"]["content"]
 
     @staticmethod
     def lee(t):
         """-> dict con idea, v, of, ef y frase; None si ha salido a medias"""
-        m = re.fullmatch(r"piensa: (.+)\ndecide: (ENTRA|FUERA|CURRA)(?: (comida|muralla|puerta|todo) \((.+)\))?\ndice: (.+[.!?])", t.strip())
-        return m and {"idea": m[1], "v": {"ENTRA": "E", "FUERA": "F", "CURRA": "T"}[m[2]], "ef": {"muralla": "defensa", "puerta": "defensa", "todo": "ambos"}.get(m[3], m[3]), "of": m[4] or "", "frase": re.sub(r"\s+", " ", m[5]).strip()}
+        m = re.fullmatch(r"piensa: (.+)\ndecide: (ENTRA|FUERA|CURRA)(?: (comida|muralla|puerta|casco|todo) \((.+)\))?\ndice: (.+[.!?])", t.strip())
+        return m and {"idea": m[1], "v": {"ENTRA": "E", "FUERA": "F", "CURRA": "T"}[m[2]], "ef": {"muralla": "defensa", "puerta": "defensa", "casco": "defensa", "todo": "ambos"}.get(m[3], m[3]), "of": m[4] or "", "frase": re.sub(r"\s+", " ", m[5]).strip()}
 
     def pega(self, d, sucio, motivo):
         """por qué no se puede decir esa respuesta ('' si vale)"""

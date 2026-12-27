@@ -25,8 +25,8 @@ def llano(t):
 
 Q = r"(?:qu+i+e+r+o+|quiro|quieo|quieri|qyiero|wuiero|k+i+e+r+o+|q+i+e+r+o+|qu+e+r+o+|k+e+r+o+)"      # quiero, QUIEROOO, kiero, qiero, quero, kero
 QUIERO = re.compile(r"[qk]u*i+e+r+o+|\b" + Q + r"\b")                       # basta con que aparezca en cualquier parte del comentario
-ENTRADA = (rf"(?:(?:yo )?(?:{Q}|quisiera|necesito)\W*(?:e+n+t+r+a+r+|pa+sa+r+)|(?:dejame|dejadme|me dejas) (?:entrar|pasar))\b\W*"
-    r"(?:(?:al? (?:refugio|bunker)|ahi|aqui|dentro|ya|tio|portero|sargento|señor|por favor)\W+(?=(?:por ?que|porq|xq|pq|ya que)\b))*"
+ENTRADA = (rf"(?:(?:yo )?(?:{Q}|quisiera|necesito)\W*(?:e+n+t+r+a+r+|pa+sa+r+|(?:subir(?:me)?|embarcar(?:me)?)(?=\W+(?:a bordo|al barco|por ?que|porq|xq|pq|ya)\b|\W*$))|(?:dejame|dejadme|me dejas) (?:entrar|pasar|subir))\b\W*"
+    r"(?:(?:al? (?:refugio|bunker|barco)|a bordo|ahi|aqui|dentro|ya|tio|portero|sargento|capitan|señor|por favor)\W+(?=(?:por ?que|porq|xq|pq|ya que)\b))*"
     r"(?:(?:por ?que|porq|porke|xq|xk|pq|pk|x q|ya que|para|pa|pues|por(?! favor))\b\W*)?")
 PIDE = re.compile(ENTRADA); ENTRAR = re.compile(r"^\W*(?:hola\W+)?" + ENTRADA)
 
@@ -35,9 +35,9 @@ def motivo_de(t):
     """-> (motivo, si es «para…»). «quiero entrar porque llueve» -> llueve; «tengo hambre quiero entrar» -> tengo hambre; «quiero croquetas» -> entero"""
     p = llano(t); m = PIDE.search(p)
     if not m or re.search(r"\b(?:no|ni|nunca)\W*$", p[:m.start()]): return t, False
-    d = m.end() + re.match(r"(?:\W*(?:ya|yaa|ahora|ahora mismo|aqui|ahi|al? (?:refugio|bunker)|dentro|tio|bro|portero|sargento|señor|jaja\w*|y|que|pues)\b(?! (?:se|me|te|no) )\W*)*", p[m.end():]).end()      # relleno: «quiero entrar ya»
+    d = m.end() + re.match(r"(?:\W*(?:ya|yaa|ahora|ahora mismo|aqui|ahi|al? (?:refugio|bunker|barco)|a bordo|dentro|tio|bro|portero|sargento|capitan|señor|jaja\w*|y|que|pues)\b(?! (?:se|me|te|no) )\W*)*", p[m.end():]).end()      # relleno: «quiero entrar ya»
     if re.search(r"\w", p[d:]): return motivo_de(t[d:].strip()) if ENTRAR.match(p[d:]) else (t[d:].strip(), bool(re.search(r"\bpara?\W*$", m[0])))
-    a = p[:m.start()]; i = re.match(r"(?:\W*(?:hola|holi|buenas|hey|oye|ey|portero|sargento|señor)\b\W*)*", a).end(); f = re.search(r"(?:\W*\b(?:y|porque|pues|asi que|por eso|entonces|pero)\b)*\W*$", a).start()
+    a = p[:m.start()]; i = re.match(r"(?:\W*(?:hola|holi|buenas|hey|oye|ey|portero|sargento|capitan|señor)\b\W*)*", a).end(); f = re.search(r"(?:\W*\b(?:y|porque|pues|asi que|por eso|entonces|pero)\b)*\W*$", a).start()
     return t[i:f].strip() if f > i else "", False
 
 
@@ -103,20 +103,24 @@ HORAS = ((.25, "amanecer"), (.66, "dia"), (.83, "tarde"), (1, "noche"))      # p
 CLIMAS = ("despejado", "lluvia", "sol", "niebla", "nieve")                    # uno por día, sin repetir hasta que salen todos («sol» es otro día despejado)
 SORPRESAS = {"apagon": (.95, 3.3, 2.1), "gallina": (.45, 3.0, 2.2), "paquete": (.5, 3.2, 1.9), "vendedor": (1.3, 2.6, 2.0), "bailon": (1.5, 3.6, 2.3)}      # cuándo empieza cada frase y cuánto queda después de la segunda
 RAPIDAS = ("muelle", "trampilla", "bota"); DENTRO = 3.9      # lo que dura la escena de quien entra, contando la puerta
-# ---------- los dos juegos: mismas reglas, cola y regalos; cambian la página, las frases y cómo se va la gente ----------
+# ---------- los juegos: mismas reglas, cola y regalos; cambian la página, las frases y cómo se va la gente ----------
 TEMAS = {
     "zombi": {"nombre": "Refugio zombi", "pagina": "index.html", "idas": IDAS, "rapidas": RAPIDAS, "dentro": DENTRO, "corto": 0,
         "galaxia": ("¡GALAXIA!", "¡Llega el ejército a salvar el refugio!"), "zombis": ("¡HORDA GIGANTE!", "¡Va directa a por la cola!"), "horda": ("¡HORDA EN 1 TURNO!", "Defensa al {n} %"),
-        "malo": "El escáner dijo que tenía mordiscos.", "rota": "La muralla está medio rota", "vienen": "Los zombis llegan enseguida", "rotulos": {}},
+        "malo": "El escáner dijo que tenía mordiscos.", "rota": "La muralla está medio rota", "vienen": "Los zombis llegan enseguida", "rotulos": {}, "llaman": ("portero", "refugio")},      # llaman: cómo les dice la gente al que decide y al sitio
     "nuclear": {"nombre": "Búnker nuclear", "pagina": "nuclear.html", "rapidas": ("trampilla", "guante", "muelle"), "dentro": 3.6, "corto": 1.9,      # corto: lo mismo en modo exprés, sin gente dentro
         "idas": {"F": {"andando": 2.25, "trampilla": 1.75, "guante": 1.8, "muelle": 1.55, "tubo": 2.2, "cucaracha": 2.7, "globos": 2.7, "ovni": 2.75, "gancho": 2.4}, "M": {"m_gancho": 2.9, "m_tubo": 2.7, "m_trampilla": 2.3, "m_corre": 2.6, "m_baila": 3.2}},      # los dibuja web/nuclear/juego.js
         "galaxia": ("¡GALAXIA!", "¡Llega el ejército a salvar el búnker!"), "zombis": ("¡BOMBA ATÓMICA!", "¡Va directa a por la cola!"), "horda": ("¡TORMENTA EN 1 TURNO!", "Puerta al {n} %"),
-        "malo": "El contador de radiación dijo que era mutante.", "rota": "La puerta del búnker está medio rota", "vienen": "La tormenta radiactiva llega enseguida", "rotulos": {"zombis": "Bomba\natómica"}}}
+        "malo": "El contador de radiación dijo que era mutante.", "rota": "La puerta del búnker está medio rota", "vienen": "La tormenta radiactiva llega enseguida", "rotulos": {"zombis": "Bomba\natómica"}, "llaman": ("sargento", "bunker")},
+    "pirata": {"nombre": "Barco pirata", "pagina": "pirata.html", "rapidas": ("patada", "barril", "red", "perro"), "dentro": 3.6, "corto": 1.7,
+        "idas": {"F": {"tablon": 3.3, "tiburon": 3.4, "canon": 3.1, "patada": 1.9, "ola": 2.6, "pulpo": 3.0, "gaviotas": 2.9, "barril": 2.2, "ballena": 3.2, "red": 2.6}, "M": {"m_tablon": 3.9, "m_canon": 3.6, "m_huesos": 3.2, "m_perro": 3.1, "m_baila": 3.4}},      # los dibuja web/pirata/juego.js
+        "galaxia": ("¡GALAXIA!", "¡Llega la flota de oro a salvar el barco!"), "zombis": ("¡EL KRAKORGI!", "¡Va directo a por la cola!"), "horda": ("¡ABORDAJE EN 1 TURNO!", "Casco al {n} %"),
+        "malo": "La brújula dijo que tenía una maldición.", "rota": "El casco del barco está medio roto", "vienen": "Los esqueletos piratas llegan enseguida", "rotulos": {"zombis": "Kraken\ncorgi"}, "llaman": ("capitan", "barco|galeon")}}
 MUNDO = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "victorias": 0, "dentro": [], "clima": "despejado", "fuera": 0}      # lo que cada juego lleva por su cuenta
 
 
 def frases(tema):
-    """las frases del juego. El nuclear parte de las mismas y cambia lo que dice frases-nuclear.json"""
+    """las frases del juego. Los otros parten de las del zombi y cambian lo que dice su archivo: frases-nuclear.json, frases-pirata.json"""
     F = json.loads((AQUI / "frases.json").read_text("utf-8-sig")); f = AQUI / f"frases-{tema}.json"
     if tema == "zombi" or not f.exists(): return F
     N = json.loads(f.read_text("utf-8-sig")); R = [(re.compile(a), b) for a, b in N["reglas"]]
@@ -131,12 +135,14 @@ def frases(tema):
     for k, v in N["suma"].items():
         if isinstance(v, list): F[k] += v
         else: [F[k][q].extend(L) for q, L in v.items()]
-    for c in F["categorias"]: c["si"] = c["si"].replace("portero", "(?:portero|sargento)").replace("refugio", "(?:refugio|bunker)")
-    i = next(i for i, c in enumerate(F["categorias"]) if c.get("id") == "aspirante"); F["categorias"][i:i] = N["nuevas"]      # después de los temas delicados
+    quien, donde = TEMAS[tema]["llaman"]
+    for c in F["categorias"]: c["si"] = c["si"].replace("portero", f"(?:portero|{quien})").replace("refugio", f"(?:refugio|{donde})")
+    for antes, L in ("aspirante", N["nuevas"]), ("sabe", N.get("ultimas", [])):      # las nuevas, después de los temas delicados; las últimas, cuando no encaja nada más concreto
+        i = next(i for i, c in enumerate(F["categorias"]) if c.get("id") == antes); F["categorias"][i:i] = L
     return F
 
-SALAS = (("letrinas", r"letrin|retrete|bano|barr|freg|limpi|ropa|basura|cubo"), ("huerto", r"huert|gallin|plant|reg[ao]r|lechug|tomat|jardin"), ("salon", r"\banim|music|cant|bail|fiest|chist|guitarr"),
-         ("cocina", r"cocin|sopa|cena|comida|patat|lata|atun|pan\b|servir|probar|desayun|croquet"), ("taller", r"arregl|repar|clav|muralla|valla|verja|tapar|vigil|patrull|afil|nudos|zombi|apagar|guardia"))
+SALAS = (("letrinas", r"letrin|retrete|bano|barr|freg|limpi|ropa|basura|cubo"), ("huerto", r"huert|gallin|plant|reg[ao]r|lechug|tomat|jardin|limoner"), ("salon", r"\banim|music|cant|bail|fiest|chist|guitarr"),
+         ("cocina", r"cocin|sopa|cena|comida|patat|lata|atun|pan\b|servir|probar|desayun|croquet|gamba|pesc[ao]|coco|limon(?!er)|galleta"), ("taller", r"arregl|repar|clav|muralla|valla|verja|tapar|vigil|patrull|afil|nudos|zombi|apagar|guardia|casco|\bvela\b|\bremar|timon|canon|cofa|\bproa|\bancla|achicar|agujero|esqueleto|tiburon"))
 ORDENES = (("E", "👍✅👌", r"s|si+|sip|sep|yes|entra+|entre|entrar|adentro|dentro|pasa+|pase|pasar|adelante|abre|abrele|abrid|abridle|bienvenid[oa]|admitid[oa]|aceptad[oa]|acepto"),
            ("F", "👎❌🚫", r"n|no+|nop|nope|nah|nunca|jamas|ni|fuera+|largo|largate|vete|echal[oa]|echadl[oa]|rechazad[oa]|rechazo|denegad[oa]"),
            ("T", "🔨🛠", r"curr[aeo]+|currar|currando|trabaj[aeo]+|trabajar|trabajando|tajo|cocin[aeo]|cocinar"))

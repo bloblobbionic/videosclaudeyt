@@ -220,46 +220,55 @@ ok(all(sorted(T_[i:i + 5]) == sorted(J_.CLIMAS) for i in range(0, 20, 5)) and al
 k_ = j(); ok(k_.sorpresa()["user"] == "", "sin nadie dentro"); k_.r["dentro"] = [["1", "ana", 3]]; k_.turnos = 1; V_ = [k_.sorpresa() for _ in range(40)]; ok({s["n"] for s in V_} == set(J_.SORPRESAS) - {"apagon"} and all(s["user"] == "ana" for s in V_), "de día no hay apagón"); k_.turnos = N_ - 2; ok(k_.sorpresa("apagon")["n"] == "apagon" and "apagon" in {k_.sorpresa()["n"] for _ in range(12)}, "apagón")
 for n_ in J_.SORPRESAS: ok(re.search(rf"^  {n_}\(m\) \{{", web_, re.M) and n_ in k_.F["sorpresas"], n_)
 ok(all(len(f[0]) < 62 and len(f[1]) < 62 for s in k_.F["sorpresas"].values() for f in s["frases"]) and set(k_.F["clima"]) == {"lluvia", "niebla", "nieve"} and all(n_ in art_["f"] for n_ in ("caja", "cajab", "paquete", "lata", "radio", "carro", "huevo", "gallina0")), "sucesos")
-# el otro juego: el búnker nuclear. Mismas reglas, otras frases, otra página
-CN = {**C, "tema": "nuclear"}; nj = lambda s=1: Juego(CN, semilla=s); webn = (AQUI / "web/nuclear/juego.js").read_text("utf-8"); k_ = nj(); JN = J_.TEMAS["nuclear"]
-VIEJO = re.compile(r"zomb|mordisco(?!\w)|horda|muralla|\bvalla|esc[aá]ner|refugi|porter|garita|\bverja|\btorre\b|\bpatio", re.I)
+# los otros juegos: el búnker nuclear y el barco pirata. Mismas reglas, otras frases, otra página
 def hojas(o, dn=""):
     if isinstance(o, str): yield dn, o
     elif isinstance(o, (list, tuple)):
         for v in o: yield from hojas(v, dn)
     elif isinstance(o, dict):
         for q, v in o.items():
-            if q not in ("si", "n", "x", "id", "re", "nom", "cap"): yield from hojas(v, f"{dn}.{o.get('id', '')}{q}")
-for dn, f in hojas(k_.F): ok(not VIEJO.search(f), (dn, f))
-NF = json.loads((AQUI / "frases-nuclear.json").read_text("utf-8")); vz = {f for _, f in hojas(json.loads((AQUI / "frases.json").read_text("utf-8")))}; ok(set(NF["cambia"]) <= vz, set(NF["cambia"]) - vz)      # cada frase cambiada a mano existe en la original
-ok({c["id"] for c in j().F["categorias"]} < {c["id"] for c in k_.F["categorias"]} and set(j().F) == set(k_.F) and set(j().F["avisos"]) == set(k_.F["avisos"]) and not any(VIEJO.search(v) for _, v in hojas(JN)), "faltan grupos")
-for i, L in dict(bomba="hay un misil, he visto el boton rojo", uranio="traigo uranio, trabajaba en el reactor", mutante="soy mutante, tengo tres brazos, me ha salido otro dedo", radiacion="soy radiactivo, brillo en la oscuridad", traje="tengo una mascara de gas, llevo un traje amarillo", bicho="tengo una cucaracha gigante", setas="traigo setas", lluvia_acida="hay lluvia acida, cae ceniza", otro_bunker="tengo un bunker, vivo bajo tierra", militar="soy soldado, hice la mili", apocalipsis="es el fin del mundo", historia="yo estuve en chernobil", hijos="tengo tres hijos", fan="me gusta tu bigote sargento", saludo="hola sargento", insulto="sargento eres tonto", cocina="se cocinar", aspirante="quiero ser sargento").items():
-    for t in L.split(", "): c_ = k_.entiende(t)[0].get("id"); ok(c_ == i or i == "aspirante" and c_ == "militar", (t, c_, i))
-ok(k_.entiende("quiero ser portero")[0]["id"] == "aspirante" and J_.motivo_de("quiero entrar al bunker porque llueve")[0] == "llueve" and J_.motivo_de("sargento quiero entrar ya")[0] == "", "motivo")
-frn = set(); quien_ = 0
-for s_i in range(4):
-    k = nj(s_i)
-    for c_ in k.F["categorias"]:
-        for v_ in "ETF":
-            for f in c_.get(v_) or []: ok(len(f.split("|")[0]) <= 100 and f.count("|") in (0, 2) and (f.count("|") == 0 or f.split("|")[2] in ("comida", "defensa", "ambos")), f)
-    for t in ["soy mutante", "brillo en la oscuridad", "traigo setas", "soy soldado", "hola", "jaja", "soy panadero", "tengo hambre", "por favor", "tengo un tanque", "mi suegra", "", "no se cocinar", "hay cucarachas", "es el fin del mundo"] * 12:
-        quien_ += 1; k.comentario(f"u{quien_ % 40}", f"user{quien_ % 40}", "", t or "quiero entrar"); x_ = k.siguiente(); br = quien_ % 5 == 0; f0 = k.r["fuera"]; d = k.decidir(x_, breve=br); ok(k.r["fuera"] - f0 == (d["v"] in "FM"), "contador de fuera"); frn.add(d["frase"]); k.atendido(d["pago"])
-        ok(not VIEJO.search(d["frase"].replace(t, "")) and "{" not in d["frase"] and "|" not in d["frase"] and len(d["frase"]) < 165, d["frase"]); I = JN["idas"]
-        ok(d["escena"] in I[d["v"]] and d["dura"] == I[d["v"]][d["escena"]] and (not br or d["escena"].removeprefix("m_") in JN["rapidas"]) if d["v"] in "FM" else d["dura"] == (JN["corto"] if br else JN["dentro"]) and (d["sala"] is None) == br, d)
-        if k.toca_noche(): k.noche()
-ok(k.estado()["tema"] == "nuclear" and k.estado()["fuera"] == k.r["fuera"] and len(frn) > 400, len(frn))
-for q in {q for L in JN["idas"].values() for q in L}: ok(re.search(rf"^  {q.removeprefix('m_')}\(a\) {{", webn, re.M) and (q in webn), q)
-for q in J_.SORPRESAS: ok(re.search(rf"^  {q}\(m\) \{{", webn, re.M) and q in k.F["sorpresas"], q)
-for q in ("turno", "espera_jefe", "prisa", "veredicto", "aviso", "mini", "rotulos", "noche", "arrasa", "rescate", "sorpresa", "tiempo", "llamada", "corta", "recarga", "estado"): ok(re.search(rf"\b{q}(?:\(m?\) \{{|: )", webn), q)
-ok(all((AQUI / f"web/nuclear/arte/{q}").stat().st_size > 9000 for q in ("musica.ogg", "muro_base.webp", "hoja_base.webp", "mesa_prof.webp", "tunel_base.webp", "fuera_base.webp", "yermo_cielo_base.webp", "yermo_cielo_azul.webp", "yermo_tierra.webp", "plantilla.woff2")) and all("<title>Refugio 24</title>" in (AQUI / "web" / T_["pagina"]).read_text("utf-8") for T_ in J_.TEMAS.values()), "archivos")
-b_.tema = "nuclear"; ok(cerebro.SIS_NUCLEAR != cerebro.SIS and not VIEJO.search(cerebro.SIS_NUCLEAR), "guion")
-for t, no, i, v, f in cerebro.EJEMPLOS_NUCLEAR: q = B.lee(f"piensa: {i}\ndecide: {v}\ndice: {f}"); ok(q and not b_.pega(q, s_, t) and not VIEJO.search(t + i + v + f), (f, q and b_.pega(q, s_, t)))
+            if q not in ("si", "n", "x", "id", "re", "nom", "cap", "llaman"): yield from hojas(v, f"{dn}.{o.get('id', '')}{q}")
+CEN = r"zomb|mordisco(?!\w)|horda|muralla|\bvalla|esc[aá]ner|refugi|porter|garita|\bverja|\btorre\b|\bpatio"; CN = {**C, "tema": "nuclear"}; FZ = json.loads((AQUI / "frases.json").read_text("utf-8")); vz = {f for _, f in hojas(FZ)}
+OTROS = {"nuclear": {"viejo": CEN, "arte": ("musica.ogg", "muro_base.webp", "hoja_base.webp", "mesa_prof.webp", "tunel_base.webp", "fuera_base.webp", "yermo_cielo_base.webp", "yermo_cielo_azul.webp", "yermo_tierra.webp", "plantilla.woff2"),
+        "temas": dict(bomba="hay un misil, he visto el boton rojo", uranio="traigo uranio, trabajaba en el reactor", mutante="soy mutante, tengo tres brazos, me ha salido otro dedo", radiacion="soy radiactivo, brillo en la oscuridad", traje="tengo una mascara de gas, llevo un traje amarillo", bicho="tengo una cucaracha gigante", setas="traigo setas", lluvia_acida="hay lluvia acida, cae ceniza", otro_bunker="tengo un bunker, vivo bajo tierra", militar="soy soldado, hice la mili", apocalipsis="es el fin del mundo", historia="yo estuve en chernobil", hijos="tengo tres hijos", fan="me gusta tu bigote sargento", saludo="hola sargento", insulto="sargento eres tonto", cocina="se cocinar", aspirante="quiero ser portero"),
+        "motivos": {"quiero entrar al bunker porque llueve": "llueve", "sargento quiero entrar ya": ""}, "dicen": ["soy mutante", "brillo en la oscuridad", "traigo setas", "soy soldado", "hola", "jaja", "soy panadero", "tengo hambre", "por favor", "tengo un tanque", "mi suegra", "", "no se cocinar", "hay cucarachas", "es el fin del mundo"]},
+    "pirata": {"viejo": CEN + r"|b[uú]nker|sargento|\bcalles?\b|mutant|\bapocalip|huerto|gallin|despensa|linterna|\bbomba", "arte": ("musica.ogg", "cubierta_base.webp", "cubierta_sol.webp", "cubierta_farol.webp", "mesa_prof.webp", "mesa_farol.webp", "bodega_base.webp", "vela.webp", "calavera.webp", "sancreek.woff2", "piedra.woff2", "texto.woff2"),
+        "temas": dict(historia="vengo en patera", ahogo="me ahogo, mi bote se hunde, socorro", pirata="soy pirata, se hacer abordajes", tesoro="tengo un mapa, traigo un cofre", nadar="nadar, se nadar, se bucear", sirena="soy una sirena", monstruo="me persigue un tiburon, he visto un pulpo", pesca="pescar, traigo gambas, se pescar", mareo="me mareo, voy a vomitar", navegar="remar, hacer nudos, llevar el timon", canon="disparar cañones, tengo una espada", pata="tengo una pata de palo, llevo un parche", isla="vengo de una isla desierta, soy un naufrago", loro="tengo un loro, hay un mono", limonada="traigo ron", maldicion="estoy maldito, soy un fantasma", motin="esto es un motin", nada="nada, no se hacer nada", fregona="fregar, limpiar la cubierta", vigia="vigilar, tierra a la vista", hacer="patinar, contar chistes, se patinar", hijos="tengo tres hijos", fan="me gusta tu bigote capitan", saludo="hola capitan", insulto="capitan eres tonto", cocina="cocinar, se cocinar", aspirante="quiero ser capitan", musica="cantar, bailar", sueño="dormir", hambre="comer", duelo="mi perro ha muerto"),
+        "motivos": {"quiero subir a bordo porque llueve": "llueve", "quiero entrar al barco porque se nadar": "se nadar", "capitan quiero subir ya": "", "quiero subir porque me mareo": "me mareo", "quiero subir a la cofa": "quiero subir a la cofa"}, "dicen": ["nadar", "cocinar", "bailar", "nada", "se hacer nudos", "tengo un mapa", "soy pirata", "me mareo", "un tiburon", "hola", "jaja", "soy panadero", "tengo hambre", "por favor", "mi suegra", "", "no se cocinar", "patinar", "contar chistes", "tengo un gato", "soy medico", "fregar"]}}
+for tema, O in OTROS.items():
+    CT = {**C, "tema": tema}; tj = lambda s=1: Juego(CT, semilla=s); webt = (AQUI / f"web/{tema}/juego.js").read_text("utf-8"); k_ = tj(); JT = J_.TEMAS[tema]; VIEJO = re.compile(O["viejo"], re.I)
+    for dn, f in hojas(k_.F): ok(not VIEJO.search(f), (tema, dn, f))
+    NF = json.loads((AQUI / f"frases-{tema}.json").read_text("utf-8")); ok(set(NF["cambia"]) <= vz, set(NF["cambia"]) - vz)      # cada frase cambiada a mano existe en la original
+    ok({c["id"] for c in j().F["categorias"]} < {c["id"] for c in k_.F["categorias"]} and set(j().F) == set(k_.F) and set(j().F["avisos"]) == set(k_.F["avisos"]) and set(JT) == set(J_.TEMAS["zombi"]) and not any(VIEJO.search(v) for _, v in hojas(JT)), "faltan grupos")
+    for i, L in O["temas"].items():
+        for t in L.split(", "): c_ = k_.entiende(t)[0].get("id"); ok(c_ == i, (tema, t, c_, i))
+    for t, m_ in O["motivos"].items(): ok(J_.motivo_de(t)[0] == m_, (t, J_.motivo_de(t)))
+    frn = set(); quien_ = 0
+    for s_i in range(4):
+        k = tj(s_i)
+        for c_ in k.F["categorias"]:
+            for v_ in "ETF":
+                for f in c_.get(v_) or []: ok(len(f.split("|")[0]) <= 100 and f.count("|") in (0, 2) and (f.count("|") == 0 or f.split("|")[2] in ("comida", "defensa", "ambos")), f)
+        for t in O["dicen"] * 12:
+            quien_ += 1; k.comentario(f"u{quien_ % 40}", f"user{quien_ % 40}", "", t or "quiero entrar"); x_ = k.siguiente(); br = quien_ % 5 == 0; f0 = k.r["fuera"]; d = k.decidir(x_, breve=br); ok(k.r["fuera"] - f0 == (d["v"] in "FM"), "contador de fuera"); frn.add(d["frase"]); k.atendido(d["pago"])
+            ok(not VIEJO.search(d["frase"].replace(t, "")) and "{" not in d["frase"] and "|" not in d["frase"] and len(d["frase"]) < 165, d["frase"]); I = JT["idas"]
+            ok(d["escena"] in I[d["v"]] and d["dura"] == I[d["v"]][d["escena"]] and (not br or d["escena"].removeprefix("m_") in JT["rapidas"]) if d["v"] in "FM" else d["dura"] == (JT["corto"] if br else JT["dentro"]) and (d["sala"] is None) == br, d)
+            if k.toca_noche(): k.noche()
+    ok(k.estado()["tema"] == tema and k.estado()["fuera"] == k.r["fuera"] and len(frn) > 400, len(frn))
+    ok(all(any(q.removeprefix("m_") in JT["rapidas"] for q in L) for L in JT["idas"].values()), "en exprés hace falta alguna salida rápida")
+    for q in {q for L in JT["idas"].values() for q in L}: ok(re.search(rf"^  {q.removeprefix('m_')}\(a\) {{", webt, re.M) and (q in webt), q)
+    for q in J_.SORPRESAS: ok(re.search(rf"^  {q}\(m\) \{{", webt, re.M) and q in k.F["sorpresas"] and all(len(f[0]) < 62 and len(f[1]) < 62 for f in k.F["sorpresas"][q]["frases"]), q)
+    for q in ("turno", "espera_jefe", "prisa", "veredicto", "aviso", "mini", "rotulos", "noche", "arrasa", "rescate", "sorpresa", "tiempo", "llamada", "corta", "recarga", "estado"): ok(re.search(rf"\b{q}(?:\(m?\) \{{|: )", webt), q)
+    ok(all((AQUI / f"web/{tema}/arte/{q}").stat().st_size > 9000 for q in O["arte"]) and all("<title>Refugio 24</title>" in (AQUI / "web" / T_["pagina"]).read_text("utf-8") for T_ in J_.TEMAS.values()) and f'data-j="{tema}"' in (AQUI / "web/panel.html").read_text("utf-8"), "archivos")
+    sis_, ej_, muro_, _ = cerebro.GUIONES[tema]; b_.tema = tema; ok(sis_ != cerebro.SIS and not VIEJO.search(sis_) and muro_ in sis_, "guion")
+    for t, no, i, v, f in ej_: q = B.lee(f"piensa: {i}\ndecide: {v}\ndice: {f}"); ok(q and not b_.pega(q, s_, t) and not VIEJO.search(t + i + v + f) and re.fullmatch(r"[A-ZÁÉÍÓÚÑ¿¡][a-zA-ZáéíóúüñÁÉÍÓÚÜÑ0-9 ,.;:¿?¡!%-]{18,140}[.!?]", f), (f, q and b_.pega(q, s_, t)))
+ok(set(cerebro.GUIONES) == set(J_.TEMAS), "cada juego con su guion")
 # cambiar de juego en pleno directo: la cola, los pases y los jefes siguen; cada juego guarda su día, y al volver está donde estaba. También después de reiniciar
 import tempfile; from pathlib import Path
 with tempfile.TemporaryDirectory() as t_:
     f_ = Path(t_) / "estado.json"; k = Juego(C, f_, 1); k.nueva_sala("1"); [k.comentario(u, u, "", "quiero entrar porque sé cocinar") for u in "abc"]; k.regalo("b", "b", "", "x", 200); k.regalo("z", "z", "", "x", 100); k.likes = 50; k.r.update(dia=7, gente=30, comida=80, fuera=9); k.turnos = 5; c0 = [q.uid for q in k.cola]
     ok(k.cambia("nuclear") and not k.cambia("nuclear") and not k.cambia("x") and k.tema == "nuclear" and (k.r["dia"], k.r["gente"], k.r["fuera"], k.turnos) == (1, 6, 0, 0) and [q.uid for q in k.cola] == c0 and k.saldo == {"z": 100} and k.r["jefes"][0]["uid"] == "b" and k.likes == 50, k.r)
     k.r.update(dia=3, gente=12); k.guardar(); k2 = Juego(CN, f_, 1); ok(k2.tema == "nuclear" and k2.r["dia"] == 3 and [q.uid for q in k2.cola] == c0 and "bomba" in {c["id"] for c in k2.F["categorias"]}, "reinicio en el nuevo")
-    k3 = Juego(C, f_, 1); ok(k3.tema == "zombi" and (k3.r["dia"], k3.r["gente"], k3.r["comida"], k3.r["fuera"]) == (7, 30, 80, 9) and [q.uid for q in k3.cola] == c0 and "bomba" not in {c["id"] for c in k3.F["categorias"]} and k3.r["mundos"]["nuclear"]["dia"] == 3, k3.r); ok(k3.cambia("nuclear") and k3.r["dia"] == 3, "vuelta"); json.dumps(k3.r)
+    k3 = Juego(C, f_, 1); ok(k3.tema == "zombi" and (k3.r["dia"], k3.r["gente"], k3.r["comida"], k3.r["fuera"]) == (7, 30, 80, 9) and [q.uid for q in k3.cola] == c0 and "bomba" not in {c["id"] for c in k3.F["categorias"]} and k3.r["mundos"]["nuclear"]["dia"] == 3, k3.r); ok(k3.cambia("nuclear") and k3.r["dia"] == 3, "vuelta"); json.dumps(k3.r); ok(k3.cambia("pirata") and k3.tema == "pirata" and k3.r["dia"] == 1 and [q.uid for q in k3.cola] == c0 and k3.cambia("zombi") and k3.r["dia"] == 7 and k3.cambia("nuclear") and k3.r["dia"] == 3, "los tres")
     e_ = {k: v for k, v in json.loads(f_.read_text("utf-8")).items() if k not in ("tema", "mundos", "fuera")}; f_.write_text(json.dumps(e_), "utf-8"); ok(Juego(C, f_, 1).r["dia"] == 3, "estado de una versión anterior")
 print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")
