@@ -1,0 +1,30 @@
+BARCO PIRATA 24 (va aparte de tu Refugio 24)
+
+Tiene su carpeta, su ventana, su panel y sus ajustes. No cambia nada de tu
+version actual: puedes borrar esta carpeta cuando quieras y la otra sigue igual.
+
+INSTALARLO (una sola vez)
+1. Clic derecho en el ZIP, "Extraer todo". Ponla donde quieras, pero NO dentro
+   de la carpeta de tu Refugio 24.
+2. Abre instalar.bat y espera a TODO LISTO. Busca solo tu Refugio 24 y aprovecha
+   sus voces y su cerebro, para no descargarlos otra vez. Tambien copia tu
+   usuario, tus precios y tus palabras prohibidas. Si no lo encuentra, te pide
+   que arrastres su carpeta a la ventana.
+3. Abre demo.bat para verlo con chat inventado.
+
+EMITIR
+- Cierra antes el Refugio 24. Con los dos abiertos se oyen los dos a la vez.
+- Abre iniciar-con-ventana.bat.
+- En TikTok LIVE Studio anade una fuente nueva: Captura de ventana, la ventana
+  "Barco Pirata 24". La fuente de "Refugio 24" dejala como esta.
+  El sonido, igual que siempre (audio de Microsoft Edge).
+- Para volver al de siempre: cierra este y abre el tuyo.
+
+Escena: http://127.0.0.1:8064/    Panel: http://127.0.0.1:8064/panel.html
+
+Si algo falla, en el panel pulsa "Copiar informe" y pegaselo a Claude.
+
+Creditos: IA Gemma 4 de Google (Apache 2.0) con llama.cpp (MIT); voces
+Supertonic 3 de Supertone (OpenRAIL-M, por eso sale "Voces IA") y Piper davefx
+(CC0) y sharvard (CC BY 3.0, Universidad de Edimburgo); letras Sancreek, Piedra
+y Barlow Condensed (OFL); three.js (MIT); musica y arte propios.

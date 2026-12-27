@@ -41,6 +41,8 @@ Arriba del panel están los tres botones: **🧟 Refugio zombi**, **☢️ Búnk
 
 Las reglas, los precios, el jefe, el modo exprés, los sucesos y las voces son los mismos. **La cola, los pases, los jefes y los likes siguen** al cambiar; el día, la gente, la comida y la defensa de cada juego se guardan aparte, y al volver están como los dejaste.
 
+**El barco pirata suelto:** `python separado/empaqueta.py Barco-Pirata-24.zip` hace una instalación aparte, con su carpeta, su ventana («Barco Pirata 24»), su puerto (8064) y solo ese juego. Su instalador aprovecha las voces y el cerebro del Refugio 24 que ya haya en el PC sin cambiar nada en esa carpeta. Lo que la distingue está en su `config.json`: `nombre`, `juegos`, `tema` y `puerto`.
+
 En el búnker manda un sargento con traje amarillo y contador de radiación. En el barco, un capitán con parche, un loro que se mete en todo y una brújula que huele maldiciones; ahí la gente escribe **qué sabe hacer a bordo** (vale cualquier otra cosa, como siempre). En los dos, cada persona es un muñeco 3D distinto según su @ (siempre el mismo para la misma persona). Cambia esto:
 | Refugio zombi | Búnker nuclear | Barco pirata |
 |---|---|---|

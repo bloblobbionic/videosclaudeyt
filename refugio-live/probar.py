@@ -1,7 +1,9 @@
 """python probar.py: comprueba reglas, filtro, regalos y equilibrio (sin red ni voz)"""
 import re, json, statistics
 from juego import Juego, AQUI, eco
-C = {**json.loads((AQUI / "config.json").read_text("utf-8-sig")), "tema": "zombi"}; n = 0
+# precios y ajustes fijos: si has cambiado los tuyos en config.json, la comprobación no se queja
+C = {**json.loads((AQUI / "config.json").read_text("utf-8-sig")), "usuario_tiktok": "@TU_CUENTA", "mostrar_fotos": True, "max_letras": 95, "max_cola": 150, "turnos_por_noche": 12, "likes_por_caja": 3000, "probabilidad_mordido": .06,
+     "regalos": {"puestos_por_moneda": 1, "grande": 10, "puestos_grande": 20, "primero": 100, "jefe": 200, "turnos_de_jefe": 5, "zombis": 300, "horda": 1000}, "tema": "zombi"}; n = 0
 def ok(c, m):
     global n; n += 1; assert c, m
 def j(**k): return Juego({**C, **k}, semilla=1)

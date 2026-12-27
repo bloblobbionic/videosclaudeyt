@@ -1,7 +1,7 @@
 """Directo «Refugio 24»: lee el chat de TikTok, pone las voces en local y manda la escena al navegador / OBS.
    python refugio.py          directo real (usuario en config.json)
    python refugio.py --demo   chat y regalos simulados"""
-import asyncio, http.client, json, os, random, re, socket, subprocess, sys, time, traceback, urllib.request, webbrowser
+import asyncio, html, http.client, json, os, random, re, socket, subprocess, sys, time, traceback, urllib.request, webbrowser
 from pathlib import Path
 from aiohttp import web, WSMsgType
 from cerebro import Cerebro
@@ -18,7 +18,8 @@ if CFG.get("precios") != 8:                    # configuración anterior: pone l
     (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Precios actualizados: 200 = ser el jefe 5 turnos, Corgi (299) = horda gigante que arrasa la cola.")
 CFG["max_cola"] = max(500, CFG.get("max_cola", 0))      # cuentan todos los comentarios: que no se llene
 DEMO = "--demo" in sys.argv
-if CFG.get("tema") not in TEMAS: CFG["tema"] = "zombi"      # el juego: «zombi» o «nuclear». Se cambia con un botón del panel
+NOMBRE = str(CFG.get("nombre") or "Refugio 24"); JUEGOS = [q for q in CFG.get("juegos") or TEMAS if q in TEMAS] or list(TEMAS)      # una instalación aparte (el barco pirata suelto) lleva su nombre, su puerto y solo su juego
+if CFG.get("tema") not in JUEGOS: CFG["tema"] = JUEGOS[0]      # el juego: «zombi», «nuclear» o «pirata». Se cambia con un botón del panel
 MIME = {".webp": "image/webp", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".html": "text/html"}
 
 
@@ -26,7 +27,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "27-dic-2"
+VERSION = "27-dic-3"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -82,7 +83,7 @@ class Directo:
         self.regalos, self.otros, self.vistos, self.avances, self.arrasan = [], [], set(), {}, []; self.rotulos = rotulos(); self.gustan = {}; self.lector = Lector(self); self.hambre = self.alerta = False
         self.gente = {}; self.notas = []; self.pulso = None; self.vivo = self.nace = time.time(); self.reconecta = False; self.t_rec = self.t_voz = 0.0; self.dice = (0.0, ""); self.panel = False; self.tarea = None; self.forzado = False; self.t_sor = time.time() + random.uniform(80, 130); self.pide_sor = self.sor = None; self.dicho_clima = self.j.r.get("clima", "")
         if DEMO: self.j.cola, self.j.saldo, self.j.likes, self.j.turnos = [], {}, 0, 0; self.j.pagados = set()
-        self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.ia = Cerebro(self.nota, CFG["puerto"] + 100); self.ia.tema = self.j.tema; self.pide_tema = None
+        self.voz.aviso = self.nota; self.voz.carga(); self.pinta = None; self.ia = Cerebro(self.nota, CFG["puerto"] + 100); self.ia.tema = self.j.tema; self.pide_tema = None; self.otra = ""
 
     def nota(self, t):
         """lo que pasa por dentro (fallos, reconexiones): ventana negra, informe del panel y registro.txt"""
@@ -444,7 +445,7 @@ class Directo:
         ms = sum(self.voz.ms) / len(self.voz.ms) if self.voz.ms else 0
         S.append(["voz", 2, "Las voces no cargan" if not self.voz.baja else "Descargando las voces"] if not self.voz.lista else ["voz", 2, "Bloqueado por el navegador: haz un clic dentro de la ventana de la escena"] if self.ws and p and viejo <= 12 and p["audio"] != "running" else ["voz", 1, "La voz está fallando"] if self.voz.mal else ["voz", 1, f"Voces lentas ({ms:.0f} ms)"] if ms > 2500 else ["voz", 0, f"Bien · {ms:.0f} ms por frase"])
         ms = sorted(self.ia.ms)[len(self.ia.ms) // 2] / 1000 if self.ia.ms else 0
-        S.append(["ia", 0, f"Pensando · {ms:.1f} s por respuesta" + (f" · lo último: {self.ia.pensado}" if self.ia.pensado else "")] if self.ia.lista else ["ia", 1 if CFG.get("ia", True) else 0, "Apagada: contestan las frases de siempre" if not CFG.get("ia", True) else self.ia.estado])
+        S.append(["ia", 0, f"Pensando · {ms:.1f} s por respuesta" + (f" · lo último: {self.ia.pensado}" if self.ia.pensado else "")] if self.ia.lista else ["ia", 1 if CFG.get("ia", True) else 0, "Apagada: contestan las frases de siempre" if not CFG.get("ia", True) else f"Espera a que cierres {self.otra}: dos a la vez no caben en la tarjeta gráfica" if self.otra else self.ia.estado])
         q = ahora - self.vivo; S.append(["juego", 1, "En pausa"] if self.pausa else ["juego", 1, "Esperando a que se abra la escena"] if not self.ws else ["juego", 2 if q > 40 else 1, f"Parado desde hace {q:.0f} s"] if q > 25 else ["juego", 0, f"Bien · turno {self.j.turnos} de esta noche"])
         return S
 
@@ -467,7 +468,7 @@ class Directo:
             await self.manda({"t": "recarga"}); return "Escena recargada"
         if k == "abrir":
             if self.ws and self.pulso and time.time() - self.pulso["hora"] < 12: return "La escena ya está abierta y responde"
-            abre_escena(); return "Abriendo la escena. Si LIVE Studio no la coge, vuelve a elegir la ventana «Refugio 24»"
+            abre_escena(); return f"Abriendo la escena. Si LIVE Studio no la coge, vuelve a elegir la ventana «{NOMBRE}»"
         if k == "voces": self.voz.sin = False; ok = await asyncio.to_thread(self.voz.carga); return "Voces cargadas de nuevo" if ok else "Las voces no cargan: ejecuta instalar.bat"
         if k == "probar_voz": self.otros.insert(0, {"tipo": "prueba"}); return "El portero lo dirá al acabar la conversación. Se oye en el directo"
         if k == "vaciar": n = len(j.cola); j.cola.clear(); j.guardar(); return f"Cola vaciada ({n}). Quien tenía pase lo conserva"
@@ -481,7 +482,7 @@ class Directo:
             CFG["expres"] = not self.expres; (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); return "Modo exprés activado: se nota desde el próximo turno" if self.expres else "Modo exprés desactivado: vuelven los turnos normales"
         if k == "juego":
             q = str(c.get("que", ""))
-            if q not in TEMAS: return "Ese juego no existe"
+            if q not in JUEGOS: return "Ese juego no está en esta carpeta"
             if q == j.tema: self.pide_tema = None; return f"Ya está puesto: {TEMAS[q]['nombre']}"
             self.pide_tema = q; return f"{TEMAS[q]['nombre']}: cambia en cuanto acabe este turno. La cola y los jefes siguen"
         if k == "sorpresa":
@@ -528,7 +529,7 @@ class Directo:
     def informe(self):
         """texto para pedir ayuda: lo copia el botón del panel"""
         h = int(time.time() - self.nace); L = self.lector.resumen()
-        return "\n".join([f"INFORME DE REFUGIO 24 · versión {VERSION} · {time.strftime('%d/%m/%Y %H:%M:%S')}", f"{sys.platform} · Python {sys.version.split()[0]} · abierto desde hace {h // 3600} h {h % 3600 // 60} min · {'demo' if DEMO else 'directo'}", "",
+        return "\n".join([f"INFORME DE {NOMBRE.upper()} · versión {VERSION} · {time.strftime('%d/%m/%Y %H:%M:%S')}", f"{sys.platform} · Python {sys.version.split()[0]} · abierto desde hace {h // 3600} h {h % 3600 // 60} min · {'demo' if DEMO else 'directo'}", "",
             *(f"{('BIEN', 'OJO', 'FALLO')[n]} · {k}: {t}" for k, n, t in self.salud()), f"recibido: {L['n']} · último comentario hace {L['hace']} s", f"cola {len(self.j.cola)} · pases {len(self.j.saldo)} · jefes {len(self.j.r['jefes'])} · avisos pendientes {len(self.regalos) + len(self.otros) + len(self.avances)} · pantalla {self.pulso and {q: v for q, v in self.pulso.items() if q != 'hora'}}", "", "LO QUE HA PASADO:", *(self.notas[-40:] or ["nada raro"]), "", "ÚLTIMOS MENSAJES:", *self.log[-15:]])
 
 
@@ -612,7 +613,7 @@ def app(d):
                     try: d.avisa(await d.arregla(k, c))
                     except Exception as e: d.nota(f"[panel] {k}: {type(e).__name__} {str(e)[:120]}"); d.avisa("No ha funcionado. Copia el informe y mándamelo")
                 if k != "ver": await d.estado()
-                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "pide_tema": d.pide_tema, "salud": d.salud(), "dice": d.dice[1] if time.time() - d.dice[0] < 7 else "", "vetados": len(d.j.r["vetados"]), "jefes": [q["user"] for q in d.j.r["jefes"]], "menu": CFG.get("menu_tiktok", False), "expres": d.expres, "sorpresas": CFG.get("sorpresas", True), "ia": CFG.get("ia", True), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
+                await w.send_json({**d.j.estado(), "con": d.con, "pausa": d.pausa, "log": d.log[-14:], "lista": [x.user for x in d.j.cola[:30]], "ms": round(sum(d.voz.ms) / len(d.voz.ms)) if d.voz.ms else 0, "version": VERSION, "pide_tema": d.pide_tema, "juegos": JUEGOS, "salud": d.salud(), "dice": d.dice[1] if time.time() - d.dice[0] < 7 else "", "vetados": len(d.j.r["vetados"]), "jefes": [q["user"] for q in d.j.r["jefes"]], "menu": CFG.get("menu_tiktok", False), "expres": d.expres, "sorpresas": CFG.get("sorpresas", True), "ia": CFG.get("ia", True), "pantallas": len(d.ws), "avisos": len(d.regalos) + len(d.otros) + len(d.avances)})
         finally: d.ws.discard(w)
         return w
 
@@ -624,7 +625,8 @@ def app(d):
     async def fich(q):
         n = q.match_info["f"] or d.j.T["pagina"]; f = (AQUI / "web" / n).resolve()
         if (AQUI / "web").resolve() not in f.parents or not f.is_file(): raise web.HTTPNotFound()
-        return web.Response(body=f.read_bytes(), content_type=MIME.get(f.suffix, "application/octet-stream"), charset="utf-8" if f.suffix in (".html", ".js", ".css", ".json") else None, headers={"Cache-Control": "no-cache"})
+        b = f.read_bytes(); b = b.replace(b"Refugio 24", html.escape(NOMBRE).encode()) if f.suffix == ".html" else b      # el título es también el nombre de la ventana que captura LIVE Studio
+        return web.Response(body=b, content_type=MIME.get(f.suffix, "application/octet-stream"), charset="utf-8" if f.suffix in (".html", ".js", ".css", ".json") else None, headers={"Cache-Control": "no-cache"})
 
     async def pub(q): return web.json_response(d.rotula())
 
@@ -650,6 +652,14 @@ def libre(puerto):
         except OSError: return False
 
 
+def otra(yo):
+    """nombre del otro juego, si tienes abiertas a la vez dos instalaciones distintas (el refugio y el barco pirata suelto)"""
+    for b in (8024, 8064):
+        for p in range(b, b + 6):
+            if p != yo and not libre(p) and (m := re.search(r"<title>Panel · ([^<]+)</title>", pide(p, "/panel.html"))): return html.unescape(m[1])
+    return ""
+
+
 def puerto():
     """deja libre el puerto: cierra la copia que ya estuviera abierta; si lo usa otro programa o Windows, coge otro"""
     p = CFG["puerto"]
@@ -658,7 +668,7 @@ def puerto():
             if libre(p): return p
             time.sleep(.2)
     if libre(p): return p
-    if "<title>Refugio 24</title>" in pide(p):
+    if f"<title>{html.escape(NOMBRE)}</title>" in pide(p):
         print("El programa ya estaba abierto (quizá la demo): cierro esa copia y sigo con esta.")
         if not pide(p, "/cerrar", data=b"", headers={"X-Refugio": "1"}) and os.name == "nt":      # copia de una versión anterior
             t = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, errors="replace").stdout
@@ -667,7 +677,7 @@ def puerto():
         for _ in range(40):
             if libre(p): return p
             time.sleep(.2)
-        sys.exit("No he podido cerrar la otra copia. Cierra todas las ventanas negras de Refugio 24 y abre el programa otra vez.")
+        sys.exit(f"No he podido cerrar la otra copia. Cierra todas las ventanas negras de {NOMBRE} y abre el programa otra vez.")
     n = next((n for n in (*range(p + 1, p + 6), 18024, 28024, 38024) if libre(n)), None)
     if not n: sys.exit("No encuentro ningún puerto libre. Reinicia el PC y prueba otra vez.")
     print(f"El puerto {p} lo usa otro programa: uso el {n}."); return n
@@ -676,7 +686,7 @@ def puerto():
 def abre_escena():
     """la escena en una ventana de Edge que no se duerme al taparla"""
     u = f"http://127.0.0.1:{CFG['puerto']}/"; edge = next((p for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA") if (p := Path(os.environ.get(v, "")) / "Microsoft/Edge/Application/msedge.exe").is_file()), None)
-    if edge: subprocess.Popen([str(edge), f"--user-data-dir={Path(os.environ['LOCALAPPDATA']) / 'refugio24'}", f"--app={u}?ventana", "--window-size=560,1000", "--window-position=20,0", "--disable-features=CalculateNativeWinOcclusion", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"])
+    if edge: subprocess.Popen([str(edge), f"--user-data-dir={Path(os.environ['LOCALAPPDATA']) / (re.sub(r'[^a-z0-9]', '', NOMBRE.lower()) or 'refugio24')}", f"--app={u}?ventana", "--window-size=560,1000", "--window-position=20,0", "--disable-features=CalculateNativeWinOcclusion", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"])
     else: webbrowser.open(u)
 
 
@@ -690,6 +700,13 @@ async def abrir(d):
     if not (os.environ.get("REFUGIO_OTRA") and d.panel): webbrowser.open(f"http://127.0.0.1:{CFG['puerto']}/panel.html")      # al reiniciar, el panel que ya estaba abierto sigue valiendo
 
 
+async def espera_a_la_otra(d):
+    """dos cerebros no caben en la tarjeta gráfica: el del segundo que se abre espera a que cierres el primero"""
+    while d.otra:
+        await asyncio.sleep(5); d.otra = await asyncio.to_thread(otra, CFG["puerto"])
+        if not d.otra: d.nota("[programa] Ya solo queda abierto este juego")
+
+
 async def main():
     libre_ = puerto()
     if not DEMO and CFG["usuario_tiktok"] in ("", "@TU_CUENTA"):
@@ -697,13 +714,14 @@ async def main():
         if not re.fullmatch(r"[\w.]{2,30}", u): sys.exit("Ese usuario no parece válido. Vuelve a abrir el programa y prueba otra vez.")
         CFG["usuario_tiktok"] = "@" + u; (AQUI / "config.json").write_text(json.dumps(CFG, ensure_ascii=False, indent=2), "utf-8"); print("Guardado: @" + u)
     CFG["puerto"] = libre_
-    d = Directo(); r = web.AppRunner(app(d), access_log=None); await r.setup(); 
+    d = Directo(); d.otra = otra(libre_); r = web.AppRunner(app(d), access_log=None); await r.setup(); 
     try: await web.TCPSite(r, "127.0.0.1", CFG["puerto"]).start()
     except OSError: sys.exit(f"El puerto {CFG['puerto']} se ha ocupado justo ahora. Abre el programa otra vez.")
-    print(f"\n  Refugio 24, versión {VERSION}\n  Escena:  http://127.0.0.1:{CFG['puerto']}/\n  Panel:   http://127.0.0.1:{CFG['puerto']}/panel.html\n\n  No cierres esta ventana negra mientras emites. Para apagar el programa, ciérrala.\n")
+    print(f"\n  {NOMBRE}, versión {VERSION}\n  Escena:  http://127.0.0.1:{CFG['puerto']}/\n  Panel:   http://127.0.0.1:{CFG['puerto']}/panel.html\n\n  No cierres esta ventana negra mientras emites. Para apagar el programa, ciérrala.\n")
     if "--abrir" in sys.argv: await abrir(d)
     if d.j.cola: d.nota(f"[programa] Recuperada la cola: {len(d.j.cola)} personas")
-    d.arranca_juego(); await asyncio.gather(lee_rotulos(d), voces_nuevas(d), d.ia.vigila(lambda: CFG.get("ia", True), lambda: not d.voz.baja and d.con != "conectado"), d.siempre(d.vigila), d.siempre(demo if DEMO else d.tiktok))
+    if d.otra: d.nota(f"[programa] También tienes abierto {d.otra}: se oirán los dos. Para emitir, deja solo uno")
+    d.arranca_juego(); await asyncio.gather(lee_rotulos(d), voces_nuevas(d), espera_a_la_otra(d), d.ia.vigila(lambda: CFG.get("ia", True) and not d.otra, lambda: not d.voz.baja and d.con != "conectado"), d.siempre(d.vigila), d.siempre(demo if DEMO else d.tiktok))
 
 if __name__ == "__main__":
     nace = time.time()
