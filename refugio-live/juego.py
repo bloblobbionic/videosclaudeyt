@@ -95,6 +95,12 @@ class Persona:
 
 # temas delicados: contestan siempre las frases escritas a mano, nunca la IA
 DELICADO = {"censura", "duelo", "respeto", "sano", "embarazo", "bebe", "hijos", "edad", "dolor", "religion", "politico", "nacion", "origen", "vejez", "orgullo", "mordisco"}
+# escenas de salida: cómo se va quien no entra y cuántos segundos dura (los dibuja web/juego.js). En exprés, solo las rápidas
+IDAS = {"F": {"muelle": 1.25, "trampilla": 1.45, "bota": 1.9, "guante": 2.1, "ovni": 2.6, "perro": 2.2, "globos": 2.7, "bola": 2.4, "nube": 2.6, "zombis": 2.4},
+        "M": {"jaula": 2.5, "paseo": 2.4, "bota": 1.9, "trampilla": 1.45, "muelle": 1.25}}
+RAPIDAS = ("muelle", "trampilla", "bota"); DENTRO = 3.9      # lo que dura la escena de quien entra, contando la puerta
+SALAS = (("letrinas", r"letrin|retrete|bano|barr|freg|limpi|ropa|basura|cubo"), ("huerto", r"huert|gallin|plant|reg[ao]r|lechug|tomat|jardin"), ("salon", r"\banim|music|cant|bail|fiest|chist|guitarr"),
+         ("cocina", r"cocin|sopa|cena|comida|patat|lata|atun|pan\b|servir|probar|desayun|croquet"), ("taller", r"arregl|repar|clav|muralla|valla|verja|tapar|vigil|patrull|afil|nudos|zombi|apagar|guardia"))
 ORDENES = (("E", "👍✅👌", r"s|si+|sip|sep|yes|entra+|entre|entrar|adentro|dentro|pasa+|pase|pasar|adelante|abre|abrele|abrid|abridle|bienvenid[oa]|admitid[oa]|aceptad[oa]|acepto"),
            ("F", "👎❌🚫", r"n|no+|nop|nope|nah|nunca|jamas|ni|fuera+|largo|largate|vete|echal[oa]|echadl[oa]|rechazad[oa]|rechazo|denegad[oa]"),
            ("T", "🔨🛠", r"curr[aeo]+|currar|currando|trabaj[aeo]+|trabajar|trabajando|tajo|cocin[aeo]|cocinar"))
@@ -121,12 +127,12 @@ class Juego:
         for c in self.F["categorias"]: c["re"] = re.compile(c["si"]); c["nom"] = re.compile(rf"\b(?:{c['n']})\b", re.I) if c.get("n") else None; c["cap"] = re.compile(c["x"]) if c.get("x") else None
         self.filtro = [re.compile(l.strip()) for l in (AQUI / "filtro.txt").read_text("utf-8-sig").splitlines() if l.strip() and l[0] != "#"]
         self.actual = ""                                         # a quién está atendiendo el portero
-        self.cola, self.vecinos, self.saldo, self.usadas, self.visitas, self.dicho = [], [], {}, {}, {}, {}      # visitas y dicho: cuántas veces ha venido cada uno y con qué excusas
+        self.cola, self.vecinos, self.saldo, self.usadas, self.visitas, self.dicho = [], [], {}, {}, {}, {}; self.rs = random.Random(semilla)      # visitas y dicho: cuántas veces ha venido cada uno y con qué excusas
         self.fuera = 0; self.anterior = ""                       # cuántos seguidos se han quedado fuera; qué ha dicho la última persona
         self.memo = {}; self.previo = ("", "")                   # qué le contó cada uno la última vez y cómo acabó; de qué iba la persona anterior
         self.pagados = set()                                     # quién ha regalado algo y todavía no ha usado su entrada segura
         self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
-        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "ayudante": None, "sala": "", "victorias": 0}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
+        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "ayudante": None, "sala": "", "victorias": 0, "dentro": []}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
         if archivo and archivo.exists():
             try: self.r.update(json.loads(archivo.read_text("utf-8")))
             except (ValueError, OSError): pass
@@ -199,7 +205,7 @@ class Juego:
 
     def nueva_sala(self, sala):
         """al empezar otro directo se acaban los mandatos; si solo se ha cortado la conexión, siguen"""
-        if str(sala) != self.r["sala"]: self.cola = [x for x in self.cola if x.id not in self.recuperados]; self.recuperados = set(); self.r.update(sala=str(sala), jefes=[], ayudante=None); self.guardar()
+        if str(sala) != self.r["sala"]: self.cola = [x for x in self.cola if x.id not in self.recuperados]; self.recuperados = set(); self.r.update(sala=str(sala), jefes=[], ayudante=None, dentro=[]); self.guardar()
 
     def puestos(self, monedas):
         """1 moneda = 1 puesto; cada 10 (una Rosa grande) = 20 puestos"""
@@ -368,7 +374,22 @@ class Juego:
         if v == "T": self.sumar(**{"comida": {"comida": 9}, "defensa": {"defensa": 8}, "ambos": {"comida": 5, "defensa": 4}}[ef])
         elif v == "E" and c.get("trae"): self.sumar(**{"comida": {"comida": 5}, "defensa": {"defensa": 5}, "ambos": {"comida": 3, "defensa": 3}}[c["trae"]])      # entra con lo que trae
         self.orden = None
-        return {"v": v, "frase": f, "oficio": of if v == "T" else "", "pago": pago, "suma": {k: r[k] - a[k] for k in ("gente", "comida", "defensa") if r[k] != a[k]}}
+        return {"v": v, "frase": f, "oficio": of if v == "T" else "", "pago": pago, **self.escena(x, v, of, ef, breve and not pago), "suma": {k: r[k] - a[k] for k in ("gente", "comida", "defensa") if r[k] != a[k]}}
+
+    def saca(self, clave, ops):
+        """al azar y sin repetir hasta haber salido todas"""
+        u = self.usadas.setdefault(clave, []); L = [o for o in ops if o not in u]
+        if not L: L = [o for o in ops if o != u[-1]] or list(ops); u.clear()
+        u.append(o := self.rs.choice(L)); return o
+
+    def escena(self, x, v, of, ef, breve):
+        """qué se ve después del veredicto: cómo se va quien no entra, o la habitación donde aparece quien entra, con gente que ha entrado antes"""
+        if v in "FM": n = self.saca("ida" + v + "b" * breve, [q for q in IDAS[v] if not breve or q in RAPIDAS]); return {"escena": n, "dura": IDAS[v][n], "sala": None}
+        D = self.r["dentro"]; amigos = [{"user": u, "sprite": s} for i, u, s in self.rs.sample(D, min(3, len(D))) if i != x.uid]
+        if x.uid: D[:] = [q for q in D if q[0] != x.uid] + [[x.uid, x.user, x.sprite]]; del D[:-14]
+        if breve: return {"escena": "", "dura": 0, "sala": None}
+        p = plano(of); n = self.saca("salaE", ("comedor", "dormitorio", "salon")) if v == "E" else next((s for s, r in SALAS if re.search(r, p)), {"comida": "cocina", "defensa": "taller"}.get(ef, "comedor"))
+        S = self.F["salas"]; return {"escena": "", "dura": DENTRO, "sala": {"n": n, "user": x.user if x.uid else "", "sprite": x.sprite, "tit": "¡YA ESTÁ DENTRO!" if v == "E" else of.upper(), "sub": self.saca(f"sub{v}{n}", S[v].get(n) or S[v]["otras"]).replace("{n}", str(self.r["gente"])), "amigos": amigos}}
 
     def recuerda(self, memo, c, v):
         """lo que el portero recuerda de la última vez que habló con esa persona"""
@@ -385,13 +406,14 @@ class Juego:
         self.sumar(-min(22, 8 + r["gente"] // 5), -18 if bien else -6); r["dia"] += 1; caido = r["gente"] <= 0 or fuerza - def0 > 42
         nuevo = not caido and r["dia"] > max(3, r["record"]); r["record"] = max(r["record"], 0 if caido else r["dia"])
         out = {"fuerza": fuerza, "bien": bien, "perdidos": perd, "caido": caido, "record": nuevo, "aviso": self.elige("noche", F["noche"]), "final": self.elige(k := "caido" if caido else "noche_bien" if bien else "noche_mal", F[k])}
-        if caido: r.update(dia=1, gente=6, comida=55, defensa=45)
+        del r["dentro"][:perd]
+        if caido: r.update(dia=1, gente=6, comida=55, defensa=45, dentro=[])
         out["dia"] = r["dia"]; self.guardar(); return out
 
     def rescate(self, user):
         """una Galaxia trae al ejército: esta partida se gana y empieza otra en el día 1. La cola, los pases, los jefes y el récord se quedan"""
         r = self.r; out = {"quien": user, "dia": r["dia"], "salvados": r["gente"], "aviso": self.frase_aviso("ejercito", user), "final": self.frase_aviso("victoria", user), "otra": self.frase_aviso("otra", user)}
-        r["record"] = max(r["record"], r["dia"]); r["victorias"] = out["victorias"] = r.get("victorias", 0) + 1; self.turnos = 0; r.update(dia=1, gente=6, comida=55, defensa=45); self.guardar(); return out
+        r["record"] = max(r["record"], r["dia"]); r["victorias"] = out["victorias"] = r.get("victorias", 0) + 1; self.turnos = 0; r.update(dia=1, gente=6, comida=55, defensa=45, dentro=[]); self.guardar(); return out
 
     def arrasa(self, user):
         """un Corgi suelta la horda gigante: no queda nadie en la cola, tampoco quien había pagado por adelantar. Todos pueden volver a escribir al instante; los pases sin usar, los jefes, el día y la despensa siguen"""

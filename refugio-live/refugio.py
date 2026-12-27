@@ -25,7 +25,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "26-dic-19"
+VERSION = "26-dic-20"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -263,7 +263,7 @@ class Directo:
             if hecho.get("t"): hecho["t"].cancel()
             if not hecho["dicho"]:                 # se saltó antes del veredicto: no cuenta y puede volver a escribir
                 for k, n in hecho["suma"].items(): j.r[k] = max(0, j.r[k] - n)
-                j.atendido(False)
+                j.atendido(False); j.r["dentro"] = [q for q in j.r["dentro"] if q[0] != x.uid]
             raise
         except BaseException as e:                 # un fallo del programa no deja a nadie sin respuesta: vuelve a ser el primero (una vez)
             if not hecho["dicho"]:
@@ -304,7 +304,7 @@ class Directo:
         try: await self.espera(g["dur"] + .1)
         finally:                                                       # el turno se le gasta al acabar la frase: en su última decisión sigue en la garita hasta el final
             if hecho.get("jefe") and j.gasta_turno(jefe): self.apunta("fin_jefe", "FIN DEL MANDATO", "", jefe["user"], jefe.get("foto", ""))
-        await self.estado(); await self.espera(.95 if prisa else 1.9); await pre
+        await self.estado(); await self.espera(max(.95 if prisa else 1.9, d.get("dura", 0) - .55)); await pre      # el siguiente echa a andar justo cuando acaba la escena
 
     async def rescate(self, quien):
         """Galaxia: la horda rodea el refugio, llega el ejército, se gana la partida y empieza otra"""
@@ -471,7 +471,7 @@ class Directo:
             if not x: return f"@{user} no está en la cola"
             j.cola.remove(x); j.guardar(); return f"@{user} fuera de la cola. Puede volver a escribir"
         if k == "vetar":
-            if uid not in j.r["vetados"]: j.r["vetados"].append(uid)
+            if uid not in j.r["vetados"]: j.r["vetados"].append(uid); j.r["dentro"] = [q for q in j.r["dentro"] if q[0] != uid]
             if x: j.cola.remove(x)
             j.r["jefes"] = [q for q in j.r["jefes"] if q["uid"] != uid]; j.r["ayudante"] = None if (j.r.get("ayudante") or {}).get("uid") == uid else j.r.get("ayudante"); j.guardar(); return f"@{user} expulsado: no volverá a entrar"
         return ""

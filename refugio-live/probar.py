@@ -199,4 +199,13 @@ k = Juego(C, semilla=2); I_ = {"v": "F", "frase": "Pues no me convences nada.", 
 for i in range(300):
     k.r.update(comida=55, defensa=55, gente=9); k.turnos = 0; pg = i % 3 == 0; k.comentario("a", "ana", "", "quiero entrar porque toco la gaita"); pg and k.regalo("a", "ana", "", "Rosa", 1); x_ = k.siguiente(); n_2 = k.notas(x_); ok(n_2 and n_2[1] == ("ET" if pg else "ETF"), n_2); d = k.decidir(x_, ia=I_); ok(d["v"] in "ET" if pg else d["v"] == "M" or d["frase"] == I_["frase"], d); k.atendido()
 for t in ("quiero entrar porque soy sorda", "quiero entrar porque soy marroquí", "quiero entrar porque se ha muerto mi padre", "quiero", "quiero entrar porque soy puto"): k.comentario("b", "b", "", t); x_ = k.siguiente(); ok(k.notas(x_) is None, t); k.decidir(x_); k.atendido()
+# escenas: cada salida existe en la página, no se repiten hasta salir todas, y quien entra aparece con gente que entró antes
+import juego as J_; web_ = (AQUI / "web/juego.js").read_text("utf-8"); art_ = json.loads((AQUI / "web/arte/extra.json").read_text("utf-8"))
+for n_ in {q for L in J_.IDAS.values() for q in L}: ok(re.search(rf"^  {n_}\(a, de\) {{", web_, re.M), n_)
+for v_, L in J_.IDAS.items(): k_ = j(); ok(sorted(k_.escena(J_.Persona("1", "a", "a", "", "", "", False, 1), v_, "", "", False)["escena"] for _ in L) == sorted(L), v_); ok(all(k_.escena(J_.Persona("1", "a", "a", "", "", "", False, 1), v_, "", "", True)["escena"] in J_.RAPIDAS for _ in range(9)), "exprés")
+for n_ in ("comedor", "cocina", "dormitorio", "salon", "taller", "huerto", "letrinas"): ok(n_ in art_["salas"] and (AQUI / f"web/arte/salas/{n_}.webp").exists() and re.search(rf"\b{n_}: {{ va:", web_), n_)
+k_ = j(); q_ = [J_.Persona(str(i), f"u{i}", f"n{i}", "", "", "", False, i % 12) for i in range(30)]; S_ = [k_.escena(x, "E", "", "", False)["sala"] for x in q_]
+ok(not S_[0]["amigos"] and all(len(s["amigos"]) == 3 and s["user"] not in [a["user"] for a in s["amigos"]] for s in S_[4:]) and len(k_.r["dentro"]) == 14 and len({s["n"] for s in S_[:3]}) == 3, "amigos"); ok(k_.escena(q_[0], "E", "", "", True)["sala"] is None, "exprés sin sala")
+of_ = [o for o, _ in k_.F["generico"]["oficios"]] + [c["oficio"] for c in k_.F["categorias"] if c.get("oficio")]; print("oficios:", {o: k_.escena(q_[1], "T", o, "ambos", False)["sala"]["n"] for o in of_})
+ok(all(len(s) <= 44 for v_ in k_.F["salas"].values() for L in v_.values() for s in L), "letreros largos"); json.dumps(k_.r)
 print(f"{n} comprobaciones bien · entra el {a:.0%} · frases distintas {len(fr)} · el refugio cae cada {statistics.mean(D) if D else 0:.0f} noches (mín {min(D, default=0)}, máx {max(D, default=0)})")

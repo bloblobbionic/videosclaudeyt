@@ -61,13 +61,19 @@ Al acabar sus turnos, el jefe **se queda de ayudante** al lado del portero, con 
 Al lado del mensaje sale un contador con los puestos que esa persona ha adelantado con regalos (si no ha adelantado ninguno, no sale).
 Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
 
+## Escenas
+- **Quien se queda fuera** se va de 10 maneras que se van turnando: catapulta, trampilla, bota gigante, guante con muelle, OVNI, perro, globos, bola de pinchos, nube de lluvia y zombis. Los mordidos, además, en jaula o andando con los suyos.
+- **Quien entra** sale dentro del refugio, en el comedor, el dormitorio o la fiesta, con otras personas que han entrado antes y su @. **Quien va a currar** sale trabajando: cocina, muralla, huerto o letrinas.
+- En modo exprés solo salen las tres salidas más rápidas, y el interior únicamente para quien ha regalado algo.
+- Los letreros del interior están en `frases.json`, en `salas` (`{n}` es cuánta gente hay). Qué sala toca a cada puesto está en `SALAS`, en `juego.py`.
+
 ## Cambiar cosas
 - `frases.json`: lo que dice el portero. Cada tema tiene en `si` las palabras que lo activan y sus bromas para `E` (entra), `T` (a currar) y `F` (fuera). `abre`, `vuelve` y `cierra` son los principios y finales que se combinan con ellas. `frase|oficio|comida` fija el puesto.
 - `filtro.txt`: palabras que nunca se muestran ni se leen; ese comentario entra en la cola como «¡Piii!». Revísalo y amplíalo.
 - `python\tools\python probar.py`: comprueba que todo cuadra después de tocar algo.
 - Volumen de la música: `http://127.0.0.1:8024/?musica=0.1` (lo normal es 0.16; 0 la quita). Baja sola mientras alguien habla
 - Si el PC va justo, la escena se aligera sola (quita reflejos y luces por persona). Para forzarlo: `http://127.0.0.1:8024/?ligero`
-- `arte/`: decorado y personajes originales, hechos con Blender (gratis; `pip install bpy`). Orden: `pintura.py` (carteles y cielo), `decorado.py` (capas y luces), `personajes.py` (piezas de cada muñeco; `gente.py` dice cómo es cada uno y `piezas.py` tiene las telas, costuras y peinados), `fuego.py` y `empaquetar.py` (lo deja todo en `web/arte`). Cada archivo explica arriba cómo se usa. No hacen falta para emitir.
+- `arte/`: decorado y personajes originales, hechos con Blender (gratis; `pip install bpy`). Orden: `pintura.py` (carteles y cielo), `decorado.py` (capas y luces), `personajes.py` (piezas de cada muñeco; `gente.py` dice cómo es cada uno y `piezas.py` tiene las telas, costuras y peinados), `fuego.py`, `salas.py` (habitaciones), `trastos.py` (OVNI, bota, perro…), `empaquetar.py` y `empaquetar_extra.py` (lo dejan todo en `web/arte`). Cada archivo explica arriba cómo se usa. No hacen falta para emitir.
 
 ## Arreglar fallos desde el panel
 | Qué pasa | Botón |
