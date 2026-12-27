@@ -78,14 +78,29 @@ const chispas = (x, y, n, cols, v = 520) => { for (let i = 0; i < n; i++) { cons
 
 // ---------- el jefe: baja a la garita, decide y se va ----------
 let jefe = null, aparta = 0; const SITIO = { x: 806, y: 1243, e: 200 };
+// quien acaba su mandato se queda de ayudante: un paso al lado del portero, sin boina y sin decidir nada
+let ayuda = null, junto = 0; const idos = [], LADO = { x: 938, y: 1228, e: 172 }, DETRAS = { x: 894, y: 1142, e: 160 };      // con jefe en la garita, el ayudante se asoma entre los dos
+const seVa = (a, fin) => {      // salta de la garita y se marcha andando
+  const de = { ...a.pos }; a.modo = 'va'; FX.muelle();
+  anima(a, 2.3, k => { if (k < .22) { const q = k / .22; a.pos = mez(de, { x: 690, y: 1400, e: 204 }, q); a.pos.y -= Math.sin(q * Math.PI) * 130; a.fuera = q > .4; a.anda = 0; } else { a.anda = 1; const q = (k - .22) / .78; a.izq = 1; a.pos = mez({ x: 690, y: 1400, e: 204 }, { x: -190, y: 1450, e: 212 }, q); } }, () => { suelto(a); fin(); });
+};
+function ponAyuda(h, j) {
+  if (ayuda && (!h || h.user !== ayuda.user)) {
+    const a = ayuda; ayuda = null;
+    if (j && j.user === a.user && !jefe) { jefe = a; a.turnos = j.turnos; a.modo = 'garita'; const de = { ...a.pos }; anima(a, .7, k => a.pos = mez(de, SITIO, k), () => { pon(a, 'S', 1.3); FX.bien(); chispas(830, 1000, 26, ['#ffd23f', '#ff9de6', '#fff']); }); }      // ha vuelto a pagar: recupera el mando
+    else { idos.push(a); seVa(a, () => idos.splice(idos.indexOf(a), 1)); }
+  }
+  if (!h || ayuda) return;
+  if (jefe && jefe.user === h.user && jefe.modo === 'garita') { ayuda = jefe; jefe = null; ayuda.modo = 'ayuda'; ayuda.gestoFin = 0; pon(ayuda, 'v', 1.6); }
+  else ayuda = { ...h, pos: { ...LADO }, fase: R(0, 9), parp: R(0, 4), giro: 0, alfa: 1, modo: 'ayuda' };
+}
 function ponJefe(j) {
   if (jefe && (!j || j.user !== jefe.user) && jefe.modo !== 'va') {
-    const a = jefe, de = { ...a.pos }; a.modo = 'va'; FX.muelle();
-    anima(a, 2.3, k => { if (k < .22) { const q = k / .22; a.pos = mez(de, { x: 690, y: 1400, e: 204 }, q); a.pos.y -= Math.sin(q * Math.PI) * 130; a.fuera = q > .4; a.anda = 0; } else { a.anda = 1; const q = (k - .22) / .78; a.izq = 1; a.pos = mez({ x: 690, y: 1400, e: 204 }, { x: -190, y: 1450, e: 212 }, q); } }, () => { suelto(a); if (jefe === a) jefe = null; });
+    const a = jefe; seVa(a, () => { if (jefe === a) jefe = null; });
   }
   if (!j) return;
   if (jefe && jefe.user === j.user && jefe.modo !== 'va') { jefe.turnos = j.turnos; return; }
-  const viejo = jefe && jefe.modo === 'va', a = { ...j, pos: { ...SITIO }, fase: R(0, 9), parp: R(0, 4), giro: 0, alfa: 1, modo: 'garita' };
+  const viejo = jefe && jefe.modo === 'va' || idos.length, a = { ...j, pos: { ...SITIO }, fase: R(0, 9), parp: R(0, 4), giro: 0, alfa: 1, modo: 'garita' };
   if (!vistoEstado) { jefe = a; return; }
   const llega = () => { if (!quiereJefe || quiereJefe.user !== j.user || jefe && jefe.modo !== 'va') return; a.turnos = quiereJefe.turnos; jefe = a; a.modo = 'llega'; a.fuera = 1; a.pos = { x: -190, y: 1450, e: 212 }; FX.paso(); plano({ s: () => ({ x: Math.max(330, a.pos.x + 90), y: 1110 }), z: 1.16 }, 3.2);
     anima(a, 2, k => { if (k < .74) { a.anda = 1; a.pos = mez({ x: -190, y: 1450, e: 212 }, { x: 690, y: 1400, e: 204 }, k / .74); } else { a.anda = 0; const q = (k - .74) / .26; a.pos = mez({ x: 690, y: 1400, e: 204 }, SITIO, q); a.pos.y -= Math.sin(q * Math.PI) * 170; a.fuera = q < .6; } }, () => { a.modo = 'garita'; a.pos = { ...SITIO }; pon(a, 'S', 1.3); FX.bien(); chispas(830, 1000, 26, ['#ffd23f', '#ff9de6', '#fff']); plano({ x: 800, y: 985, z: 1.4 }, 3.4); }); };
@@ -107,7 +122,7 @@ const MSG = {
     if (congela) { pendiente = m; return; }      // durante el rescate los números no cambian hasta la partida nueva
     esc.classList.toggle('tk', !!m.menu); $('dia').textContent = m.dia; $('gente').textContent = m.gente; for (const k of ['comida', 'defensa']) { $(k).style.transform = `scaleX(${m[k] / 100})`; $(k).classList.toggle('bajo', m[k] < 25); }
     ponCola(m.cola); ponLista(m); ponFaltan(m.noche);
-    const j = quiereJefe = m.jefe; $('jefe').style.display = j ? 'block' : 'none'; if (j) $('jefe').textContent = `👑 @${j.user.length > 14 ? j.user.slice(0, 13) + '…' : j.user} · ${j.turnos} turno${j.turnos === 1 ? '' : 's'}` + (j.mas > 0 ? ` (+${j.mas})` : ''); ponJefe(j); vistoEstado = true;
+    const j = quiereJefe = m.jefe; $('jefe').style.display = j ? 'block' : 'none'; if (j) $('jefe').textContent = `👑 @${j.user.length > 14 ? j.user.slice(0, 13) + '…' : j.user} · ${j.turnos} turno${j.turnos === 1 ? '' : 's'}` + (j.mas > 0 ? ` (+${j.mas})` : ''); ponAyuda(m.ayudante, j); ponJefe(j); vistoEstado = true;
     $('likes').firstElementChild.style.transform = `scaleX(${m.likes / m.meta})`; $('likes').lastElementChild.textContent = `❤ ${m.likes} / ${m.meta} likes → caja de suministros`;
   },
   turno(m) {
@@ -120,7 +135,7 @@ const MSG = {
   },
   espera_jefe(m) {      // cuenta atrás hasta que el jefe conteste en el chat
     const n = ++nJefe; di(m.voz, 'portero'); gestoP('p', 1); if (jefe) pon(jefe, 'T', m.seg); plano({ x: 790, y: 950, z: 1.36, e: .025 }, 4);
-    const pinta = s => { if (n !== nJefe || !boca.classList.contains('g') && s < m.seg) return; if (s <= 0) { boca.className = ''; return; } bocadillo('g v', `${m.quien}, escribe SÍ, NO o CURRA (${s})`); if (s < m.seg && s % 6 === 0) { const L = [DOS, { x: 505, y: 1180, z: 1.4 }, { x: 790, y: 945, z: 1.45 }]; plano(L[(s / 6) % 3], 3); if (frentePers) pon(frentePers, elige(['r', 'k', 'r']), 2.2); } dentroDe(1, () => pinta(s - 1)); }; pinta(m.seg);
+    const pinta = s => { if (n !== nJefe || !boca.classList.contains('g') && s < m.seg) return; if (s <= 0) { boca.className = ''; return; } bocadillo('g v', `${m.quien}, escribe ${m.pago ? 'SÍ o CURRA' : 'SÍ, NO o CURRA'} (${s})`); if (s < m.seg && s % 6 === 0) { const L = [DOS, { x: 505, y: 1180, z: 1.4 }, { x: 790, y: 945, z: 1.45 }]; plano(L[(s / 6) % 3], 3); if (frentePers) pon(frentePers, elige(['r', 'k', 'r']), 2.2); } dentroDe(s === m.seg ? m.voz.dur + 1.2 : 1, () => pinta(s - 1)); }; pinta(m.seg);      // el tiempo corre desde que acaba la pregunta
   },
   prisa(m) { di(m.voz, 'portero'); gestoP(elige(['r', 'p', 't']), m.voz.dur); plano({ ...GARITA, e: .03 }, 5); },      // el portero le mete prisa al jefe; la cuenta atrás sigue en pantalla
   veredicto(m) {
@@ -132,6 +147,7 @@ const MSG = {
     dentroDe(Math.max(.3, D - .25), () => {
       const s = $('sello'), si = m.v === 'E' || m.v === 'T'; s.style.setProperty('--k', COLS[m.v]); s.textContent = { E: '¡ENTRA!', T: '¡A CURRAR!', F: '¡FUERA!', M: '¡MORDIDO!' }[m.v]; if (m.oficio) { const o = document.createElement('small'); o.textContent = m.oficio.toUpperCase(); s.append(o); } v('sello', true); suma(m.suma); tiembla = T + .22;
       gestoP(m.jefe ? 'l' : si ? 's' : 'x', 1.2); if (jefe && m.jefe) pon(jefe, si ? 'S' : 'X', 1.4); dentroDe(1.35, () => { v('sello', false); v('carta', false); boca.className = ''; });
+      if (ayuda) pon(ayuda, m.v === 'M' ? 'd' : si ? 'v' : 'k', 1.3);
       reacciona(m.v === 'E' ? 'v' : m.v === 'F' ? elige(['d', 'k', 'v']) : m.v === 'M' ? 'd' : 'g', 1.2, .6);
       if (si) guino = T + 1.5; else rojoFin = T + 1.7;
       if (!a) return; si ? entra(a, m.v === 'T') : echa(a, m.v === 'M');
@@ -235,7 +251,7 @@ function cuenta(n) {      // puestos adelantados: suben de 0 al total junto al m
 let nCuenta = 0;
 function muestraAviso(m) {      // el servidor lo manda cuando nadie está hablando
   const e = $('aviso'), f = $('afoto'), n = ++nAviso; e.className = 'v ' + m.tipo; $('atit').textContent = m.titulo; $('ausr').textContent = m.user ? '@' + m.user : ''; $('asub').textContent = m.sub || '';
-  f.className = ''; if (ICO[m.tipo]) { f.style.background = '#fff6e0'; f.textContent = ICO[m.tipo]; } else { const a = [...gente.values()].find(a => a.user === m.user); foto(f, m.foto, a ? a.sprite : [...m.user || 'a'].reduce((x, c) => x + c.charCodeAt(0), 0) % 12); }
+  f.className = ''; if (ICO[m.tipo]) { f.style.background = '#fff6e0'; f.textContent = ICO[m.tipo]; } else { const a = [...gente.values(), jefe, ayuda].find(a => a && a.user === m.user); foto(f, m.foto, a ? a.sprite : [...m.user || 'a'].reduce((x, c) => x + c.charCodeAt(0), 0) % 12); }
   const vip = m.tipo.startsWith('vip'), r = $('rayos'); gestoP(vip ? 'p' : 'w', 1.6); if (!jefe || jefe.modo === 'garita') plano(m.tipo === 'jefe' || m.tipo === 'fin_jefe' ? { ...GARITA, z: 1.3 } : MALOS.includes(m.tipo) ? { x: 330, y: 1080, z: 1.2, e: .03 } : { x: 560, y: 1080, z: 1.1, e: .035 }, 3.4); if (!MALOS.includes(m.tipo)) reacciona('v', 1.8, .7); r.className = vip ? 'v' : ''; if (vip) { e.className = 'v vip'; $('ausr').textContent = `@${m.user} es el\u00a0VIP`; }
   vip ? FX.vip() : MALOS.includes(m.tipo) ? (FX.grunyido(), FX.mal()) : m.tipo === 'record' ? FX.bien() : FX.moneda();
   if (vip) for (let i = 0; i < 5; i++) dentroDe(.25 + i * .5, () => chispas(140 + (i * 370) % 800, 620, 26, ['#ffd23f', '#fff2a8', '#ffb02e', '#fff'], 800));
@@ -359,10 +375,10 @@ function cartel(txt, x, y, tam, fondo, color, giro = 0, max = 250) {      // nom
   g.save(); g.translate(x, y - TOP); g.rotate(giro); g.font = `800 ${tam}px N`; let w = g.measureText(txt).width; if (w > max - 24) { g.font = `800 ${tam * (max - 24) / w}px N`; w = max - 24; }
   g.beginPath(); g.roundRect(-w / 2 - 14, -tam * .75, w + 28, tam * 1.5, 14); g.fillStyle = fondo; g.fill(); g.lineWidth = 4; g.strokeStyle = '#120d1c'; g.stroke(); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, 2); g.restore();
 }
-function dibujaJefe() {
-  const a = jefe, h = habla.quien === 'jefe' && T < habla.fin; a.boina = 1; if (a.anda || a.fuera) { actor(a); cartel('@' + a.user, a.pos.x, a.pos.y - a.pos.e * K - 6, 32, '#c659d6', '#fff', 0, 340); return; }
+function dibujaJefe(a) {      // el jefe y, sin boina, el ayudante
+  const b = a === jefe ? 1 : 0, h = b && habla.quien === 'jefe' && T < habla.fin; a.boina = b; if (a.anda || a.fuera) { actor(a); cartel('@' + a.user, a.pos.x, a.pos.y - a.pos.e * K - 6, 32, '#c659d6', '#fff', 0, 340); return; }
   const c = h ? T % 2.4 > 1.4 ? 'S' : 'g' : T < a.gestoFin ? a.gesto : 'n', m = (POSTURA[c] || POSTURA.n)(a.fase); if (c === 'g') m.bF = -.9 + S(6.4, 0, .35); m.cara = h ? bocaCara === 'o' ? 'h' : bocaCara : c === 'T' ? 'n' : ({ n: 1, c: 1, h: 1, H: 1, e: 1, f: 1 })[m.cara] ? m.cara : c === 'X' ? 'e' : 'n'; if (!h && c === 'n' && (T + a.parp) % 3.9 < .13) m.cara = 'c';
-  const P = hacia(a, m); g.save(); g.translate(a.pos.x, a.pos.y - TOP - (h ? Math.abs(Math.sin(T * 8)) * 5 : 0)); const s = a.pos.e * K / 560; g.scale(-s, s); muneco(g, 'g' + a.sprite, P, { boina: 1, medio: 1 }); g.restore();
+  const P = hacia(a, m); g.save(); g.translate(a.pos.x, a.pos.y - TOP - (h ? Math.abs(Math.sin(T * 8)) * 5 : 0)); const s = a.pos.e * K / 560; g.scale(-s, s); muneco(g, 'g' + a.sprite, P, { boina: b, medio: 1 }); g.restore();
 }
 const POSP = {      // el portero: brazo izquierdo de la pantalla (bF) con distintas manos
   n: () => ({ bF: .42 + S(1.3, 0, .03), bB: -.42 - S(1.3, 1, .03), h: S(.7, 0, .05), hx: S(.5, 0, 5), s: 1 + S(2.1, 0, .010) }), h: () => ({ bF: .62 + S(4.6, 0, .22), bB: -.6 + S(3.9, 1, .2), h: S(3.6, 0, .06), t: S(1.9, 0, .02) }),
@@ -370,10 +386,10 @@ const POSP = {      // el portero: brazo izquierdo de la pantalla (bF) con disti
   x: () => ({ bF: 1.75 + S(16, 0, .36), bB: -1.1 + S(16, 0, .2), h: S(16, 0, .12), t: -.05, mano: 'm', cara: 'E' }), t: () => ({ bF: -1.88 + S(2, 0, .04), bB: -.35, arriba: 1, h: .08 + S(1.4, 0, .05), cara: 'm' }), r: () => ({ bF: 1.28 + S(4, 0, .12), bB: -1.28 - S(4, 0, .12), h: .1 + S(2.6, 0, .05), hy: 5, mano: 'm', cara: 'o' }),
   l: () => ({ bF: .7 + S(15, 0, .1), bB: -.7 + S(15, 0, .1), h: -.13 + S(15, 0, .035), hy: Math.abs(S(15, 0, 7)), t: S(15, 0, .015), cara: 'f' }) }, por = {};
 function dibujaPortero(dt) {      // con jefe en la garita, el portero se aparta a un lado
-  aparta += ((jefe && jefe.modo === 'garita' ? 1 : 0) - aparta) * Math.min(1, dt * 5);
+  aparta += ((jefe && jefe.modo === 'garita' ? 1 : 0) - aparta) * Math.min(1, dt * 5); junto += ((ayuda && !(jefe && jefe.modo === 'garita') ? 1 : 0) - junto) * Math.min(1, dt * 5);
   const hb = habla.quien === 'portero' && T < habla.fin; if (!hb && T > brazoFin && T > ticP) { ticP = T + R(5, 11); gestoP(elige(['t', 'r', 'l', 't']), R(1.1, 1.9)); }
   const c = T < brazoFin ? brazo : hb ? 'h' : 'n', m = (POSP[c] || POSP.n)(); if (hb && c !== 'l') { const e = c === 'x'; m.cara = bocaCara === 'n' ? e ? 'e' : 'n' : e ? 'E' : bocaCara; m.hy = (m.hy || 0) - (bocaCara === 'H' ? 8 : bocaCara === 'n' ? 0 : 4); } else if (!m.cara && T % 4.3 < .13) m.cara = 'c';
-  const P = hacia(por, m, 13), ph = M.portero.e * 2.42 * .82 * (1 - .2 * aparta), e = ph / 600; g.save(); g.beginPath(); g.rect(-160, 0, 1168, 1720); g.clip(); g.translate(M.porteroBase[0] + 112 * aparta, M.porteroBase[1] - TOP - 12 * aparta + ph * .115); g.scale(e, e); muneco(g, 'p', P, { mano: m.mano || 'n' }); g.restore();
+  const P = hacia(por, m, 13), ph = M.portero.e * 2.42 * .82 * (1 - .2 * aparta - .1 * junto), e = ph / 600; g.save(); g.beginPath(); g.rect(-160, 0, 1168, 1720); g.clip(); g.translate(M.porteroBase[0] + 112 * aparta - 62 * junto, M.porteroBase[1] - TOP - 12 * aparta + ph * .115); g.scale(e, e); muneco(g, 'p', P, { mano: m.mano || 'n' }); g.restore();
 }
 let ticP = 6;
 function dibujaEjercito() {      // helicóptero, tanque y soldados, todos por la derecha
@@ -400,7 +416,8 @@ function cuadro(now) {
   const [lx, ly] = M.farola, tl_ = $('parpadeo').style.opacity > 0 ? .5 : 1; g.globalAlpha = .26 * tl_; if (!ligero) g.drawImage(cono, lx - 110, ly - TOP - 26); g.globalAlpha = .9 * tl_; g.drawImage(lla, lx - 46, ly - TOP - 34, 92, 92);
   g.fillStyle = '#ffdca8'; for (let i = 0; i < 20 && !ligero; i++) { const k = (T * .035 + i * .381) % 1, x = lx + 20 + k * 40 + (i * 97 % 300) * k + Math.sin(T * .5 + i) * 22; g.globalAlpha = .5 * Math.sin(k * 3.14) * (.5 + .5 * Math.sin(T * 1.4 + i * 3)); g.fillRect(x, ly - TOP + 30 + k * 620, 3, 3); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   // movimiento
-  const L = [...gente.values()]; for (const a of jefe ? [...L, jefe] : L) {
+  const L = [...gente.values()]; if (ayuda) ayuda.pos = mez(ayuda.pos, jefe && jefe.modo === 'garita' ? DETRAS : LADO, Math.min(1, dt * 5));
+  for (const a of [...L, jefe, ...idos]) { if (!a) continue;
     if (a.an) { const n = a.an, k = Math.min(1, (T - n.t0) / n.dur); n.f(k); if (k >= 1) { if (a.an === n) a.an = null; a.anda = 0; n.fin && n.fin(); } }
     else if (a.modo === 'cola') { const d = Math.hypot(a.ob.x - a.pos.x, a.ob.y - a.pos.y); a.anda = d > 7; if (d > 1) a.pos = mez(a.pos, a.ob, Math.min(1, dt * 4)); a.alfa = Math.min(1, a.alfa + dt * 4); } else a.alfa = Math.max(a.alfa, a.modo === 'marca' ? 1 : 0); }
   // puerta e interior
@@ -412,12 +429,15 @@ function cuadro(now) {
   for (const a of C) { lejos(Math.min(1290, a.pos.y)); actor(a); if (a.et.style.display !== 'none') { const s = .55 + a.pos.e / 420, h = a.pos.e * K; a.et.style.transform = `translate(${Math.max(4, a.pos.x - 100)}px,${a.pos.y - h * .97 - 34}px) scale(${s})`; } }
   lejos(1290);
   // garita: portero, jefe y mostrador; después, lo que queda más cerca de la cámara
-  dibujaPortero(dt); if (jefe && !jefe.fuera) dibujaJefe();
+  for (const a of [ayuda, ...idos]) if (a && !a.fuera) { g.save(); g.beginPath(); g.rect(-160, 0, 1168, 1720); g.clip(); dibujaJefe(a); g.restore(); }
+  dibujaPortero(dt); if (jefe && !jefe.fuera) dibujaJefe(jefe);
   g.drawImage(frente, frenteXY[0], frenteXY[1] - TOP); for (const [im, n] of [[frenteRojo, 'rojo'], [frenteDentro, 'dentro']]) if (luz[n] > .01) { const c = A.luz['frente_' + n]; g.globalAlpha = tope(luz[n]); g.drawImage(im, c[0], c[1] - TOP); g.globalAlpha = 1; }
   if (luz.rojo > .04) { g.save(); g.globalCompositeOperation = 'lighter'; g.translate(M.sirena[0], M.sirena[1] - TOP); for (const k of [0, Math.PI]) { const c = Math.cos(T * 7 + k); g.save(); g.scale(c, 1); g.rotate(.12); g.globalAlpha = luz.rojo * (.25 + .3 * Math.abs(c)); g.drawImage(haz, 0, -100); g.restore(); } g.globalAlpha = luz.rojo; g.drawImage(lla, -60, -60, 120, 120); g.restore(); }
-  if (jefe && jefe.modo === 'garita') { cartel('JEFE · @' + jefe.user, 893, 1229, 34, '#c659d6', '#fff', .03, 292); cartel('@' + jefe.user, jefe.pos.x, jefe.pos.y - jefe.pos.e * K - 4, 28, '#2a1f33', '#ffd23f', 0, 280); }
+  if (jefe && jefe.modo === 'garita') { cartel('JEFE · @' + jefe.user, 893, 1229, 34, '#c659d6', '#fff', .03, 292); cartel('@' + jefe.user, jefe.pos.x - (ayuda ? 34 : 0), jefe.pos.y - jefe.pos.e * K - 4, 28, '#2a1f33', '#ffd23f', 0, ayuda ? 168 : 280); }
   cercaA += ((asalto && T > asalto.t0 ? 0 : 1) - cercaA) * Math.min(1, dt * 4); if (cercaA > .02) { const k = 1 + (ver.Z - 1) * .12, dx = (540 - ver.X) * .1; g.globalAlpha = cercaA; g.drawImage(cerca, 540 + (cercaXY[0] - 540) * k + dx, 1500 + (cercaXY[1] - 1500) * k - TOP, cerca.width * k, cerca.height * k); g.globalAlpha = 1; }
-  if (jefe && jefe.fuera) dibujaJefe();
+  if (ayuda && jefe && jefe.modo === 'garita') cartel('@' + ayuda.user, 942, jefe.pos.y - jefe.pos.e * K - 4, 24, '#1c9a5b', '#fff', 0, 136);      // los dos nombres, uno al lado del otro
+  else if (ayuda) { const y = ayuda.pos.y - ayuda.pos.e * K; cartel('AYUDANTE', ayuda.pos.x - 6, y - 36, 19, '#1c9a5b', '#fff', 0, 180); cartel('@' + ayuda.user, ayuda.pos.x - 6, y - 4, 25, '#2a1f33', '#fff', 0, 210); }
+  if (jefe && jefe.fuera) dibujaJefe(jefe); for (const a of idos) if (a.fuera) dibujaJefe(a);
   lejos(9999); for (const a of L) if (a.modo !== 'cola' && !a.trasPuerta && gente.has(a.id)) actor(a);
   if (T < escan && frentePers) { const y = frentePers.pos.y - TOP - 400 * Math.abs(Math.sin((escan - T) * 5)); g.fillStyle = '#7dff4a55'; g.fillRect(frentePers.pos.x - 150, y, 300, 60); g.fillStyle = '#d6ffb0'; g.fillRect(frentePers.pos.x - 150, y + 27, 300, 6); }
   if (asalto && T > asalto.t0) dibujaEjercito();
@@ -425,7 +445,7 @@ function cuadro(now) {
     if (vuela >= 0) { x -= vuela * (z.gx || 700); y += -vuela * 900 + vuela * vuela * 1500; o = { vuela: 1, giro: -vuela * 9 }; } else if (q > 0) { x += q * 120; y -= q * 230; o.alfa = Math.max(0, 1 - q * .9); } if (y > 2100 || o.alfa === 0 || vuela > 1.6) continue; pinta('z' + z.i, x, y, 470, { ...QUIETO, ...POSTURA.z(z.z), ...(vuela >= 0 ? { pF: S(24, 0, .8), pB: S(24, 2, .8), bF: 2 + S(23, 0, .5), bB: -2 + S(25, 0, .5) } : { pF: S(9, z.z, .55), pB: -S(9, z.z, .55), y: -Math.abs(S(9, z.z, 14)) }) }, o); }
   part = part.filter(p => T - p.t < p.d); for (const p of part) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const k = tope((T - p.t) / p.d); g.globalAlpha = 1 - k; if (p.h) { const r = p.r * (1 + k * 1.6); g.drawImage(polvo, p.x - r, p.y - TOP - r, r * 2, r * 2); } else { const w = p.r * (.25 + Math.abs(Math.cos(T * 9 + p.r * 7))); g.fillStyle = p.c; g.fillRect(p.x - w, p.y - TOP - p.r, w * 2, p.r * 1.5); } } g.globalAlpha = 1;
   // la punta del bocadillo señala a quien habla, esté donde esté en la pantalla
-  if (boca.classList.contains('v') && boca.ancho) { const x = jefe && boca.classList.contains('j') ? jefe.pos.x : M.porteroBase[0] + 118 * aparta, s = (x - ver.X) * ver.Z + 540; boca.style.setProperty('--p', Math.round(Math.max(40, Math.min(boca.ancho - 80, s - boca.izq - 20))) + 'px'); }
+  if (boca.classList.contains('v') && boca.ancho) { const x = jefe && boca.classList.contains('j') ? jefe.pos.x : M.porteroBase[0] + 118 * aparta - 62 * junto, s = (x - ver.X) * ver.Z + 540; boca.style.setProperty('--p', Math.round(Math.max(40, Math.min(boca.ancho - 80, s - boca.izq - 20))) + 'px'); }
   nf++; nl++; coste += performance.now() - t0;
 }
 rotulos(await fetch('/config-publica').then(r => r.json()));

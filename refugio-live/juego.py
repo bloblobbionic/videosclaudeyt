@@ -94,16 +94,19 @@ class Persona:
 
 # temas delicados: contestan siempre las frases escritas a mano, nunca la IA
 DELICADO = {"censura", "duelo", "respeto", "sano", "embarazo", "bebe", "hijos", "edad", "dolor", "religion", "politico", "nacion", "origen", "vejez", "orgullo", "mordisco"}
-ORDENES = (("E", "👍✅", r"si+|entra|entre|adentro|dentro|pasa|pase|vale|ok|okey|adelante"), ("F", "👎❌🚫", r"no+|nop|nope|fuera|largo|vete"), ("T", "🔨🛠", r"curr[aeo]|currar|trabaj[aeo]|trabajar|cocina|cocinar"))
+ORDENES = (("E", "👍✅👌", r"s|si+|sip|sep|yes|entra+|entre|entrar|adentro|dentro|pasa+|pase|pasar|adelante|abre|abrele|abrid|abridle|bienvenid[oa]|admitid[oa]|aceptad[oa]|acepto"),
+           ("F", "👎❌🚫", r"n|no+|nop|nope|nah|nunca|jamas|ni|fuera+|largo|largate|vete|echal[oa]|echadl[oa]|rechazad[oa]|rechazo|denegad[oa]"),
+           ("T", "🔨🛠", r"curr[aeo]+|currar|currando|trabaj[aeo]+|trabajar|trabajando|tajo|cocin[aeo]|cocinar"))
+FLOJAS = re.compile(r"vale|ok|okey|okay|oki|venga|dale|claro|bueno|perfecto")      # también es un sí, pero solo si no dice nada más claro: «vale, que curre», «claro que no»
 
 
 def orden_de(texto):
     """lo que manda el jefe: 'sí', 'NOOO', 'que curre', 'yo digo que no', 👍... La primera palabra que valga; None si no es una orden"""
-    p = plano(texto).split(); p = [re.sub(r"\W+", "", w) for w in p if not w.startswith("@")]
+    p = re.findall(r"\w+", re.sub(r"@\S+|\b(?:a ver|como) si\b", " ", plano(texto)))
     if len(p) <= 7:
-        for w in p:
-            for v, _, r in ORDENES:
-                if re.fullmatch(r, w): return v
+        L = [v for w in p for v, _, r in ORDENES if re.fullmatch(r, w)]
+        if L: return "T" if L[0] == "E" and "T" in L and "F" not in L else L[0]      # «pasa a currar» es a currar
+        if any(FLOJAS.fullmatch(w) for w in p): return "E"
     return next((v for v, e, _ in ORDENES if any(c in texto for c in e)), None)
 
 
@@ -122,7 +125,7 @@ class Juego:
         self.memo = {}; self.previo = ("", "")                   # qué le contó cada uno la última vez y cómo acabó; de qué iba la persona anterior
         self.pagados = set()                                     # quién ha regalado algo y todavía no ha usado su entrada segura
         self.n = 0; self.orden = self.pide = None; self.turnos = 0; self.likes = 0
-        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "sala": "", "victorias": 0}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
+        self.r = {"dia": 1, "gente": 6, "comida": 55, "defensa": 45, "record": 1, "vetados": [], "jefes": [], "ayudante": None, "sala": "", "victorias": 0}      # jefes: mandan unos turnos, dentro del mismo directo (sala)
         if archivo and archivo.exists():
             try: self.r.update(json.loads(archivo.read_text("utf-8")))
             except (ValueError, OSError): pass
@@ -159,8 +162,8 @@ class Juego:
         p = plano(texto).strip()
         jefe = next((q for q in self.r["jefes"] if q["uid"] == uid or q.get("arroba") == user.lower()), None); m = PIDE.search(p) or QUIERO.search(p)
         if jefe:
-            jefe["callado"] = 0; o = None if ENTRAR.match(p) else orden_de(texto)
-            if o and self.pide not in (None, jefe["uid"]): return "manda otro jefe"
+            o = None if ENTRAR.match(p) else orden_de(texto)
+            if o and self.pide not in (None, jefe["uid"]): return "manda otro jefe" if self.pide else "a destiempo"
             if o: self.orden = o; return "orden"
         if not m: return "otro"
         if CRISIS.search(SANO.sub(" ", p)): return "filtrado"
@@ -174,18 +177,20 @@ class Juego:
         return "cola"
 
     def manda(self):
-        """el jefe que está en la garita (None si no hay). Van por orden de llegada; si uno deja pasar dos turnos sin contestar no se le espera, ni gasta turnos, hasta que vuelva a escribir. Nadie decide sobre sí mismo"""
-        return next((q for q in self.r["jefes"] if q["uid"] != self.actual and q["callado"] < 2), None)
+        """el jefe que está en la garita (None si no hay). Van por orden de llegada, y mientras haya uno se le pregunta por todo el mundo"""
+        return next(iter(self.r["jefes"]), None)
 
     def gasta_turno(self, q):
-        """el jefe ya ha decidido una vez. Devuelve True si se le acaba el mandato"""
+        """el jefe ya ha tenido su tiempo con una persona, conteste o no. Devuelve True si se le acaba el mandato: se queda de ayudante del portero y releva al que hubiera"""
+        if not any(k is q for k in self.r["jefes"]): return False      # lo han quitado desde el panel
         q["turnos"] = q.get("turnos", self.cfg["regalos"]["turnos_de_jefe"]) - 1
-        if q["turnos"] <= 0: self.r["jefes"].remove(q)
+        if q["turnos"] <= 0:
+            self.r["jefes"] = [k for k in self.r["jefes"] if k is not q]; self.r["ayudante"] = {k: q.get(k, "") for k in ("uid", "user", "sprite")}
         self.guardar(); return q["turnos"] <= 0
 
     def nueva_sala(self, sala):
         """al empezar otro directo se acaban los mandatos; si solo se ha cortado la conexión, siguen"""
-        if str(sala) != self.r["sala"]: self.cola = [x for x in self.cola if x.id not in self.recuperados]; self.recuperados = set(); self.r.update(sala=str(sala), jefes=[]); self.guardar()
+        if str(sala) != self.r["sala"]: self.cola = [x for x in self.cola if x.id not in self.recuperados]; self.recuperados = set(); self.r.update(sala=str(sala), jefes=[], ayudante=None); self.guardar()
 
     def puestos(self, monedas):
         """1 moneda = 1 puesto; cada 10 (una Rosa grande) = 20 puestos"""
@@ -216,8 +221,9 @@ class Juego:
             return {**a, "tipo": "zombis", "titulo": "¡HORDA GIGANTE!", "sub": "¡Va directa a por la cola!"}
         if monedas >= R["jefe"]:
             t = R["turnos_de_jefe"] * (monedas // R["jefe"])
-            if jefe: jefe["turnos"] = jefe.get("turnos", 0) + t; jefe["callado"] = 0
-            else: self.r["jefes"].append({"uid": uid, "arroba": user.lower(), "user": n, "callado": 0, "turnos": t, "foto": a["foto"], "sprite": zlib.crc32(uid.encode()) % SPRITES})
+            if jefe: jefe["turnos"] = jefe.get("turnos", 0) + t
+            else: self.r["jefes"].append({"uid": uid, "arroba": user.lower(), "user": n, "turnos": t, "foto": a["foto"], "sprite": zlib.crc32(uid.encode()) % SPRITES})
+            if (self.r["ayudante"] or {}).get("uid") == uid: self.r["ayudante"] = None      # vuelve a mandar
             self.guardar(); return {**a, "tipo": "jefe", "titulo": f"¡{t} TURNOS MÁS!" if jefe else "¡NUEVO JEFE!", "sub": f"Decides {t} turnos: escribe SÍ, NO o CURRA"}
         if monedas >= R["primero"]:                              # el VIP: pasa el primero, y si aún no está en la cola entra el primero
             if x: self.adelantar(x, monedas)
@@ -292,7 +298,7 @@ class Juego:
         return ". ".join(n.rstrip(".") for n in N), "ET" if self.ha_pagado(x) else "ETF"
 
     def decidir(self, x, orden=None, calla=False, avisa=False, breve=False, ia=None):
-        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo; breve: modo exprés, frase corta y al grano; ia: lo que ha pensado el cerebro. Quien ha pagado entra siempre (E o T).
+        """veredicto y frase. orden: lo que ha escrito el jefe; calla: había jefe, pero no ha contestado; avisa: decir que entra por su regalo («no»: aunque el jefe no quería); breve: modo exprés, frase corta y al grano; ia: lo que ha pensado el cerebro. Quien ha pagado entra siempre (E o T).
         Pesa lo que ofrece esa persona, lo que le falta al refugio, lo que contó la última vez y lo que ha dicho la anterior"""
         pago = self.ha_pagado(x); orden = None if pago and orden == "F" else orden
         rg, F, r = self.rg, self.F, self.r; m = plano(x.motivo); c, cosa = self.entiende(x.motivo); u = self.hablado(x.user); u = u[:1].upper() + u[1:]
@@ -324,7 +330,8 @@ class Juego:
         if ia: f = f"{self.elige('calla', F['jefe_calla'])} {f}" if calla else f
         elif v != "M" and not orden:                          # apertura + broma + cierre
             fin = "" if re.search(F["ya_cierra"][v], plano(f)) else " " + self.elige("cierra." + v, [q for q in F["cierra"][v] if not breve or len(q) < 13]); ini = ""; n = self.visitas.get(x.uid, 1); nom = c["nom"].search(x.motivo) if c.get("nom") else None; preg = suyo or f.startswith("¿"); q = "" if preg else eco(x.motivo, x.para); largo = 108
-            if avisa or pago and not calla and not breve and rg.random() < .4: ini = self.elige("pagado", F["pagado"])
+            if avisa == "no": ini = self.elige("pagado_no", F["pagado_no"])      # el jefe ha dicho que no a alguien que ha pagado
+            elif avisa or pago and not calla and not breve and rg.random() < .4: ini = self.elige("pagado", F["pagado"])
             elif calla: ini = self.elige("calla", F["jefe_calla"])
             elif breve or k == "misma" or c.get("id") in ("duelo", "respeto"): pass      # con una pérdida o con cómo es alguien no se bromea
             elif memo and rg.random() < .75: ini = self.recuerda(memo, c, v); largo = 135
@@ -385,7 +392,7 @@ class Juego:
     def estado(self):
         r = self.r
         return {"t": "estado", "dia": r["dia"], "record": r["record"], "gente": r["gente"], "comida": r["comida"], "defensa": r["defensa"], "cola": self.visibles(), "lista": [{"user": x.user, "vip": x.vip, "sube": x.sube} for x in self.cola[:12]], "total": len(self.cola),
-                "jefe": {"user": j["user"], "turnos": j.get("turnos", 1), "foto": j.get("foto", ""), "sprite": j.get("sprite", 0), "mas": len(r["jefes"]) - 1} if (j := self.manda()) else None, "victorias": r.get("victorias", 0), "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
+                "jefe": {"user": j["user"], "turnos": j.get("turnos", 1), "foto": j.get("foto", ""), "sprite": j.get("sprite", 0), "mas": len(r["jefes"]) - 1} if (j := self.manda()) else None, "ayudante": {"user": h["user"], "sprite": h.get("sprite") or 0} if (h := r.get("ayudante")) else None, "victorias": r.get("victorias", 0), "likes": self.likes, "meta": self.cfg["likes_por_caja"], "noche": max(0, self.cfg["turnos_por_noche"] - self.turnos)}
 
     def guardar(self):
         """estado del refugio y cola, por si hay que reiniciar en pleno directo. Si el disco está ocupado (antivirus) no pasa nada: se guarda en la siguiente"""
@@ -411,6 +418,8 @@ class Juego:
         if k == uid: return
         for x in self.cola: x.uid = uid if x.uid == k else x.uid
         for q in self.r["jefes"]: q["uid"] = uid if q["uid"] == k else q["uid"]
+        if (h := self.r.get("ayudante")) and h["uid"] == k: h["uid"] = uid
         if self.actual == k: self.actual = uid
+        if self.pide == k: self.pide = uid
         if k in self.pagados: self.pagados.discard(k); self.pagados.add(uid)
         if k in self.saldo: self.saldo[uid] = self.saldo.get(uid, 0) + self.saldo.pop(k)

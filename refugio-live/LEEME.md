@@ -50,11 +50,13 @@ El dibujo y el nombre del regalo se leen de la lista oficial de TikTok al arranc
 
 Los regalos de 99, 199 y 299 cuentan como 100, 200 y 300.
 
-El portero pregunta al jefe en cada turno y espera hasta 15 segundos (`espera_jefe_seg` en `config.json`) a que escriba SÍ, NO o CURRA en el chat; a mitad le mete prisa. Cada decisión suya gasta un turno. Si hay varios jefes, van por orden. Si uno deja pasar dos turnos sin contestar, decide el portero y no se le gastan turnos hasta que vuelva a escribir.
+Mientras hay jefe, el portero le pregunta **en todos los turnos**, también cuando la persona ha pagado, y le da 15 segundos enteros desde que acaba la pregunta (`espera_jefe_seg` en `config.json`) para que escriba SÍ, NO o CURRA en el chat; a mitad le mete prisa. Solo si se acaba el tiempo decide el portero. Cada persona atendida gasta un turno, conteste o no. Lo que el jefe escribe justo al salir una persona nueva no cuenta: era para la anterior, porque TikTok va con retraso. Si hay varios jefes, van por orden.
+
+Al acabar sus turnos, el jefe **se queda de ayudante** al lado del portero, con su nombre y sin decidir nada. Sigue ahí aunque mande otro jefe, y lo releva el siguiente que acabe. En otro directo se empieza sin ayudante. Se quita con *Quitar al ayudante*.
 
 **Menú de regalos de TikTok:** en LIVE Studio, *Herramientas → Favorito del público* pone en pantalla los regalos que se pueden tocar. Al usarlo, pulsa en el panel *Precios: cambiar a los de TikTok*: el juego quita los suyos y deja vacío su hueco, justo debajo de «quiero entrar porque…».
 
-**Quien ha regalado algo, aunque sea una Rosa, entra seguro** en su siguiente turno: o pasa o entra a currar, nunca fuera ni mordido. Vale también si regala mientras está hablando. Al jefe no se le pregunta por quien ha pagado, ni se le gasta el turno. Cada entrada segura se usa una vez: para la siguiente hace falta otro regalo. Si la horda del Corgi le echa de la cola, la conserva.
+**Quien ha regalado algo, aunque sea una Rosa, entra seguro** en su siguiente turno: o pasa o entra a currar, nunca fuera ni mordido. Vale también si regala mientras está hablando. Si hay jefe, elige si pasa o va a currar; si dice NO, el portero le explica que ha pagado y le da otra vez su tiempo. Cada entrada segura se usa una vez: para la siguiente hace falta otro regalo. Si la horda del Corgi le echa de la cola, la conserva.
 
 Al lado del mensaje sale un contador con los puestos que esa persona ha adelantado con regalos (si no ha adelantado ninguno, no sale).
 Quien regala sin estar en la cola guarda el adelanto para cuando escriba.
