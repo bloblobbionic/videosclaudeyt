@@ -181,7 +181,7 @@ class Juego:
         if (q := cfg.get("tema", "zombi")) in TEMAS and q != self.tema: self.cambia(q)
         self.rellenar()
 
-    # ---------- los dos juegos ----------
+    # ---------- los juegos ----------
     def viste(self, tema):
         self.tema = tema = tema if tema in TEMAS else "zombi"; self.T = TEMAS[tema]; self.F = frases(tema); self.usadas = {}
         for c in self.F["categorias"]: c["re"] = re.compile(c["si"]); c["nom"] = re.compile(rf"\b(?:{c['n']})\b", re.I) if c.get("n") else None; c["cap"] = re.compile(c["x"]) if c.get("x") else None
