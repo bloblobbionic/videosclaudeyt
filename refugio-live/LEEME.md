@@ -1,6 +1,6 @@
 # Refugio 24 · directo interactivo para TikTok
 
-**Todos los comentarios van a la cola**, digan lo que digan, menos los de tu propia cuenta y los anuncios de cuentas de spam (enlaces y teléfonos). Cada persona ocupa un solo sitio: si escribe otra vez mientras espera, conserva el puesto y se lee lo último que ha dicho (un «hola» no pisa un «quiero entrar porque…»). El jefe que está mandando solo da órdenes. Una voz lo lee y el portero decide: entra, a currar, fuera o mordido.
+**Todos los comentarios van a la cola**, digan lo que digan, menos los de tu propia cuenta. Los que llevan enlaces, teléfonos o palabrotas también entran, pero en pantalla sale «¡Piii!» y no se leen. Solo se quedan fuera los de alguien que habla de hacerse daño y los de quien tú hayas expulsado. Cada persona ocupa un solo sitio: si escribe otra vez mientras espera, conserva el puesto y se lee lo último que ha dicho (un «hola» no pisa un «quiero entrar porque…»). Lo que comenta el jefe también cuenta, salvo sus SÍ, NO y CURRA, que son órdenes. Una voz lo lee y el portero decide: entra, a currar, fuera o mordido.
 Todo corre en tu PC: sin IA de pago, sin ElevenLabs y sin claves.
 
 ## Probarlo (sin TikTok)

@@ -25,7 +25,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "26-dic-23"
+VERSION = "26-dic-24"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -71,7 +71,7 @@ async def voces_nuevas(d):
     d.voz.baja = False
 
 
-DICE = {"cola": "a la cola", "pase": "a la cola, con pase", "orden": "orden del jefe", "a destiempo": "orden del jefe, pero ahora no se le está preguntando", "otro": "habla el jefe, pero no es una orden", "cambia": "ya en la cola: se queda con este mensaje", "tuyo": "es tu cuenta: no cuenta", "anuncio": "anuncio con enlace o teléfono: no cuenta", "filtrado": "no pasa: habla de hacerse daño", "llena": "la cola está llena", "vetado": "expulsado por ti"}      # lo que sale en el panel
+DICE = {"cola": "a la cola", "pase": "a la cola, con pase", "orden": "orden del jefe", "a destiempo": "orden del jefe, pero ahora no se le está preguntando", "otro": "orden de un jefe que ya ha acabado", "cambia": "ya en la cola: se queda con este mensaje", "tuyo": "es tu cuenta: no cuenta", "filtrado": "no pasa: habla de hacerse daño", "llena": "la cola está llena", "vetado": "expulsado por ti"}      # lo que sale en el panel
 
 
 class Directo:

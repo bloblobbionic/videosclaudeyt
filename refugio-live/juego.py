@@ -54,7 +54,7 @@ GIRO = {"tengo": "tienes", "soy": "eres", "estoy": "estás", "puedo": "puedes", 
 RARAS = re.compile("[\U0001D400-\U0001D7FF\uFF01-\uFF5E\u24B6-\u24E9\U0001F130-\U0001F149]+")      # letras decoradas
 CRISIS = re.compile(r"\bsuicid|\b(?:matarme|cortarme|ahorcarme|quitarme la vida)\b|(?<!no )quiero morir(?:me)?\b(?! de)")      # con esto no se bromea: no pasa por el portero
 SANO = re.compile(r"\b(?:quieren?|van? a|viene a|vienen a|intentan?|pueden?|podrian?|sin|antes de|para|iban?a?) (?:matarme|cortarme)\b|\b(?:morirme|matarme) de \w+")      # «los zombis quieren matarme», «morirme de hambre»
-ANUNCIO = re.compile(r"https?:|www\.|\w\.(?:com|net|org|ly)\b|\b(?:t|wa)\.me\b|telegram|whats?app|onlyfans|(?:\d[\s().+-]*){7,}")      # cuentas de spam: enlaces y teléfonos. No gastan turnos
+ANUNCIO = re.compile(r"https?:|www\.|\w\.(?:com|net|org|ly)\b|\b(?:t|wa)\.me\b|telegram|whats?app|onlyfans|(?:\d[\s().+-]*){7,}")      # cuentas de spam: enlaces y teléfonos. Entran en la cola, pero ni se muestran ni se leen
 CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]")      # caracteres invisibles: rompen la voz o le dan la vuelta al texto
 EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2190-\u2BFF\uFE0F\u200D\u20E3]")
 
@@ -177,14 +177,14 @@ class Juego:
             o = None if ENTRAR.match(p) else orden_de(texto)
             if o and self.pide not in (None, jefe["uid"]): return "manda otro jefe" if self.pide else "a destiempo"
             if o: self.orden = o; return "orden"
-        if not m and (jefe or (self.r.get("ayudante") or {}).get("uid") == uid and orden_de(texto)): return "otro"      # el jefe charlando, o una orden suya que llega cuando ya ha acabado
+        if not m and (self.r.get("ayudante") or {}).get("uid") == uid and orden_de(texto): return "otro"      # una orden del jefe que llega cuando ya ha acabado su mandato
         if CRISIS.search(SANO.sub(" ", p)): return "filtrado"
-        if not m and ANUNCIO.search(re.sub(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{1,3}(?:[.,]000)+\b", "", texto.lower())): return "anuncio"
+        anuncio = not m and ANUNCIO.search(re.sub(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{1,3}(?:[.,]000)+\b", "", texto.lower()))
         x = next((x for x in self.cola if x.uid == uid), None)
         if uid == self.actual or x and (x.fijo or not m and not x.libre): return "ya en cola"
         if not x and len(self.cola) >= self.cfg["max_cola"]: return "llena"
         t = limpiar(texto, self.cfg["max_letras"]); motivo, para = motivo_de(t)
-        if self.sucio(texto) or self.sucio(t): t, motivo, para = "Quiero… ¡piii!" if m else "¡Piii!", "piii", False      # palabrotas, enlaces y teléfonos: entra en la cola, pero ni se muestra ni se lee
+        if anuncio or self.sucio(texto) or self.sucio(t): t, motivo, para = "Quiero… ¡piii!" if m else "¡Piii!", "piii", False      # palabrotas, enlaces y teléfonos: entra en la cola, pero ni se muestra ni se lee
         if not re.search(r"\w", t): t, motivo, para, m = "Quiero entrar", "", False, True      # solo emojis o signos
         if x:                                                    # ya espera: conserva su sitio y se queda con lo último que ha dicho
             if motivo in ("", "piii") or t == x.texto: return "ya en cola"
