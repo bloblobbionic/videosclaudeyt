@@ -24,7 +24,7 @@ class Saltado(Exception):
     """se ha pulsado «Cortar ya» (emergencia)"""
 
 
-VERSION = "26-dic-15"
+VERSION = "26-dic-16"
 ICONO = "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/"
 ROTULOS = [      # clave del precio, texto, regalos de TikTok preferidos (id), nombre e icono si no se puede leer la lista
     ("puesto", "+1\npuesto", [5655], "Rosa", ICONO + "eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp"),
@@ -129,7 +129,9 @@ class Directo:
         self.conoce(uid, user, foto); s = self.j.saldo.get(uid, 0); r = self.j.comentario(uid, user, foto, texto); self.log = self.log[-40:] + [f"@{user}: {texto[:90]}  → {DICE.get(r, r)}"]
         if r == "pase" and s < CFG["regalos"]["primero"]: self.avance(uid, user, foto, tipo="usa_pase", sub="Usa su pase y adelanta")
         elif r == "pase": self.apunta("vip_entra", "¡VIP!", "¡Ya está aquí! Pasa el primero", self.j.nombre(user), foto)
-        if r in ("cola", "pase"): await self.estado()
+        if r in ("cola", "pase"):
+            for q in self.j.cola[:2]: self.piensa(q, self.expres)      # cuanto antes empiece, antes contesta
+            await self.estado()
         return r
 
     def conoce(self, uid, user, foto):
@@ -266,10 +268,9 @@ class Directo:
                               # también manda sobre los personajes de relleno
         j.pide = jefe["uid"] if jefe else ""
         if jefe: j.orden = None
-        fin = time.time() + llega + voz["dur"] + .15; tarda = 1.2 if prisa else 2.5; t = None if jefe else asyncio.create_task(self.resuelve(x, prisa, hecho, fin + tarda)); d = g = None; hecho["t"] = t
+        fin = time.time() + llega + voz["dur"] + .15; ms = self.voz.ms[-6:]; tarda = min(2.5, max(ms, default=600) / 1000 + .1); t = None if jefe else asyncio.create_task(self.resuelve(x, prisa, hecho, fin - tarda)); d = g = None; hecho["t"] = t      # si la IA no llega con tiempo para preparar la voz, frase de siempre: nunca hay pausa
         await self.espera(llega + voz["dur"] + .15)
         if t:
-            if not t.done(): await self.manda({"t": "piensa"})        # se le ve pensándoselo
             d, g = await t; self.corte()
         if d and d["v"] in "FM" and j.ha_pagado(x):                  # ha pagado mientras hablaba: cambia el veredicto
             antes = dict(j.r); d = j.decidir(x, avisa=True, breve=prisa); hecho["suma"] = {k: j.r[k] - antes[k] for k in ("gente", "comida", "defensa")}; g = asyncio.create_task(self.di(d["frase"], prisa=prisa))
