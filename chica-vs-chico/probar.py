@@ -1,7 +1,7 @@
 """Comprueba las reglas: a quién vota cada comentario y que las rachas de regalos no se cuentan dos veces.   python probar.py"""
 import asyncio, directo
 from directo import Directo, equipo
-for t, e in {"chica": 0, "CHICO": 1, "Chicaaaa": 0, "chicooo": 1, "girl": 0, "Boy": 1, "chicas!!": 0, "niño": 1, "niña": 0, "g": 0, "b": 1, "a": 0, "👧": 0, "💙": 1, "cica": 0, "chco": 1, "chiko": 1, "chika": 0, "chic@": None, "hola": None, "a mi me gusta": None, "vamos chicos": 1, "chica chica chica": 0, "girll": 0, "chica o chico": None, "": None, "o": 1, "gracias": None, "chile": None, "chino": None, "xika": 0, "shico": 1, "grl": 0, "coca": None, "chocho": None, "cosa": None}.items():
+for t, e in {"chica": 0, "CHICO": 1, "Chicaaaa": 0, "chicooo": 1, "girl": 0, "Boy": 1, "chicas!!": 0, "niño": 1, "niña": 0, "g": 0, "b": 1, "a": 0, "👧": 0, "💙": 1, "cica": 0, "chco": 1, "chiko": 1, "chika": 0, "chic@": None, "hola": None, "a mi me gusta": None, "vamos chicos": 1, "chica chica chica": 0, "girll": 0, "chica o chico": None, "": None, "o": 1, "gracias": None, "chile": None, "chino": None, "xika": 0, "shico": 1, "grl": 0, "coca": None, "chocho": None, "cosa": None, "chicoo": 1, "chicaa": 0, "Chicoo!!": 1, "chicaas": 0, "chicoos": 1, "chicass": 0, "chikoo": 1, "niñoo": 1, "niñaa": 0, "vamos chicoo": 1, "chicoo o chicaa": None, "gg": None, "aa": None, "oo": None, "boo": None}.items():
     assert equipo(t) == e, (t, equipo(t), e)
 async def reglas():
     d = Directo(); d.guardar = lambda: None; d.r.update(puntos=[0, 0], monedas=[{}, {}], vetados=["feo"]); S = []

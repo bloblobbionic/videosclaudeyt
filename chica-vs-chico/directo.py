@@ -7,7 +7,7 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 from lector import Lector
 
-AQUI = Path(__file__).resolve().parent; VERSION = "2-ene-1"; NOMBRE = "Chica vs Chico"; DEMO = "--demo" in sys.argv; EQ = ("CHICA", "CHICO")
+AQUI = Path(__file__).resolve().parent; VERSION = "2-ene-2"; NOMBRE = "Chica vs Chico"; DEMO = "--demo" in sys.argv; EQ = ("CHICA", "CHICO")
 try: CFG = json.loads((AQUI / "config.json").read_text("utf-8-sig"))
 except ValueError as e: sys.exit(f"config.json tiene un error de escritura (línea {getattr(e, 'lineno', '?')}): revisa comillas y comas.")
 MIME = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".bin": "application/octet-stream", ".mp3": "audio/mpeg", ".woff2": "font/woff2"}
@@ -24,11 +24,12 @@ def equipo(t):
     """0 chica, 1 chico, None si no se sabe. Aguanta acentos, letras repetidas y faltas"""
     s = "".join(c for c in unicodedata.normalize("NFKD", t).lower() if not unicodedata.combining(c)); s = re.sub(r"([a-z])\1{2,}", r"\1", s); W = re.findall(r"[a-z0-9]+", s); n = [0, 0]
     for w in W:
+        if w not in PAL[0] | PAL[1]: w = w if len(f := re.sub(r"(.)\1$", r"\1", w)) < 2 else f      # «chicoo», «niñaa», «chicass»
         for e in (0, 1): n[e] += w in PAL[e] and (len(w) > 1 or len(W) == 1)      # «a», «b», «g» y «o» solo cuentan si es lo único que escribe
     for e in (0, 1): n[e] += any(c in t for c in EMO[e]) * .5
     if n[0] == n[1] == 0:                                                # faltas: «chika», «cica», «chco», «xica», «grl», «boi»
         for w in W:
-            w = re.sub(r"^(sh|x|tx)", "ch", re.sub(r"[kq]", "c", w)); m = re.fullmatch(r"(?:c?h?i*|cih)c+h?([ao])s*", w)
+            w = re.sub(r"^(sh|x|tx)", "ch", re.sub(r"[kq]", "c", w)); m = re.fullmatch(r"(?:c?h?i*|cih)c+h?([ao])\1*s*", w)
             if m and len(w) > 2: n[m[1] == "o"] += 1
             elif re.fullmatch(r"g(irl|[iuo]?r+l+|ril)s*(girls*)*", w): n[0] += 1
             elif re.fullmatch(r"b([ou]+[iyj]+|ou|iy|py)s*(boys*)*", w): n[1] += 1
