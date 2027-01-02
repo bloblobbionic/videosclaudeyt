@@ -1,0 +1,7 @@
+python/
+python.zip
+estado*.json
+registro*.txt
+instalar-registro.txt
+__pycache__/
+node_modules/

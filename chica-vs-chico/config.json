@@ -1,0 +1,12 @@
+{
+  "usuario_tiktok": "@TU_CUENTA",
+  "puerto": 8104,
+  "volumen": 1,
+  "musica": 0.5,
+  "regalos": {
+    "chica": 5655,
+    "chico": 5269,
+    "super_chica": 8913,
+    "super_chico": 9947
+  }
+}

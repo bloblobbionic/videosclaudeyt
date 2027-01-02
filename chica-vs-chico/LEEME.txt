@@ -1,0 +1,35 @@
+CHICA VS CHICO
+
+Dos munecos empujan una pared. Cada comentario, rosa o regalo es una bola con la
+foto de quien la manda, que golpea la pared. Si llega al borde, gana ese lado y
+suma un punto. Va aparte de tus otros directos: tiene su carpeta y sus ajustes.
+
+INSTALARLO (una sola vez)
+1. Clic derecho en el ZIP, "Extraer todo".
+2. Abre instalar.bat y espera a TODO LISTO (descarga unos 20 MB).
+3. Abre demo.bat para verlo con publico inventado.
+
+EMITIR
+1. Cierra antes tus otros directos, para que no se oigan los dos.
+2. Abre iniciar.bat. La primera vez te pide tu usuario de TikTok.
+3. En TikTok LIVE Studio, en vertical: fuente nueva, Captura de ventana, la
+   ventana "Chica vs Chico". El sonido, igual que siempre (audio de Edge).
+4. Empieza el directo. El programa se conecta solo.
+No minimices la ventana de la escena ni cierres la ventana negra.
+
+COMO SE JUEGA
+- Escribir chica o chico: 1 golpe. Entra una bola por equipo cada 2 segundos.
+  Entiende faltas, girl, boy, emojis y letras repetidas.
+- Rosa (1 moneda): 1 golpe para CHICA. TikTok (1 moneda): 1 golpe para CHICO.
+- Rosa grande o Collar de amistad (10 monedas): 11 golpes seguidos y combo.
+  Desde 33 golpes es MEGA y desde 66 es ULTRA.
+- Cualquier otro regalo tambien cuenta: 1 golpe por moneda, para el equipo que
+  haya votado esa persona. Si no ha votado, para el que va perdiendo.
+- Desde el centro hacen falta 14 golpes para ganar un punto.
+
+PANEL (solo lo ves tu): http://127.0.0.1:8104/panel.html
+Cambiar los regalos, el volumen, el marcador, ocultar a una persona y probar.
+Si algo falla, pulsa "Copiar informe" y pegaselo a Claude.
+
+Creditos: voces Piper "sharvard" (CC BY 3.0, Universidad de Edimburgo), letras
+Kanit y Montserrat (OFL), three.js (MIT). Munecos, musica y sonidos propios.
